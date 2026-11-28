@@ -104,7 +104,7 @@ static void probe(u64 ecam,
             d->bar[b] = d->bar_size[b] ? mmio_read64(cfg + PCIE_CFG_BAR(b)) : 0;
             if(d->bar_size[b])
             {
-                fw_printf("[pcie]        BAR%d: 0x%lx (", b, d->bar[b]);
+                fw_printf("[PCIe]        BAR%d: 0x%lx (", b, d->bar[b]);
                 fw_put_size(d->bar_size[b]);
                 fw_printf(")\n");
             }
