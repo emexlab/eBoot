@@ -1,13 +1,25 @@
 # emexOS Makefile lol
 
+BUILD_STYLE ?= DEVELOPMENT
+VERSION_HEADER := Build/include/build_version.h
+BUILD_COUNTER := Build/.build_counter
+
+.PHONY: FORCE
+FORCE:
+
+$(VERSION_HEADER): FORCE | Build/include
+	@./gen_version.sh "$(VERSION_HEADER)" "$(BUILD_COUNTER)" "$(BUILD_STYLE)"
+
+EBOOT_TAG = $(shell awk -F'"' '/define EBOOT_VERSION_STR/ {print "eBoot-" $$2}' $(VERSION_HEADER))
+
 PROJECT_ROOT := $(CURDIR)
 EMEX64_LLVM := $(PROJECT_ROOT)/EmexToolchain/llvm/install/bin
-FIRMWARE := $(PROJECT_ROOT)/firmware/BootROM/firmware.img
+FIRMWARE := $(PROJECT_ROOT)/firmware/SecureROM/firmware.img
 NVRAM := $(FIRMWARE).nvram
 
 IMG4_KEYS ?= $(HOME)/.emexlabs/img4
-BOOTROM_C := firmware/BootROM/c
-IMG4_SOURCES := tools/img4/main.c $(BOOTROM_C)/img4.c $(BOOTROM_C)/x509.c $(BOOTROM_C)/der.c $(BOOTROM_C)/monocypher.c $(BOOTROM_C)/monocypher-ed25519.c
+SECUREROM_C := firmware/SecureROM/c
+IMG4_SOURCES := tools/img4/main.c $(SECUREROM_C)/img4.c $(SECUREROM_C)/x509.c $(SECUREROM_C)/der.c $(SECUREROM_C)/monocypher.c $(SECUREROM_C)/monocypher-ed25519.c
 
 LOGO_PNG := $(wildcard eBoot/logo.png)
 LOGO_SIZE ?= 128
@@ -16,11 +28,11 @@ CC := $(EMEX64_LLVM)/clang
 LD := $(EMEX64_LLVM)/ld.lld
 OBJCOPY := $(EMEX64_LLVM)/llvm-objcopy
 
-EBOOT_SOURCES := eBoot/main.c eBoot/printf.c eBoot/elfreloc.c eBoot/disk.c eBoot/string.c $(BOOTROM_C)/iso_font.c $(BOOTROM_C)/fat.c $(BOOTROM_C)/img4.c $(BOOTROM_C)/x509.c $(BOOTROM_C)/der.c $(BOOTROM_C)/monocypher.c $(BOOTROM_C)/monocypher-ed25519.c
+EBOOT_SOURCES := eBoot/main.c eBoot/printf.c eBoot/elfreloc.c eBoot/disk.c eBoot/string.c $(SECUREROM_C)/iso_font.c $(SECUREROM_C)/fat.c $(SECUREROM_C)/img4.c $(SECUREROM_C)/x509.c $(SECUREROM_C)/der.c $(SECUREROM_C)/monocypher.c $(SECUREROM_C)/monocypher-ed25519.c
 EBOOT_OBJECTS := $(addprefix Build/eboot/,$(notdir $(EBOOT_SOURCES:.c=.o)))
 
 COMMON_CFLAGS := --target=emex64-unknown-elf -ffreestanding -fno-builtin -fno-stack-protector -O2 -Wall \
-                 -fno-jump-tables -IBuild/include -I$(BOOTROM_C)/include -IEmexToolchain/EmexToolchain/include/public
+                 -fno-jump-tables -IBuild/include -I$(SECUREROM_C)/include -IEmexToolchain/EmexToolchain/include/public
 
 EBOOT_CFLAGS  := $(COMMON_CFLAGS) -fpie -ffunction-sections -fdata-sections -include eBoot/hidden.h -IeBoot
 EBOOT_LDFLAGS := -pie --no-dynamic-linker --export-dynamic --gc-sections -T eBoot/eboot.lds
@@ -41,13 +53,13 @@ Build Build/eboot Build/include Build/kernelcache:
 	mkdir -p $@
 
 Build/img4: $(IMG4_SOURCES) | Build
-	cc -O2 -Wall -I$(BOOTROM_C)/include -o $@ $(IMG4_SOURCES)
+	cc -O2 -Wall -I$(SECUREROM_C)/include -o $@ $(IMG4_SOURCES)
 
 Build/logo: tools/logo/main.c eBoot/logo.h | Build
 	cc -O2 -Wall -IeBoot -o $@ tools/logo/main.c -lz
 
-Build/nvram: tools/nvram/main.c $(BOOTROM_C)/nvram.c | Build
-	cc -O2 -Wall -I$(BOOTROM_C)/include -o $@ tools/nvram/main.c $(BOOTROM_C)/nvram.c
+Build/nvram: tools/nvram/main.c $(SECUREROM_C)/nvram.c | Build
+	cc -O2 -Wall -I$(SECUREROM_C)/include -o $@ tools/nvram/main.c $(SECUREROM_C)/nvram.c
 
 $(IMG4_KEYS)/signing.key: | Build/img4
 	mkdir -p "$(dir $(IMG4_KEYS))"
@@ -56,18 +68,18 @@ $(IMG4_KEYS)/signing.key: | Build/img4
 Build/include/img4_root.h: Build/img4 $(IMG4_KEYS)/signing.key | Build/include
 	Build/img4 rom "$(IMG4_KEYS)" $@
 
-Build/eboot/%.o: eBoot/%.c eBoot/hidden.h Build/include/img4_root.h | Build/eboot $(EMEX64_LLVM)/clang
+Build/eboot/%.o: eBoot/%.c eBoot/hidden.h Build/include/img4_root.h $(VERSION_HEADER) | Build/eboot $(EMEX64_LLVM)/clang
 	$(CC) $(EBOOT_CFLAGS) -c $< -o $@
 
-Build/eboot/%.o: $(BOOTROM_C)/%.c eBoot/hidden.h | Build/eboot $(EMEX64_LLVM)/clang
+Build/eboot/%.o: $(SECUREROM_C)/%.c eBoot/hidden.h | Build/eboot $(EMEX64_LLVM)/clang
 	$(CC) $(EBOOT_CFLAGS) -c $< -o $@
 
 Build/bootloader.bin: $(EBOOT_OBJECTS) eBoot/eboot.lds
 	$(LD) $(EBOOT_LDFLAGS) -o Build/bootloader.elf $(EBOOT_OBJECTS)
 	$(OBJCOPY) -O binary Build/bootloader.elf $@
 
-Build/bootloader.img4: Build/bootloader.bin Build/img4 $(IMG4_KEYS)/signing.key Build/ecid
-	Build/img4 --ecid $$(cat Build/ecid) --kbag prod:00112233445566778899aabbccddeeff:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef sign "$(IMG4_KEYS)" ebot "eBoot 1.5.0" $< $@
+Build/bootloader.img4: Build/bootloader.bin Build/img4 $(IMG4_KEYS)/signing.key Build/ecid $(VERSION_HEADER)
+	Build/img4 --ecid $$(cat Build/ecid) --kbag prod:00112233445566778899aabbccddeeff:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef sign "$(IMG4_KEYS)" ebot "$(EBOOT_TAG)" $< $@
 
 Build/emexlogo.bin: $(LOGO_PNG) Build/logo
 	Build/logo $(LOGO_PNG) $@ $(LOGO_SIZE)
@@ -79,7 +91,7 @@ Build/kernelcache/%.o: kernel/%.c Build/include/img4_root.h | $(EMEX64_LLVM)/cla
 	mkdir -p $(dir $@)
 	$(CC) $(KERNEL_CFLAGS) -c $< -o $@
 
-Build/kernelcache/%.o: $(BOOTROM_C)/%.c | Build/kernelcache $(EMEX64_LLVM)/clang
+Build/kernelcache/%.o: $(SECUREROM_C)/%.c | Build/kernelcache $(EMEX64_LLVM)/clang
 	$(CC) $(KERNEL_CFLAGS) -c $< -o $@
 
 Build/kernelcache.elf: $(KERNELCACHE_OBJECTS) kernel/kernelcache.lds
@@ -107,8 +119,11 @@ $(EMEX64_LLVM)/clang:
 $(EMEX64VM):
 	$(MAKE) -C EmexToolchain all
 
-firmware: $(EMEX64_LLVM)/clang | $(IMG4_KEYS)/signing.key
-	$(MAKE) -C firmware/BootROM build IMG4_KEYS="$(IMG4_KEYS)"
+firmware: $(EMEX64_LLVM)/clang $(VERSION_HEADER) | $(IMG4_KEYS)/signing.key
+	mkdir -p firmware/SecureROM/build/include
+	cp $(VERSION_HEADER) firmware/SecureROM/build/include/build_version.h
+	rm -f firmware/SecureROM/build/*.o
+	$(MAKE) -C firmware/SecureROM build IMG4_KEYS="$(IMG4_KEYS)"
 
 verbose: Build/nvram
 	Build/nvram -f "$(NVRAM)" boot-args=-v
@@ -117,7 +132,7 @@ quiet: Build/nvram
 	Build/nvram -f "$(NVRAM)" -d boot-args
 
 clean:
-	$(MAKE) -C firmware/BootROM clean
+	$(MAKE) -C firmware/SecureROM clean
 	$(MAKE) -C EmexToolchain clean
 	rm -rf Build
 
@@ -127,11 +142,11 @@ clean-all: clean
 	rm -rf EmexToolchain/llvm/llvm-project
 
 run: all Build/nvram Build/ecid
-	Build/nvram -f firmware/BootROM/firmware.img.nvram boot-args=
+	Build/nvram -f firmware/SecureROM/firmware.img.nvram boot-args=
 	$(EMEX64VM) -f $(FIRMWARE) --ecid $$(cat Build/ecid) --sata Build/disk.img --display on --display:resolution 800 600 -m:mb 124
 
 run-verbose: all Build/nvram Build/ecid
-	Build/nvram -f firmware/BootROM/firmware.img.nvram boot-args=-v
+	Build/nvram -f firmware/SecureROM/firmware.img.nvram boot-args=-v
 	$(EMEX64VM) -f $(FIRMWARE) --ecid $$(cat Build/ecid) --sata Build/disk.img --display on --display:resolution 800 600 -m:mb 124
 
 .PHONY: all firmware verbose quiet clean run

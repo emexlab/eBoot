@@ -27,6 +27,7 @@
 #include <fat.h>
 #include <img4.h>
 #include <img4_root.h>
+#include <build_version.h>
 #include <fw.h>
 #include "disk.h"
 #include "logo.h"
@@ -546,7 +547,7 @@ void eboot_main(struct e64_boot_info *info)
     bool success = screen_init(info);
     if(verbose)
     {
-        print(EBOOT_VERSION "\n");
+        printf("%s (%s)\n", EBOOT_BUILD_TAG, EMEX_BUILD_STYLE);
     }
 
     eboot_relocate();

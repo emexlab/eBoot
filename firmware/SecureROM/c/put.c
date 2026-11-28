@@ -24,6 +24,7 @@
 #include <pcie.h>
 #include <display.h>
 #include <uart.h>
+#include <build_version.h>
 
 u64 gui_fb;
 u16 gui_width;
@@ -127,5 +128,7 @@ void put_init(void)
     }
     putc_fn = gui_putc;
 
-    fw_printf("BootROM %d.%d.%d\n", BOOTROM_VERSION_MAJOR, BOOTROM_VERSION_MINOR, BOOTROM_VERSION_PATCH);
+    fw_printf("%s\n", BOOTROM_BUILD_BANNER);
+    fw_printf("%s\n", BOOTROM_BUILD_STYLE);
+    fw_printf("%s\n", BOOTROM_BUILD_TAG);
 }
