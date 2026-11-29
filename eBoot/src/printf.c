@@ -25,6 +25,7 @@
 #include <stdint.h>
 #include <printf.h>
 #include <fw.h>
+#include <config.h>
 
 #define F_LEFT      (1 << 0)
 #define F_ZERO      (1 << 1)
@@ -41,10 +42,18 @@ enum length {
     LEN_LONG,
 };
 
+#if __eBoot__
+void eboot_putc(char c);
+#endif /* __eBoot__ */
+
 static void put(size_t *count,
                 char c)
 {
+#if __eBoot__
+    eboot_putc(c);
+#else
     fw_putc(c);
+#endif /* __eBoot__ */
     (*count)++;
 }
 
