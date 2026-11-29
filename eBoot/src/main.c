@@ -43,6 +43,36 @@ extern char __bss_end[] __attribute__((visibility("hidden")));
 
 #if !__SecureROM__
 
+static int verbose;
+
+EBOOT_EXPORT int has_verbose(const struct e64_boot_info *info)
+{
+    const char *s = info->cmdline;
+    size_t n = sizeof(info->cmdline);
+
+    if(info->version < 5)
+    {
+        return 0;
+    }
+    for(size_t i = 0; i < n && s[i] != 0;)
+    {
+        while(i < n && s[i] == ' ')
+        {
+            i++;
+        }
+        size_t start = i;
+        while(i < n && s[i] != 0 && s[i] != ' ')
+        {
+            i++;
+        }
+        if(i - start == 2 && s[start] == '-' && s[start + 1] == 'v')
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 extern const uint64_t __rela_dyn_start[] __attribute__((visibility("hidden")));
 extern const uint64_t __rela_dyn_end[] __attribute__((visibility("hidden")));
 void _start(void);
@@ -96,8 +126,6 @@ static struct {
     uint8_t color;
     uint64_t gpu;
 } screen;
-
-static int verbose;
 
 static struct {
     const uint8_t *pixels;
@@ -352,34 +380,6 @@ static bool screen_init(struct e64_boot_info *info)
         screen.line = 0;
     }
     return true;
-}
-
-EBOOT_EXPORT int has_verbose(const struct e64_boot_info *info)
-{
-    const char *s = info->cmdline;
-    size_t n = sizeof(info->cmdline);
-
-    if(info->version < 5)
-    {
-        return 0;
-    }
-    for(size_t i = 0; i < n && s[i] != 0;)
-    {
-        while(i < n && s[i] == ' ')
-        {
-            i++;
-        }
-        size_t start = i;
-        while(i < n && s[i] != 0 && s[i] != ' ')
-        {
-            i++;
-        }
-        if(i - start == 2 && s[start] == '-' && s[start + 1] == 'v')
-        {
-            return 1;
-        }
-    }
-    return 0;
 }
 
 static uint32_t le32(const uint8_t *p)
@@ -789,15 +789,13 @@ static int dram_init(uint64_t *base_out,
     return 0;
 }
 
-void llb_main(void)
+void llb_main(struct e64_boot_info *info)
 {
     memset(__bss_start, 0, (uint64_t)__bss_end - (uint64_t)__bss_start);
 
     relocate_self();
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
-
-    fw_printf("%T (%s)\n", EBOOT_BUILD_TAG);
 
     /* finding ECID for crypto verification */
     img4_this_device.ecid = mmio_read64(EMEX64_CPUID_REG_ECID);
@@ -821,7 +819,12 @@ void llb_main(void)
     /* hello framebuffer basically */
     void put_init(void);
     put_init();
-    fw_printf("[%T] display are you alive?\n");
+
+    verbose = has_verbose(info);
+    if(verbose)
+    {
+        fw_printf("%T (%s)\n", EBOOT_BUILD_TAG);
+    }
 
     /* lets boot baby, one more time */
     void fw_boot_main(uint64_t load, uint64_t end);
