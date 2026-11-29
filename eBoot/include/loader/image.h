@@ -24,7 +24,6 @@
 #define EBOOT_LOADER_IMAGE_H
 
 #include <config.h>
-#include <loader/image.h>
 
 #if __SecureROM__
 #define EBOOT_LOADER_IMAGE_LLB_PATH     "/llb.img4"
