@@ -73,31 +73,11 @@ EBOOT_EXPORT int has_verbose(const struct e64_boot_info *info)
     return 0;
 }
 
-extern const uint64_t __rela_dyn_start[] __attribute__((visibility("hidden")));
-extern const uint64_t __rela_dyn_end[] __attribute__((visibility("hidden")));
-void _start(void);
-
-static void relocate_self(void)
-{
-    uint64_t base = (uint64_t)(uintptr_t)_start;
-    for(const uint64_t *r = __rela_dyn_start; r + 3 <= __rela_dyn_end; r += 3)
-    {
-        if((r[1] & 0xFFFFFFFF) == 10) /* R_EMEX64_RELATIVE */
-        {
-            *(volatile uint64_t *)(base + r[0]) = base + r[2];
-        }
-    }
-}
-
 #endif /* !__SecureROM__ */
 
 #if __eBoot__
 
-#define LOGO_PATH       "/emexlogo.img4"
-#define LOGO_TYPE       "logo"
-
-#define KCACHE_PATH     "/kernelcache.img4"
-#define KCACHE_TYPE     "krnl"
+EBOOT_EXPORT void print(const char *s);
 
 #define UART_BASE       0x0020000000008000UL
 #define UART_DATA       0x00
@@ -111,8 +91,6 @@ static void relocate_self(void)
 
 #define COLOR_BACK      0
 #define GPU_PALETTE     0x1000
-
-extern char __eboot_end[] __attribute__((visibility("hidden")));
 
 extern unsigned char iso_font[256 * 16];
 
@@ -252,32 +230,6 @@ static void screen_putc(char c)
     uint64_t y = screen.line * LINE_HEIGHT + MARGIN;
     screen.column++;
     screen_draw_glyph(ch, x, y);
-}
-
-EBOOT_EXPORT void print(const char *s)
-{
-    while(*s)
-    {
-        if(screen.fb != 0)
-        {
-            screen_putc(*s);
-        }
-        else
-        {
-            if(*s == '\n')
-            {
-                uart_putc('\r');
-            }
-            uart_putc(*s);
-        }
-        s++;
-    }
-}
-
-void eboot_putc(char c)
-{
-    char s[2] = { c, 0 };
-    print(s);
 }
 
 EBOOT_EXPORT void print_number(uint64_t value)
@@ -452,6 +404,56 @@ static const char *draw_logo(const uint8_t *data, size_t size)
     return 0;
 }
 
+#endif /* __eBoot__ */
+
+#if !__SecureROM__
+
+EBOOT_EXPORT void print(const char *s)
+{
+#if __eBoot__
+    while(*s)
+    {
+        if(screen.fb != 0)
+        {
+            screen_putc(*s);
+        }
+        else
+        {
+            if(*s == '\n')
+            {
+                uart_putc('\r');
+            }
+            uart_putc(*s);
+        }
+        s++;
+    }
+#else
+    fw_printf("%s", s);
+#endif /* __eBoot__ */
+}
+
+void eboot_putc(char c)
+{
+    char s[2] = { c, 0 };
+    print(s);
+}
+
+extern const uint64_t __rela_dyn_start[] __attribute__((visibility("hidden")));
+extern const uint64_t __rela_dyn_end[] __attribute__((visibility("hidden")));
+void _start(void);
+
+static void relocate_self(void)
+{
+    uint64_t base = (uint64_t)(uintptr_t)_start;
+    for(const uint64_t *r = __rela_dyn_start; r + 3 <= __rela_dyn_end; r += 3)
+    {
+        if((r[1] & 0xFFFFFFFF) == 10) /* R_EMEX64_RELATIVE */
+        {
+            *(volatile uint64_t *)(base + r[0]) = base + r[2];
+        }
+    }
+}
+
 static struct disk disk = { 0 };
 static struct fat_volume esp = { 0 };
 
@@ -478,6 +480,8 @@ static bool eboot_open_disk(const struct e64_boot_info *info)
 }
 
 static uint64_t img4_load_cursor;
+
+extern char __eboot_end[] __attribute__((visibility("hidden")));
 
 EBOOT_EXPORT bool eboot_load_img4(const struct e64_boot_info *info,
                                   struct img4_image *image,
@@ -537,6 +541,16 @@ EBOOT_EXPORT bool eboot_load_img4(const struct e64_boot_info *info,
 
     return true;
 }
+
+#endif /* !__SecureROM__ */
+
+#if __eBoot__
+
+#define LOGO_PATH       "/emexlogo.img4"
+#define LOGO_TYPE       "logo"
+
+#define KCACHE_PATH     "/kernelcache.img4"
+#define KCACHE_TYPE     "krnl"
 
 extern const uint64_t __rela_dyn_start[] __attribute__((visibility("hidden")));
 extern const uint64_t __rela_dyn_end[] __attribute__((visibility("hidden")));
