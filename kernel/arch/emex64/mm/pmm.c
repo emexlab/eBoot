@@ -25,6 +25,7 @@
 #include <stdint.h>
 #include <arch/emex64/mmio.h>
 #include <arch/emex64/random.h>
+#include <arch/emex64/spinlock.h>
 #include <eboot_api.h>
 
 #define PAGE_FREE       0x0
@@ -35,6 +36,8 @@
 #ifndef PMM_DEBUG_ENABLED
 #define PMM_DEBUG_ENABLED 0
 #endif /* PMM_DEBUG_ENABLED */
+
+static spinlock_t pmm_lock = SPINLOCK_INIT;
 
 /* eBoot shall boot us as the last image */
 extern char __kernel_end[] __attribute__((visibility("hidden")));
@@ -113,7 +116,7 @@ void pmm_bootstrap(void)
     printf("[PMM] page_memory_manager_allocation_region: %p - %p\n", pmm_space_start, pmm_space_end);
 }
 
-void *pmm_alloc(size_t size)
+static void *pmm_alloc_locked(size_t size)
 {
     if(size == 0)
     {
@@ -193,7 +196,7 @@ void *pmm_alloc(size_t size)
     return NULL;
 }
 
-void pmm_free(void *ptr)
+static void pmm_free_locked(void *ptr)
 {
     if(ptr == NULL)
     {
@@ -230,8 +233,8 @@ void pmm_free(void *ptr)
     }
 }
 
-void pmm_reserve_range(uint64_t phys_start,
-                       uint64_t size)
+static void pmm_reserve_range_locked(uint64_t phys_start,
+                                     uint64_t size)
 {
     if(size == 0)
     {
@@ -268,4 +271,27 @@ void pmm_reserve_range(uint64_t phys_start,
         uint64_t page_idx = (addr - space_start) / EMEX64_PAGE_SIZE;
         pmm_set_state(page_idx, PAGE_RESERVED);
     }
+}
+
+void *pmm_alloc(size_t size)
+{
+    irq_state_t s = spin_lock_irqsave(&pmm_lock);
+    void *p = pmm_alloc_locked(size);
+    spin_unlock_irqrestore(&pmm_lock, s);
+    return p;
+}
+
+void pmm_free(void *ptr)
+{
+    irq_state_t s = spin_lock_irqsave(&pmm_lock);
+    pmm_free_locked(ptr);
+    spin_unlock_irqrestore(&pmm_lock, s);
+}
+
+void pmm_reserve_range(uint64_t phys_start,
+                       uint64_t size)
+{
+    irq_state_t s = spin_lock_irqsave(&pmm_lock);
+    pmm_reserve_range_locked(phys_start, size);
+    spin_unlock_irqrestore(&pmm_lock, s);
 }
