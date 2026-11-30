@@ -26,7 +26,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-void pmm_init(void);
+void pmm_bootstrap(void);
 
 void *pmm_alloc(size_t size);
 void pmm_free(void *ptr);

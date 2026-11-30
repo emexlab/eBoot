@@ -54,8 +54,8 @@ void kernel_main(struct e64_boot_info *info)
     printf("Shira Kernel Version 1.0.0: %s %s %02llu %02llu:%02llu:%02llu UTC %04llu; root:shira-1.0.0/RELEASE_EMEX64\n", wday, mon, (unsigned long long)time.day, (unsigned long long)time.hours, (unsigned long long)time.minutes, (unsigned long long)time.seconds, (unsigned long long)time.year);
 
     /* initializing all sub systems */
-    icm_init();
-    pmm_init();
+    icm_bootstrap();
+    pmm_bootstrap();
     if(info->fb_base != 0 && info->fb_stride != 0 && info->fb_height != 0)
     {
         /* prevents the screen from flickering (yk since the fb could be allocated it self) */

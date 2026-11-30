@@ -68,7 +68,7 @@ void icm_dispatch(struct icm_frame *frame)
     }
 }
 
-void icm_init(void)
+void icm_bootstrap(void)
 {
     icm_ready = 0;
     mmio_write64(EMEX64_INTC_REG_ENABLED, 0);

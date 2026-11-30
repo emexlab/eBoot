@@ -75,7 +75,7 @@ static inline uint64_t pmm_random_pfn(void)
     return start_pfn + (rand64() % (end_pfn - start_pfn));
 }
 
-void pmm_init(void)
+void pmm_bootstrap(void)
 {
     printf("[PMM] computing offsets and sizes\n");
 

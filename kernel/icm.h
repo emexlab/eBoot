@@ -42,7 +42,7 @@ struct icm_frame {
 
 typedef void (*icm_handler_t)(struct icm_frame *frame);
 
-void icm_init(void);
+void icm_bootstrap(void);
 int icm_register_handler(uint64_t irq, icm_handler_t handler);
 int icm_unregister_handler(uint64_t irq);
 void icm_unregister_all(void);
