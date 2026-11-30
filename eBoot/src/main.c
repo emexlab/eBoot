@@ -509,7 +509,7 @@ void eboot_main(struct e64_boot_info *info)
 
     if(info == 0 || info->magic != E64BOOT_INFO_MAGIC)
     {
-        fw_printf("[eBoot] BootROM gave no boot info\n");
+        fw_printf("[%T] BootROM gave no boot info\n");
         goto fail;
     }
 
@@ -560,7 +560,7 @@ void eboot_main(struct e64_boot_info *info)
 
     if(verbose)
     {
-        fw_printf("[eBoot] loading img4 payloads\n");
+        fw_printf("[%T] loading img4 payloads\n");
     }
     if(!eboot_load_img4(info, &logo_image, EBOOT_LOADER_IMAGE_LOGO_PATH, EBOOT_LOADER_IMAGE_LOGO_TYPE) ||
        !eboot_load_img4(info, &kernelcache_image, EBOOT_LOADER_IMAGE_KCACHE_PATH, EBOOT_LOADER_IMAGE_KCACHE_TYPE))
@@ -571,25 +571,25 @@ void eboot_main(struct e64_boot_info *info)
     /* acting uppon loaded images */
     if(verbose)
     {
-        fw_printf("[eBoot] setting up img4 payloads\n");
+        fw_printf("[%T] setting up img4 payloads\n");
     }
     if(success)
     {
         if(verbose)
         {
-            fw_printf("[eBoot] showing logo\n");
+            fw_printf("[%T] showing logo\n");
         }
         const char *why = draw_logo(logo_image.data, logo_image.size);
         if(why != 0)
         {
-            fw_printf("[eBoot] failed to show logo: '%s'\n", why);
+            fw_printf("[%T] failed to show logo: '%s'\n", why);
             return;
         }
     }
 
     if(verbose)
     {
-        fw_printf("[eBoot] relocating kernelcache\n");
+        fw_printf("[%T] relocating kernelcache\n");
     }
 
     uint64_t entry_addr = 0;
@@ -599,19 +599,19 @@ void eboot_main(struct e64_boot_info *info)
     const char *reloc_err = elfreloc_load_ex(kernelcache_image.data, kernelcache_image.size, &img4_load_cursor, mem_limit, &symtab, &kernel_img, &missing_sym);
     if(reloc_err != 0)
     {
-        fw_printf("[eBoot] failed to relocate kernelcache: %s (%s)\n", reloc_err, missing_sym);
+        fw_printf("[%T] failed to relocate kernelcache: %s (%s)\n", reloc_err, missing_sym);
         goto fail;
     }
     elf_symtab_add_image(&symtab, &kernel_img);
 
     if(verbose)
     {
-        fw_printf("[eBoot] jumping to kernelcache entry\n");
+        fw_printf("[%T] jumping to kernelcache entry\n");
     }
     void (*kernelcache_entry)(struct e64_boot_info *) = (void (*)(struct e64_boot_info *))kernel_img.entry;
     kernelcache_entry(info);
 
-    fw_printf("[eBoot] error: returned from kernelcache entry\n");
+    fw_printf("[%T] error: returned from kernelcache entry\n");
 
 fail:
     for(;;)
