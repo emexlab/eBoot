@@ -1,0 +1,328 @@
+cmake_minimum_required(VERSION 3.22)
+
+# Cross toolchain setup
+set(EMEX64_TOOLCHAIN    "${CMAKE_CURRENT_SOURCE_DIR}/../EmexToolchain" CACHE PATH "Path to EmexToolchain root")
+set(EMEX64_LLVM         "${EMEX64_TOOLCHAIN}/llvm/install/bin")
+set(EMEX64_CC           "${EMEX64_LLVM}/clang")
+set(EMEX64_LD           "${EMEX64_LLVM}/ld.lld")
+set(EMEX64_OBJCOPY      "${EMEX64_LLVM}/llvm-objcopy")
+set(EMEX64_RT_LIB       "${EMEX64_TOOLCHAIN}/llvm/install/lib/emex64/libclang_rt.builtins-softfp.a")
+
+if(NOT CMAKE_TOOLCHAIN_FILE)
+    set(CMAKE_SYSTEM_NAME Generic)
+    set(CMAKE_SYSTEM_PROCESSOR emex64)
+    set(CMAKE_C_COMPILER "${EMEX64_CC}")
+    set(CMAKE_ASM_COMPILER "${EMEX64_CC}")
+    set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+endif()
+
+project(eBoot C ASM)
+
+set(CMAKE_C_LINK_EXECUTABLE   "${EMEX64_LD} <LINK_FLAGS> <OBJECTS> -o <TARGET> <LINK_LIBRARIES>")
+set(CMAKE_ASM_LINK_EXECUTABLE "${EMEX64_LD} <LINK_FLAGS> <OBJECTS> -o <TARGET> <LINK_LIBRARIES>")
+
+set(BUILD_STYLE "DEVELOPMENT" CACHE STRING "Build style (DEVELOPMENT or RELEASE)")
+set_property(CACHE BUILD_STYLE PROPERTY STRINGS DEVELOPMENT RELEASE)
+
+if(BUILD_STYLE STREQUAL "RELEASE")
+    set(STYLE_DEFINES BUILD_STYLE_RELEASE=1 BUILD_STYLE_DEVELOPMENT=0)
+elseif(BUILD_STYLE STREQUAL "DEVELOPMENT")
+    set(STYLE_DEFINES BUILD_STYLE_DEVELOPMENT=1 BUILD_STYLE_RELEASE=0)
+else()
+    message(FATAL_ERROR "Invalid BUILD_STYLE '${BUILD_STYLE}'; expected DEVELOPMENT or RELEASE")
+endif()
+
+set(HOST_CC             "clang" CACHE STRING "Host C compiler for build tools")
+set(LOGO_PNG            "${CMAKE_CURRENT_SOURCE_DIR}/logo.png" CACHE FILEPATH "Boot logo PNG")
+set(LOGO_SIZE           "128" CACHE STRING "Boot logo dimension")
+set(IMG4_KEYS           "$ENV{HOME}/.emexlabs/img4" CACHE PATH "Directory holding IMG4 signing keys")
+set(EXTRA_DISK_FILES    "" CACHE STRING "Semicolon separated extra files to copy into disk.img")
+
+# Output directories
+set(GEN_INCLUDE_DIR "${CMAKE_BINARY_DIR}/include")
+set(TOOLS_DIR       "${CMAKE_BINARY_DIR}/tools")
+set(ELF_DIR         "${CMAKE_BINARY_DIR}/elf")
+set(BIN_DIR         "${CMAKE_BINARY_DIR}/bin")
+set(IMG4_DIR        "${CMAKE_BINARY_DIR}/img4")
+
+file(MAKE_DIRECTORY
+    "${GEN_INCLUDE_DIR}/loader"
+    "${TOOLS_DIR}"
+    "${ELF_DIR}"
+    "${BIN_DIR}"
+    "${IMG4_DIR}"
+)
+
+set(COMMON_INCLUDE_DIRS
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    "${GEN_INCLUDE_DIR}"
+    "${EMEX64_TOOLCHAIN}/EmexToolchain/include/public"
+)
+
+file(GLOB_RECURSE PROJECT_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
+
+# Host tools
+set(IMG4_TOOL "${TOOLS_DIR}/img4")
+set(IMG4_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/tools/img4/main.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/img4.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/x509.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/der.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/monocypher.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/monocypher-ed25519.c"
+)
+
+add_custom_command(
+    OUTPUT "${IMG4_TOOL}"
+    COMMAND "${HOST_CC}" -Iinclude -I"${GEN_INCLUDE_DIR}" "-I${EMEX64_TOOLCHAIN}/EmexToolchain/include/public"
+            -O2 -Wall -o "${IMG4_TOOL}" ${IMG4_SOURCES}
+    DEPENDS ${IMG4_SOURCES} ${PROJECT_HEADERS}
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMENT "Building host tool ${IMG4_TOOL}"
+    VERBATIM
+)
+
+set(LOGO_TOOL "${TOOLS_DIR}/logo")
+add_custom_command(
+    OUTPUT "${LOGO_TOOL}"
+    COMMAND "${HOST_CC}" -Iinclude -O2 -Wall -lz -o "${LOGO_TOOL}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/logo/main.c"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tools/logo/main.c" "${CMAKE_CURRENT_SOURCE_DIR}/include/logo.h"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMENT "Building host tool ${LOGO_TOOL}"
+    VERBATIM
+)
+
+add_custom_target(host_tools DEPENDS "${IMG4_TOOL}" "${LOGO_TOOL}")
+
+# Versioning
+set(VERSION_HEADER "${GEN_INCLUDE_DIR}/build_version.h")
+set(BUILD_COUNTER  "${CMAKE_BINARY_DIR}/.build_counter")
+
+add_custom_target(version_header ALL
+    BYPRODUCTS "${VERSION_HEADER}"
+    COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_version.sh" "${VERSION_HEADER}" "${BUILD_COUNTER}" "${BUILD_STYLE}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMENT "Generating ${VERSION_HEADER}"
+    VERBATIM
+)
+
+set(SIGNING_KEY "${IMG4_KEYS}/signing.key")
+set(ROOT_KEY    "${IMG4_KEYS}/root.key")
+set(KEYS_STAMP  "${CMAKE_BINARY_DIR}/.img4_keys.stamp")
+
+add_custom_command(
+    OUTPUT "${KEYS_STAMP}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${IMG4_KEYS}"
+    COMMAND sh -c "if [ ! -f \"${ROOT_KEY}\" ] && [ ! -f \"${SIGNING_KEY}\" ]; then \"${IMG4_TOOL}\" init \"${IMG4_KEYS}\"; fi"
+    COMMAND "${CMAKE_COMMAND}" -E touch "${KEYS_STAMP}"
+    DEPENDS host_tools
+    COMMENT "Checking codesigning keys in ${IMG4_KEYS}"
+    VERBATIM
+)
+
+set(IMG4_ROOT_HEADER "${GEN_INCLUDE_DIR}/loader/img4_root.h")
+add_custom_command(
+    OUTPUT "${IMG4_ROOT_HEADER}"
+    COMMAND "${IMG4_TOOL}" rom "${IMG4_KEYS}" "${IMG4_ROOT_HEADER}"
+    DEPENDS "${IMG4_TOOL}" "${KEYS_STAMP}"
+    COMMENT "Exposing ${IMG4_ROOT_HEADER}"
+    VERBATIM
+)
+
+set(ECID_FILE "${CMAKE_BINARY_DIR}/ecid")
+add_custom_command(
+    OUTPUT "${ECID_FILE}"
+    COMMAND sh -c "printf '0x%016x\\n' \"\$(( 0x\$(od -An -N8 -tx1 /dev/urandom | tr -d ' \\n') & 0x7fffffffffffffff ))\" > \"${ECID_FILE}\""
+    COMMENT "Generating test ECID"
+    VERBATIM
+)
+
+# Common compile flags
+set(EMEX64_BASE_CFLAGS
+    --target=emex64-unknown-elf
+    -O2
+    -g0
+    -Wall
+    -msoft-float
+    -ffreestanding
+    -nostdlibinc
+)
+
+set(EMEX64_PIE_CFLAGS
+    ${EMEX64_BASE_CFLAGS}
+    -fno-jump-tables
+    -fpie
+    -ffunction-sections
+    -fdata-sections
+    -include "${CMAKE_CURRENT_SOURCE_DIR}/include/hidden.h"
+)
+
+# SecureROM
+set(SECUREROM_SOURCES
+    asm/boot.S
+    src/blk.c
+    src/boot.c
+    src/disk.c
+    src/exc.c
+    src/fat.c
+    src/fwlib.c
+    src/interrupt.c
+    src/main.c
+    src/nvram.c
+    src/pcie.c
+    src/printf.c
+    src/put.c
+    src/sata.c
+    src/string.c
+    src/uart.c
+    src/usb.c
+    src/usbms.c
+    src/loader/der.c
+    src/loader/img4.c
+    src/loader/monocypher-ed25519.c
+    src/loader/monocypher.c
+    src/loader/x509.c
+    "${IMG4_ROOT_HEADER}"
+)
+
+add_executable(securerom.elf ${SECUREROM_SOURCES})
+add_dependencies(securerom.elf version_header)
+set_target_properties(securerom.elf PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
+    LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/ld/securerom.ld"
+)
+target_include_directories(securerom.elf PRIVATE ${COMMON_INCLUDE_DIRS})
+target_compile_definitions(securerom.elf PRIVATE __SecureROM__ ${STYLE_DEFINES})
+target_compile_options(securerom.elf PRIVATE
+    $<$<COMPILE_LANGUAGE:C>:${EMEX64_BASE_CFLAGS}>
+    $<$<COMPILE_LANGUAGE:ASM>:--target=emex64-unknown-elf>
+)
+target_link_options(securerom.elf PRIVATE -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/securerom.ld")
+target_link_libraries(securerom.elf PRIVATE "${EMEX64_RT_LIB}")
+
+set(SECUREROM_IMG "${IMG4_DIR}/securerom.img")
+add_custom_command(
+    OUTPUT "${SECUREROM_IMG}"
+    COMMAND "${EMEX64_OBJCOPY}" -O binary "$<TARGET_FILE:securerom.elf>" "${SECUREROM_IMG}"
+    DEPENDS securerom.elf
+    COMMENT "Creating ${SECUREROM_IMG}"
+    VERBATIM
+)
+
+# LowLevelBootloader (LLB)
+set(COMMON_BOOT_SOURCES
+    src/blk.c
+    src/display.c
+    src/disk.c
+    src/exc.c
+    src/fat.c
+    src/fwlib.c
+    src/interrupt.c
+    src/main.c
+    src/pcie.c
+    src/printf.c
+    src/put.c
+    src/sata.c
+    src/string.c
+    src/uart.c
+    src/usb.c
+    src/usbms.c
+    src/loader/der.c
+    src/loader/img4.c
+    src/loader/monocypher-ed25519.c
+    src/loader/monocypher.c
+    src/loader/x509.c
+    src/iso_font.c
+    src/gui.c
+    "${IMG4_ROOT_HEADER}"
+)
+
+add_executable(llb.elf ${COMMON_BOOT_SOURCES})
+add_dependencies(llb.elf version_header)
+set_target_properties(llb.elf PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
+    LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
+)
+target_include_directories(llb.elf PRIVATE ${COMMON_INCLUDE_DIRS})
+target_compile_definitions(llb.elf PRIVATE __LLB__ ${STYLE_DEFINES})
+target_compile_options(llb.elf PRIVATE ${EMEX64_PIE_CFLAGS})
+target_link_options(llb.elf PRIVATE -pie -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld")
+target_link_libraries(llb.elf PRIVATE "${EMEX64_RT_LIB}")
+
+set(LLB_BIN  "${BIN_DIR}/llb.bin")
+set(LLB_IMG4 "${IMG4_DIR}/llb.img4")
+add_custom_command(
+    OUTPUT "${LLB_IMG4}"
+    COMMAND "${EMEX64_OBJCOPY}" -O binary "$<TARGET_FILE:llb.elf>" "${LLB_BIN}"
+    COMMAND sh -c "\"${IMG4_TOOL}\" --ecid \$(cat \"${ECID_FILE}\") sign \"${IMG4_KEYS}\" illb \"LLB\" \"${LLB_BIN}\" \"${LLB_IMG4}\""
+    DEPENDS llb.elf "${IMG4_TOOL}" "${SIGNING_KEY}" "${ECID_FILE}"
+    COMMENT "Signing ${LLB_IMG4}"
+    VERBATIM
+)
+
+# eBoot
+add_executable(eboot.elf ${COMMON_BOOT_SOURCES} src/elfreloc.c)
+add_dependencies(eboot.elf version_header)
+set_target_properties(eboot.elf PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
+    LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
+)
+target_include_directories(eboot.elf PRIVATE ${COMMON_INCLUDE_DIRS})
+target_compile_definitions(eboot.elf PRIVATE __eBoot__ ${STYLE_DEFINES})
+target_compile_options(eboot.elf PRIVATE ${EMEX64_PIE_CFLAGS})
+target_link_options(eboot.elf PRIVATE
+    -pie
+    --no-dynamic-linker
+    --export-dynamic
+    --gc-sections
+    -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
+)
+target_link_libraries(eboot.elf PRIVATE "${EMEX64_RT_LIB}")
+
+set(EBOOT_BIN  "${BIN_DIR}/eboot.bin")
+set(EBOOT_IMG4 "${IMG4_DIR}/eboot.img4")
+add_custom_command(
+    OUTPUT "${EBOOT_IMG4}"
+    COMMAND "${EMEX64_OBJCOPY}" -O binary "$<TARGET_FILE:eboot.elf>" "${EBOOT_BIN}"
+    COMMAND sh -c "\"${IMG4_TOOL}\" --ecid \$(cat \"${ECID_FILE}\") sign \"${IMG4_KEYS}\" ebot \"eBoot\" \"${EBOOT_BIN}\" \"${EBOOT_IMG4}\""
+    DEPENDS eboot.elf "${IMG4_TOOL}" "${SIGNING_KEY}" "${ECID_FILE}"
+    COMMENT "Signing ${EBOOT_IMG4}"
+    VERBATIM
+)
+
+# Logo & Bootable GPT/ESP Disk Image
+set(LOGO_BIN  "${BIN_DIR}/emexlogo.bin")
+set(LOGO_IMG4 "${IMG4_DIR}/emexlogo.img4")
+add_custom_command(
+    OUTPUT "${LOGO_IMG4}"
+    COMMAND "${LOGO_TOOL}" "${LOGO_PNG}" "${LOGO_BIN}" "${LOGO_SIZE}"
+    COMMAND sh -c "\"${IMG4_TOOL}\" --ecid \$(cat \"${ECID_FILE}\") sign \"${IMG4_KEYS}\" logo \"logo\" \"${LOGO_BIN}\" \"${LOGO_IMG4}\""
+    DEPENDS "${LOGO_PNG}" "${LOGO_TOOL}" "${IMG4_TOOL}" "${SIGNING_KEY}" "${ECID_FILE}"
+    COMMENT "Signing ${LOGO_IMG4}"
+    VERBATIM
+)
+
+set(BOOT_DISK_FILES "${LLB_IMG4}" "${EBOOT_IMG4}" "${LOGO_IMG4}")
+set(ALL_DISK_FILES  ${BOOT_DISK_FILES} ${EXTRA_DISK_FILES})
+set(DISK_IMG        "${CMAKE_BINARY_DIR}/disk.img")
+set(ESP_IMG         "${CMAKE_BINARY_DIR}/esp.img")
+
+add_custom_command(
+    OUTPUT "${DISK_IMG}"
+    COMMAND "${CMAKE_COMMAND}" -E rm -f "${DISK_IMG}" "${ESP_IMG}"
+    COMMAND dd if=/dev/zero "of=${ESP_IMG}" bs=1048576 count=64 status=none
+    COMMAND mformat -i "${ESP_IMG}" -v BOOTROM ::
+    COMMAND mcopy -i "${ESP_IMG}" ${ALL_DISK_FILES} ::/
+    COMMAND dd if=/dev/zero "of=${DISK_IMG}" bs=1048576 count=66 status=none
+    COMMAND sgdisk -n 1:2048:+64M -t 1:EF00 -c 1:"EFI system partition" "${DISK_IMG}" >/dev/null
+    COMMAND dd "if=${ESP_IMG}" "of=${DISK_IMG}" bs=1048576 seek=1 conv=notrunc status=none
+    COMMAND "${CMAKE_COMMAND}" -E rm -f "${ESP_IMG}"
+    DEPENDS ${ALL_DISK_FILES}
+    COMMENT "Building GPT/ESP image ${DISK_IMG}"
+    VERBATIM
+)
+
+add_custom_target(firmware ALL
+    DEPENDS "${SECUREROM_IMG}" "${DISK_IMG}"
+)
