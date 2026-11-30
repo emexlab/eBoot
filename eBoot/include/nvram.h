@@ -25,13 +25,14 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <export.h>
 
 #define NVRAM_HEADER_SIZE       16
 #define NVRAM_SIG_COMMON        0x70
 #define NVRAM_NAME_COMMON       "common"
 
-uint8_t nvram_checksum(const uint8_t header[NVRAM_HEADER_SIZE]);
-int nvram_common(const uint8_t *nvram, size_t size, size_t *offset, size_t *length);
-int nvram_get(const uint8_t *vars, size_t size, const char *name, const char **value, size_t *value_size);
+EBOOT_EXPORT uint8_t nvram_checksum(const uint8_t header[NVRAM_HEADER_SIZE]);
+EBOOT_EXPORT int nvram_common(const uint8_t *nvram, size_t size, size_t *offset, size_t *length);
+EBOOT_EXPORT int nvram_get(const uint8_t *vars, size_t size, const char *name, const char **value, size_t *value_size);
 
 #endif /* NVRAM_H */
