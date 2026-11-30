@@ -556,6 +556,8 @@ void eboot_main(struct e64_boot_info *info)
 {
     memset(__bss_start, 0, (uint64_t)__bss_end - (uint64_t)__bss_start);
     relocate_self();
+    interrupt_init();
+    interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
 
     if(info == 0 || info->magic != E64BOOT_INFO_MAGIC)
     {
