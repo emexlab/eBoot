@@ -38,7 +38,7 @@ void time_current_get(time_current_t *out)
         out->hours = mmio_read64(EMEX64_RTC_REG_HOURS);
         out->day = mmio_read64(EMEX64_RTC_REG_DAY);
         out->month = mmio_read64(EMEX64_RTC_REG_MONTH);
-        out->year = mmio_read64(EMEX64_RTC_REG_YEAR);
+        out->year = mmio_read64(EMEX64_RTC_REG_YEAR) + 2000;
         out->weekday = mmio_read64(EMEX64_RTC_REG_WEEKDAY);
         sec2 = mmio_read64(EMEX64_RTC_REG_SECONDS);
     } while (sec1 != sec2);
@@ -52,6 +52,6 @@ void time_current_set(time_current_t *in)
     mmio_write64(EMEX64_RTC_REG_HOURS, in->hours);
     mmio_write64(EMEX64_RTC_REG_DAY, in->day);
     mmio_write64(EMEX64_RTC_REG_MONTH, in->month);
-    mmio_write64(EMEX64_RTC_REG_YEAR, in->year);
+    mmio_write64(EMEX64_RTC_REG_YEAR, in->year - 2000);
     mmio_write64(EMEX64_RTC_REG_WEEKDAY, in->weekday);
 }
