@@ -762,7 +762,6 @@ void llb_main(struct e64_boot_info *info)
     if(!display_init())
     {
         put_set(uart_putc);
-        return;
     }
     put_set(gui_putc);
 
@@ -813,10 +812,7 @@ void llb_main(struct e64_boot_info *info)
     fw_jump(dram_base, info);
 
 fail:
-    for(;;)
-    {
-        __asm__ __volatile__("hlt");
-    }
+    power_off();
 }
 
 __attribute__((naked, section(".text.entry")))
@@ -844,18 +840,12 @@ void securerom_main(void)
     if(img4_this_device.ecid == 0)
     {
         fw_printf("[%T] ECID is null which is illegal\n");
-        goto fail;
+        return;
     }
 
     /* lets boot baby */
     void fw_boot_main(uint64_t load, uint64_t end);
     fw_boot_main((uint64_t)__bss_end, fw_ram_end());
-
-fail:
-    for(;;)
-    {
-        __asm__ __volatile__("hlt");
-    }
 }
 
 #endif /* !__SecureROM__ */
