@@ -20,8 +20,8 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef IMG4_H
-#define IMG4_H
+#ifndef EBOOT_LOADER_IMG4_H
+#define EBOOT_LOADER_IMG4_H
 
 #include <loader/x509.h>
 
@@ -91,4 +91,4 @@ struct img4_image {
 int img4_verify(const uint8_t *file, size_t size, const char *type, const struct img4_root *root, const struct img4_device *device, struct img4_image *image);
 const char *img4_error(int error);
 
-#endif /* IMG4_H */
+#endif /* EBOOT_LOADER_IMG4_H */

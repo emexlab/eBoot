@@ -38,6 +38,21 @@
 #include <config.h>
 #include <build_version.h>
 #include <interrupt.h>
+#include <display.h>
+#include <put.h>
+
+#define UART_BASE       0x0020000000008000UL
+#define UART_DATA       0x00
+#define UART_STATUS     0x08
+#define UART_TX_EMPTY   (1 << 1)
+
+#define LINE_HEIGHT     16
+#define MARGIN          2
+#define GLYPH_WIDTH     8
+#define GLYPH_BYTES     16
+
+#define COLOR_BACK      0
+#define GPU_PALETTE     0x1000
 
 #define GUI_LINE_HEIGHT     16
 #define GUI_MARGIN          2
@@ -46,6 +61,16 @@ extern unsigned short gui_line, gui_column;
 
 extern char __bss_start[] __attribute__((visibility("hidden")));
 extern char __bss_end[] __attribute__((visibility("hidden")));
+
+static void uart_putc(int c)
+{
+    while(!(*(volatile uint64_t *)(UART_BASE + UART_STATUS) & UART_TX_EMPTY))
+    {
+    }
+    *(volatile uint64_t *)(UART_BASE + UART_DATA) = (uint8_t)c;
+}
+
+void gui_putc(int c);
 
 #if !__SecureROM__
 
@@ -83,21 +108,6 @@ EBOOT_EXPORT int has_verbose(const struct e64_boot_info *info)
 
 #if __eBoot__
 
-EBOOT_EXPORT void print(const char *s);
-
-#define UART_BASE       0x0020000000008000UL
-#define UART_DATA       0x00
-#define UART_STATUS     0x08
-#define UART_TX_EMPTY   (1 << 1)
-
-#define LINE_HEIGHT     16
-#define MARGIN          2
-#define GLYPH_WIDTH     8
-#define GLYPH_BYTES     16
-
-#define COLOR_BACK      0
-#define GPU_PALETTE     0x1000
-
 extern unsigned char iso_font[256 * 16];
 
 static struct {
@@ -118,14 +128,6 @@ static struct {
     uint64_t x1, y1;
     uint64_t sx, sy;
 } logo;
-
-static void uart_putc(char c)
-{
-    while(!(*(volatile uint64_t *)(UART_BASE + UART_STATUS) & UART_TX_EMPTY))
-    {
-    }
-    *(volatile uint64_t *)(UART_BASE + UART_DATA) = (uint8_t)c;
-}
 
 static int is_logo(uint8_t pixel)
 {
@@ -205,7 +207,7 @@ static void screen_draw_glyph(unsigned char c,
     }
 }
 
-static void screen_putc(char c)
+static void screen_putc(int c)
 {
     unsigned char ch = (unsigned char)c;
     if(screen.fb == 0 || ch == 0)
@@ -238,26 +240,6 @@ static void screen_putc(char c)
     screen_draw_glyph(ch, x, y);
 }
 
-EBOOT_EXPORT void print_number(uint64_t value)
-{
-    char digits[20];
-    int n = 0;
-    do
-    {
-        digits[n++] = (char)('0' + value % 10);
-        value /= 10;
-    } while(value != 0);
-
-    char text[21];
-    for(int i = 0; i < n; i++)
-    {
-        text[i] = digits[n - 1 - i];
-    }
-
-    text[n] = 0;
-    print(text);
-}
-
 static void palette_set(int entry,
                         uint32_t rgb)
 {
@@ -281,17 +263,17 @@ static bool screen_init(struct e64_boot_info *info)
 {
     if(info->fb_base == 0)
     {
-        print("[eBoot] error: no frame buffer base was provided by the BootROM\n");
+        fw_printf("[%T] error: no frame buffer base was provided by the BootROM\n");
         return false;
     }
     if(info->fb_format != 1)
     {
-        print("[eBoot] error: framebuffer format is not the one expected\n");
+        fw_printf("[%T] error: framebuffer format is not the one expected\n");
         return false;
     }
     if(info->fb_height < LINE_HEIGHT)
     {
-        print("[eBoot] error: framebuffer is to small\n");
+        fw_printf("[%T] error: framebuffer is to small\n");
         return false;
     }
 
@@ -414,36 +396,6 @@ static const char *draw_logo(const uint8_t *data, size_t size)
 
 #if !__SecureROM__
 
-EBOOT_EXPORT void print(const char *s)
-{
-#if __eBoot__
-    while(*s)
-    {
-        if(screen.fb != 0)
-        {
-            screen_putc(*s);
-        }
-        else
-        {
-            if(*s == '\n')
-            {
-                uart_putc('\r');
-            }
-            uart_putc(*s);
-        }
-        s++;
-    }
-#else
-    fw_printf("%s", s);
-#endif /* __eBoot__ */
-}
-
-void eboot_putc(char c)
-{
-    char s[2] = { c, 0 };
-    print(s);
-}
-
 extern const uint64_t __rela_dyn_start[] __attribute__((visibility("hidden")));
 extern const uint64_t __rela_dyn_end[] __attribute__((visibility("hidden")));
 void _start(void);
@@ -471,14 +423,14 @@ static bool eboot_open_disk(const struct e64_boot_info *info)
     {
         if(verbose)
         {
-            print(err == DISK_ERR_KIND ? "[eBoot] eBoot reads SATA disks only\n" : "[eBoot] the boot disk is not there\n");
+            fw_printf(err == DISK_ERR_KIND ? "[%T] eBoot reads SATA disks only\n" : "[eBoot] the boot disk is not there\n");
         }
         return false;
     }
     err = fat_mount_at(&esp, disk_read, &disk, info->partition_lba);
     if(err != FAT_OK)
     {
-        print("[eBoot] the ESP has no FAT file system\n");
+        fw_printf("[%T] the ESP has no FAT file system\n");
         return false;
     }
 
@@ -504,9 +456,7 @@ EBOOT_EXPORT bool eboot_load_img4(const struct e64_boot_info *info,
     uint64_t end = info->fb_base > at ? info->fb_base : info->memory_size;
     if(end <= at)
     {
-        print("[eBoot] there is no memory to load img4 at '");
-        print(path);
-        print("\n");
+        fw_printf("[%T] there is no memory to load img4 at '%s'\n", path);
         return false;
     }
     err = fat_load(&esp, path, (void *)at, end - at, &size);
@@ -514,10 +464,14 @@ EBOOT_EXPORT bool eboot_load_img4(const struct e64_boot_info *info,
     {
         if(err != FAT_ERR_NOT_FOUND || verbose)
         {
-            print(err == FAT_ERR_NOT_FOUND ? "[eBoot] no '" : "[eBoot] '");
-            print(path);
-            print(err == FAT_ERR_NOT_FOUND ? "' on the ESP\n" : "' could not be read\n");
-            print("\n");
+            if(err == FAT_ERR_NOT_FOUND)
+            {
+                fw_printf("[%T] no '%s' on the ESP\n");
+            }
+            else
+            {
+                fw_printf("[%T] '%s' could not be read\n");
+            }
         }
         return false;
     }
@@ -529,20 +483,14 @@ EBOOT_EXPORT bool eboot_load_img4(const struct e64_boot_info *info,
     err = img4_verify((const uint8_t *)at, size, type, &root, &img4_this_device, image);
     if(err != IMG4_OK)
     {
-        print("[eBoot] '");
-        print(path);
-        print("' ");
-        print(img4_error(err));
-        print(", not showing it\n");
+        fw_printf("[%T] '%s' %s, not showing it\n", img4_error(err));
         return false;
     }
 
     img4_load_cursor = (at + size + 0x1FFF) & ~0x1FFFUL;
     if(verbose)
     {
-        print("[eBoot] loaded '");
-        print(path);
-        print("' (codesignature valid)\n");
+        fw_printf("[%T] 'loaded '%s' (codesignature valid)\n", path);
     }
 
     return true;
@@ -561,15 +509,19 @@ void eboot_main(struct e64_boot_info *info)
 
     if(info == 0 || info->magic != E64BOOT_INFO_MAGIC)
     {
-        print("[eBoot] BootROM gave no boot info\n");
+        fw_printf("[eBoot] BootROM gave no boot info\n");
         goto fail;
     }
 
     verbose = has_verbose(info);
     bool success = screen_init(info);
+    if(success)
+    {
+        put_set(screen_putc);
+    }
     if(verbose)
     {
-        printf("%s (%s)\n", EBOOT_BUILD_TAG, EBOOT_BUILD_STYLE);
+        fw_printf("%s (%s)\n", EBOOT_BUILD_TAG, EBOOT_BUILD_STYLE);
     }
 
     void _start(void);
@@ -608,7 +560,7 @@ void eboot_main(struct e64_boot_info *info)
 
     if(verbose)
     {
-        print("[eBoot] loading img4 payloads\n");
+        fw_printf("[eBoot] loading img4 payloads\n");
     }
     if(!eboot_load_img4(info, &logo_image, EBOOT_LOADER_IMAGE_LOGO_PATH, EBOOT_LOADER_IMAGE_LOGO_TYPE) ||
        !eboot_load_img4(info, &kernelcache_image, EBOOT_LOADER_IMAGE_KCACHE_PATH, EBOOT_LOADER_IMAGE_KCACHE_TYPE))
@@ -619,27 +571,25 @@ void eboot_main(struct e64_boot_info *info)
     /* acting uppon loaded images */
     if(verbose)
     {
-        print("[eBoot] setting up img4 payloads\n");
+        fw_printf("[eBoot] setting up img4 payloads\n");
     }
     if(success)
     {
         if(verbose)
         {
-            print("[eBoot] showing logo\n");
+            fw_printf("[eBoot] showing logo\n");
         }
         const char *why = draw_logo(logo_image.data, logo_image.size);
         if(why != 0)
         {
-            print("[eBoot] failed to show logo: '");
-            print(why);
-            print("'\n");
+            fw_printf("[eBoot] failed to show logo: '%s'\n", why);
             return;
         }
     }
 
     if(verbose)
     {
-        print("[eBoot] relocating kernelcache\n");
+        fw_printf("[eBoot] relocating kernelcache\n");
     }
 
     uint64_t entry_addr = 0;
@@ -649,27 +599,19 @@ void eboot_main(struct e64_boot_info *info)
     const char *reloc_err = elfreloc_load_ex(kernelcache_image.data, kernelcache_image.size, &img4_load_cursor, mem_limit, &symtab, &kernel_img, &missing_sym);
     if(reloc_err != 0)
     {
-        print("[eBoot] failed to relocate kernelcache: ");
-        print(reloc_err);
-        if(missing_sym != 0)
-        {
-            print(" (");
-            print(missing_sym);
-            print(")");
-        }
-        print("\n");
+        fw_printf("[eBoot] failed to relocate kernelcache: %s (%s)\n", reloc_err, missing_sym);
         goto fail;
     }
     elf_symtab_add_image(&symtab, &kernel_img);
 
     if(verbose)
     {
-        print("[eBoot] jumping to kernelcache entry\n");
+        fw_printf("[eBoot] jumping to kernelcache entry\n");
     }
     void (*kernelcache_entry)(struct e64_boot_info *) = (void (*)(struct e64_boot_info *))kernel_img.entry;
     kernelcache_entry(info);
 
-    print("[eBoot] error: returned from kernelcache entry\n");
+    fw_printf("[eBoot] error: returned from kernelcache entry\n");
 
 fail:
     for(;;)
@@ -817,8 +759,12 @@ void llb_main(struct e64_boot_info *info)
     fw_printf("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
 
     /* hello framebuffer basically */
-    void put_init(void);
-    put_init();
+    if(!display_init())
+    {
+        put_set(uart_putc);
+        return;
+    }
+    put_set(gui_putc);
 
     verbose = has_verbose(info);
     if(verbose)

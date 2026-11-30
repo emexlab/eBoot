@@ -20,10 +20,8 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef FW_DISPLAY_H
-#define FW_DISPLAY_H
-
-#include <fw.h>
+#ifndef EBOOT_DISPLAY_H
+#define EBOOT_DISPLAY_H
 
 #define GPU_PCI_ID              0x0003E640UL
 
@@ -50,13 +48,12 @@
 #define GUI_GLYPH_BYTES         16
 #define GUI_MARGIN              2
 
+#include <fw.h>
+
 extern u16 gui_line, gui_column;
 extern unsigned char iso_font[256 * 16];
 extern const u8 la_logo[440], emex_logo[440];
 
 int display_init(void);
-void put_init(void);
-void gui_putc(int c);
-void gui_draw_logo(u64 scale, u64 x, u64 y, const u8 *logo);
 
-#endif /* FW_DISPLAY_H */
+#endif /* EBOOT_DISPLAY_H */

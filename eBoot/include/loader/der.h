@@ -20,8 +20,8 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef DER_H
-#define DER_H
+#ifndef EBOOT_LOADER_DER_H
+#define EBOOT_LOADER_DER_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -65,4 +65,4 @@ int der_bool(const struct der *e, int *value);
 int der_is(const struct der *e, const void *bytes, size_t size);
 int der_same(const void *a, const void *b, size_t size);
 
-#endif /* DER_H */
+#endif /* EBOOT_LOADER_DER_H */

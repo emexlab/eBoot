@@ -100,7 +100,7 @@ Build/img4/securerom.img: $(VERSION_HEADER)
 	$(EMEX64_OBJCOPY) -O binary Build/elf/securerom.elf $@
 
 # LowLevelBootloader (Stage 2 Bootloader)
-Build/img4/llb.img4: LLB_SOURCES := src/blk.c src/disk.c src/exc.c src/fat.c src/fwlib.c src/interrupt.c src/main.c src/pcie.c src/printf.c src/put.c src/sata.c src/string.c src/uart.c src/usb.c src/usbms.c src/loader/der.c src/loader/img4.c src/loader/monocypher-ed25519.c src/loader/monocypher.c src/loader/x509.c src/iso_font.c src/gui.c
+Build/img4/llb.img4: LLB_SOURCES := src/blk.c src/display.c src/disk.c src/exc.c src/fat.c src/fwlib.c src/interrupt.c src/main.c src/pcie.c src/printf.c src/put.c src/sata.c src/string.c src/uart.c src/usb.c src/usbms.c src/loader/der.c src/loader/img4.c src/loader/monocypher-ed25519.c src/loader/monocypher.c src/loader/x509.c src/iso_font.c src/gui.c
 Build/img4/llb.img4: LLB_OBJECTS := $(addprefix Build/obj/llb/,$(notdir $(LLB_SOURCES:.c=.o)))
 Build/img4/llb.img4: LLB_CFLAGS := $(CFLAGS_DEFAULT) --target=emex64-unknown-elf -D__LLB__ -O2 -g0 -Wall -msoft-float -ffreestanding -nostdlibinc -MMD -MP -fno-jump-tables -fpie -ffunction-sections -fdata-sections -include include/hidden.h
 Build/img4/llb.img4: Build/img4/securerom.img
@@ -114,7 +114,7 @@ Build/img4/llb.img4: Build/img4/securerom.img
 	Build/tools/img4 --ecid $$(cat Build/ecid) sign "$(IMG4_KEYS)" illb "LLB" Build/bin/llb.bin $@
 
 # eBoot (Stage 3 Bootloader)
-Build/img4/eboot.img4: EBOOT_SOURCES := src/blk.c src/disk.c src/exc.c src/fat.c src/fwlib.c src/interrupt.c src/main.c src/pcie.c src/printf.c src/put.c src/sata.c src/string.c src/uart.c src/usb.c src/usbms.c src/loader/der.c src/loader/img4.c src/loader/monocypher-ed25519.c src/loader/monocypher.c src/loader/x509.c src/iso_font.c src/gui.c src/elfreloc.c
+Build/img4/eboot.img4: EBOOT_SOURCES := src/blk.c src/display.c src/disk.c src/exc.c src/fat.c src/fwlib.c src/interrupt.c src/main.c src/pcie.c src/printf.c src/put.c src/sata.c src/string.c src/uart.c src/usb.c src/usbms.c src/loader/der.c src/loader/img4.c src/loader/monocypher-ed25519.c src/loader/monocypher.c src/loader/x509.c src/iso_font.c src/gui.c src/elfreloc.c
 Build/img4/eboot.img4: EBOOT_OBJECTS := $(addprefix Build/obj/eboot/,$(notdir $(EBOOT_SOURCES:.c=.o)))
 Build/img4/eboot.img4: EBOOT_CFLAGS := $(CFLAGS_DEFAULT) --target=emex64-unknown-elf -D__eBoot__ -O2 -g0 -Wall -msoft-float -ffreestanding -nostdlibinc -MMD -MP -fno-jump-tables -fpie -ffunction-sections -fdata-sections -include include/hidden.h
 Build/img4/eboot.img4: Build/img4/llb.img4

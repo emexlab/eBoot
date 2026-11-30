@@ -26,7 +26,7 @@
 #include <stdarg.h>
 #include <export.h>
 
-EBOOT_EXPORT int printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
-EBOOT_EXPORT int vprintf(const char *fmt, va_list ap) __attribute__((format(printf, 1, 0)));
+EBOOT_EXPORT void printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+EBOOT_EXPORT void vprintf(const char *fmt, va_list ap) __attribute__((format(printf, 1, 0)));
 
 #endif /* PRINTF_H */

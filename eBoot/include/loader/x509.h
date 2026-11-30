@@ -20,8 +20,8 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef X509_H
-#define X509_H
+#ifndef EBOOT_LOADER_X509_H
+#define EBOOT_LOADER_X509_H
 
 #include <loader/der.h>
 
@@ -48,4 +48,4 @@ struct x509 {
 int x509_parse(const uint8_t *p, size_t size, struct x509 *cert);
 int x509_check(const struct x509 *cert, const uint8_t issuer_key[X509_KEY_SIZE]);
 
-#endif /* X509_H */
+#endif /* EBOOT_LOADER_X509_H */
