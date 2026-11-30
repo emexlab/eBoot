@@ -234,6 +234,12 @@ static void screen_putc(int c)
         return;
     }
 
+    /* the next glyph would not fit, wrap */
+    if((screen.column + 1) * GLYPH_WIDTH + MARGIN > screen.width)
+    {
+        screen_putc('\n');
+    }
+
     uint64_t x = screen.column * GLYPH_WIDTH + MARGIN;
     uint64_t y = screen.line * LINE_HEIGHT + MARGIN;
     screen.column++;
