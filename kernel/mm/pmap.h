@@ -46,4 +46,11 @@ void pmap_remove(pmap_t pmap, uint64_t start, uint64_t end);
 bool pmap_extract(pmap_t pmap, uint64_t vaddr, uint64_t *paddr_out);
 void pmap_activate(pmap_t pmap);
 
+void pmap_page_protect(uint64_t pa, uint32_t prot);
+
+bool pmap_is_modified(uint64_t pa);
+void pmap_clear_modify(uint64_t pa);
+bool pmap_is_referenced(uint64_t pa);
+void pmap_clear_reference(uint64_t pa);
+
 #endif /* SNU_PMAP_H */
