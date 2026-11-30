@@ -42,6 +42,8 @@
 #define EMEX64_CREG_DAKEY       14
 #define EMEX64_CREG_PAC         15
 
+#define EMEX64_CRSTAT_IE        (1ULL << 0)
+
 #define cr_read(cr)                                                             \
 ({                                                                              \
     uint64_t __v;                                                               \

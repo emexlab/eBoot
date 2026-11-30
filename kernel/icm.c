@@ -22,10 +22,13 @@
 
 #include <icm.h>
 #include <arch/emex64/mmio.h>
+#include <arch/emex64/spinlock.h>
 #include <eboot_api.h>
 #include <stddef.h>
 
 #define EMEX64_IC_CTRL_ENABLE   0x1
+
+static spinlock_t icm_lock = SPINLOCK_INIT;
 
 static uint64_t icm_vector[EMEX64_IC_IRQS];
 static icm_handler_t icm_handlers[EMEX64_IC_IRQS];
@@ -59,7 +62,7 @@ void icm_dispatch(struct icm_frame *frame)
 
     if(irq < EMEX64_IC_IRQS)
     {
-        icm_handler_t handler = icm_handlers[irq];
+        icm_handler_t handler = __atomic_load_n(&icm_handlers[irq], __ATOMIC_ACQUIRE);
         if(handler != NULL)
         {
             handler(frame);
@@ -94,7 +97,7 @@ int icm_register_handler(uint64_t irq, icm_handler_t handler)
         return -1;
     }
 
-    icm_handlers[irq] = handler;
+    __atomic_store_n(&icm_handlers[irq], handler, __ATOMIC_RELEASE);
     icm_enable_irq(irq);
     return 0;
 }
@@ -108,7 +111,7 @@ int icm_unregister_handler(uint64_t irq)
 
     icm_disable_irq(irq);
     icm_ack_irq(irq);
-    icm_handlers[irq] = NULL;
+    __atomic_store_n(&icm_handlers[irq], NULL, __ATOMIC_RELEASE);
     return 0;
 }
 
@@ -127,8 +130,10 @@ void icm_enable_irq(uint64_t irq)
         return;
     }
 
+    irq_state_t s = spin_lock_irqsave(&icm_lock);
     uint64_t enabled = mmio_read64(EMEX64_INTC_REG_ENABLED);
     mmio_write64(EMEX64_INTC_REG_ENABLED, enabled | icm_irq_mask(irq));
+    spin_unlock_irqrestore(&icm_lock, s);
 }
 
 void icm_disable_irq(uint64_t irq)
@@ -138,8 +143,10 @@ void icm_disable_irq(uint64_t irq)
         return;
     }
 
+    irq_state_t s = spin_lock_irqsave(&icm_lock);
     uint64_t enabled = mmio_read64(EMEX64_INTC_REG_ENABLED);
     mmio_write64(EMEX64_INTC_REG_ENABLED, enabled & ~icm_irq_mask(irq));
+    spin_unlock_irqrestore(&icm_lock, s);
 }
 
 void icm_ack_irq(uint64_t irq)
