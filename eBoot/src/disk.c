@@ -22,6 +22,7 @@
 
 #include "disk.h"
 #include <EmexToolchain/Boot/e64boot.h>
+#include <fw.h>
 
 #define MMIO_BASE               0x0020000000000000UL
 #define PCIE_RC_BASE            (MMIO_BASE + 0x2000UL * 8)
@@ -60,16 +61,6 @@ struct slot {
 
 static struct slot slots[32] __attribute__((aligned(64)));
 
-static uint64_t mmio_read(uint64_t addr)
-{
-    return *(volatile uint64_t *)addr;
-}
-
-static void mmio_write(uint64_t addr, uint64_t value)
-{
-    *(volatile uint64_t *)addr = value;
-}
-
 static uint64_t port_reg(const struct disk *d, uint64_t reg)
 {
     return d->bar + SATA_PORT_BASE(d->port) + reg;
@@ -90,24 +81,24 @@ int disk_open(struct disk *disk,
     {
         return DISK_ERR_DEVICE;
     }
-    uint64_t cfg = mmio_read(PCIE_RC_BASE + PCIE_RC_REG_ECAM_BASE) + (dev << 16) + (fn << 13);
-    uint64_t id = mmio_read(cfg + PCIE_CFG_ID);
-    uint64_t control = mmio_read(cfg + PCIE_CFG_CONTROL);
+    uint64_t cfg = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_ECAM_BASE) + (dev << 16) + (fn << 13);
+    uint64_t id = mmio_read64(cfg + PCIE_CFG_ID);
+    uint64_t control = mmio_read64(cfg + PCIE_CFG_CONTROL);
     if(((id >> 32) & 0xFFFFFF) != SATA_PCI_CLASS ||
        (control & (PCIE_CONTROL_MEM | PCIE_CONTROL_MASTER)) != (PCIE_CONTROL_MEM | PCIE_CONTROL_MASTER))
     {
         return DISK_ERR_DEVICE;
     }
 
-    disk->bar = mmio_read(cfg + PCIE_CFG_BAR0);
+    disk->bar = mmio_read64(cfg + PCIE_CFG_BAR0);
     disk->port = boot_port;
-    if(disk->bar == 0 || !(mmio_read(port_reg(disk, SATA_PxSSTS)) & SATA_SSTS_PRESENT))
+    if(disk->bar == 0 || !(mmio_read64(port_reg(disk, SATA_PxSSTS)) & SATA_SSTS_PRESENT))
     {
         return DISK_ERR_DEVICE;
     }
 
-    mmio_write(port_reg(disk, SATA_PxCLB), (uint64_t)slots);
-    mmio_write(port_reg(disk, SATA_PxCMD), SATA_CMD_START);
+    mmio_write64(port_reg(disk, SATA_PxCLB), (uint64_t)slots);
+    mmio_write64(port_reg(disk, SATA_PxCMD), SATA_CMD_START);
     return DISK_OK;
 }
 
@@ -126,11 +117,11 @@ static int issue(const struct disk *d,
     s->status = 0;
     s->bytes = 0;
 
-    mmio_write(port_reg(d, SATA_PxIS), ~0UL);
-    mmio_write(port_reg(d, SATA_PxCI), 1);
+    mmio_write64(port_reg(d, SATA_PxIS), ~0UL);
+    mmio_write64(port_reg(d, SATA_PxCI), 1);
     for(n = 0; n < POLL_LIMIT; n++)
     {
-        if(!(mmio_read(port_reg(d, SATA_PxCI)) & 1))
+        if(!(mmio_read64(port_reg(d, SATA_PxCI)) & 1))
         {
             break;
         }
