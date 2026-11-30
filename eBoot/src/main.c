@@ -552,32 +552,10 @@ EBOOT_EXPORT bool eboot_load_img4(const struct e64_boot_info *info,
 
 #if __eBoot__
 
-#define LOGO_PATH       "/emexlogo.img4"
-#define LOGO_TYPE       "logo"
-
-#define KCACHE_PATH     "/kernelcache.img4"
-#define KCACHE_TYPE     "krnl"
-
-extern const uint64_t __rela_dyn_start[] __attribute__((visibility("hidden")));
-extern const uint64_t __rela_dyn_end[] __attribute__((visibility("hidden")));
-void _start(void);
-
-static void eboot_relocate(void)
-{
-    uint64_t base = (uint64_t)(uintptr_t)_start;
-    for(const uint64_t *r = __rela_dyn_start; r + 3 <= __rela_dyn_end; r += 3)
-    {
-        if((r[1] & 0xFFFFFFFF) == 10) /* R_EMEX64_RELATIVE */
-        {
-            *(volatile uint64_t *)(base + r[0]) = base + r[2];
-        }
-    }
-}
-
 void eboot_main(struct e64_boot_info *info)
 {
     memset(__bss_start, 0, (uint64_t)__bss_end - (uint64_t)__bss_start);
-    eboot_relocate();
+    relocate_self();
 
     if(info == 0 || info->magic != E64BOOT_INFO_MAGIC)
     {
@@ -630,8 +608,8 @@ void eboot_main(struct e64_boot_info *info)
     {
         print("[eBoot] loading img4 payloads\n");
     }
-    if(!eboot_load_img4(info, &logo_image, LOGO_PATH, LOGO_TYPE) ||
-       !eboot_load_img4(info, &kernelcache_image, KCACHE_PATH, KCACHE_TYPE))
+    if(!eboot_load_img4(info, &logo_image, EBOOT_LOADER_IMAGE_LOGO_PATH, EBOOT_LOADER_IMAGE_LOGO_TYPE) ||
+       !eboot_load_img4(info, &kernelcache_image, EBOOT_LOADER_IMAGE_KCACHE_PATH, EBOOT_LOADER_IMAGE_KCACHE_TYPE))
     {
         goto fail;
     }

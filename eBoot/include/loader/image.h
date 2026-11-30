@@ -39,6 +39,9 @@
 #define EBOOT_LOADER_IMAGE_TRUSTCACHE_PATH  "/trustcache.img4"
 #define EBOOT_LOADER_IMAGE_TRUSTCACHE_TYPE  "trst"
 
+#define EBOOT_LOADER_IMAGE_LOGO_PATH    "/emexlogo.img4"
+#define EBOOT_LOADER_IMAGE_LOGO_TYPE    "logo"
+
 #define EBOOT_LOADER_IMAGE_KCACHE_PATH  "/kernelcache.img4"
 #define EBOOT_LOADER_IMAGE_KCACHE_TYPE  "krnl"
 #endif /* __eBoot__ */
