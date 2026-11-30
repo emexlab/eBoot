@@ -20,6 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
+#include <time.h>
 #include <icm.h>
 #include <mm/pmm.h>
 #include <mm/pmap.h>
@@ -35,7 +36,22 @@ void kernel_main(struct e64_boot_info *info)
 {
     memset(__bss_start, 0, ((size_t)__bss_end - (size_t)__bss_start));
 
-    printf("[Kernel] hello from kernelcache!\n");
+    /* a kernel header as if it was XNU */
+    static const char *const wday_names[7] = {
+        "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"
+    };
+    static const char *const month_names[12] = {
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    };
+
+    time_current_t time;
+    time_current_get(&time);
+
+    const char *wday = wday_names[time.weekday % 7];
+    const char *mon = (time.month >= 1 && time.month <= 12) ? month_names[time.month - 1] : "???";
+
+    printf("Shira Kernel Version 1.0.0: %s %s %02llu %02llu:%02llu:%02llu UTC %04llu; root:shira-1.0.0/RELEASE_EMEX64\n", wday, mon, (unsigned long long)time.day, (unsigned long long)time.hours, (unsigned long long)time.minutes, (unsigned long long)time.seconds, (unsigned long long)time.year);
 
     /* initializing all sub systems */
     icm_init();

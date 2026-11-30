@@ -20,7 +20,7 @@ NVRAM_TOOL := Build/nvram
 KERNEL_CFLAGS  := --target=emex64-unknown-elf -ffreestanding -fno-builtin -fno-stack-protector -O2 -Wall -fno-jump-tables -Ikernel -I$(EBOOT)/include -I$(EBOOT_BUILD)/include -IEmexToolchain/EmexToolchain/include/public -fPIC -fvisibility=hidden -fno-plt
 KERNEL_LDFLAGS := -shared -Bsymbolic -z max-page-size=0x1000 -e _start -T kernel/kernelcache.lds
 
-KERNELCACHE_SOURCES := kernel/main.c kernel/icm.c kernel/arch/emex64/mm/pmm.c kernel/arch/emex64/mm/pmap.c kernel/arch/emex64/mm/kmalloc.c
+KERNELCACHE_SOURCES := kernel/main.c kernel/icm.c kernel/arch/emex64/mm/pmm.c kernel/arch/emex64/mm/pmap.c kernel/arch/emex64/mm/kmalloc.c kernel/arch/emex64/time.c
 KERNELCACHE_OBJECTS := $(patsubst kernel/%.c,Build/kernelcache/%.o,$(KERNELCACHE_SOURCES))
 KERNELCACHE := Build/kernelcache.img4
 
