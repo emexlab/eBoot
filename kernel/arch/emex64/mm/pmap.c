@@ -23,6 +23,7 @@
 #include <arch/emex64/mmio.h>
 #include <arch/emex64/csr.h>
 #include <arch/emex64/mmu.h>
+#include <arch/emex64/spinlock.h>
 #include <mm/pmap.h>
 #include <mm/pmm.h>
 #include <eboot_api.h>
@@ -33,11 +34,12 @@
 #define EMEX64_PT_INDEX_MASK    0x3FFULL
 #define EMEX64_VA_MAX           (1ULL << 53)
 
-struct pmap
-{
+struct pmap {
     uint64_t *root_table;
     uint16_t asid;
 };
+
+static spinlock_t pmap_lock = SPINLOCK_INIT;
 
 static struct pmap kernel_pmap_store;
 pmap_t kernel_pmap = &kernel_pmap_store;
@@ -232,11 +234,11 @@ static uint64_t *pmap_walk(pmap_t pmap,
     return &table[leaf_idx];
 }
 
-int pmap_enter(pmap_t pmap,
-               uint64_t vaddr,
-               uint64_t paddr,
-               uint32_t prot,
-               uint32_t flags)
+static int pmap_enter_locked(pmap_t pmap,
+                             uint64_t vaddr,
+                             uint64_t paddr,
+                             uint32_t prot,
+                             uint32_t flags)
 {
     if(pmap == NULL || pmap->root_table == NULL || vaddr >= EMEX64_VA_MAX)
     {
@@ -291,9 +293,9 @@ int pmap_enter(pmap_t pmap,
     return 0;
 }
 
-void pmap_remove(pmap_t pmap,
-                 uint64_t start,
-                 uint64_t end)
+static void pmap_remove_locked(pmap_t pmap,
+                               uint64_t start,
+                               uint64_t end)
 {
     if(pmap == NULL || pmap->root_table == NULL || end <= start)
     {
@@ -318,10 +320,10 @@ void pmap_remove(pmap_t pmap,
     }
 }
 
-void pmap_protect(pmap_t pmap,
-                  uint64_t start,
-                  uint64_t end,
-                  uint32_t prot)
+static void pmap_protect_locked(pmap_t pmap,
+                                uint64_t start,
+                                uint64_t end,
+                                uint32_t prot)
 {
     if(pmap == NULL || pmap->root_table == NULL || end <= start)
     {
@@ -355,9 +357,9 @@ void pmap_protect(pmap_t pmap,
     }
 }
 
-bool pmap_extract(pmap_t pmap,
-                  uint64_t vaddr,
-                  uint64_t *paddr_out)
+static bool pmap_extract_locked(pmap_t pmap,
+                                uint64_t vaddr,
+                                uint64_t *paddr_out)
 {
     if(pmap == NULL || pmap->root_table == NULL || paddr_out == NULL || vaddr >= EMEX64_VA_MAX)
     {
@@ -431,7 +433,7 @@ static void pmap_free_level(pmap_t pmap,
     pmm_free(table);
 }
 
-void pmap_destroy(pmap_t pmap)
+static void pmap_destroy_locked(pmap_t pmap)
 {
     if(pmap == NULL || pmap == kernel_pmap)
     {
@@ -479,12 +481,12 @@ void pmap_bootstrap(void)
 
     for(uint64_t addr = 0; addr < phys_end; addr += EMEX64_PAGE_SIZE)
     {
-        pmap_enter(kernel_pmap, addr, addr, VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE, PMAP_WIRED);
+        pmap_enter_locked(kernel_pmap, addr, addr, VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE, PMAP_WIRED);
     }
 
     for(uint64_t addr = EMEX64_MMIO_BASE; addr < EMEX64_MMIO_END; addr += EMEX64_PAGE_SIZE)
     {
-        pmap_enter(kernel_pmap, addr, addr, VM_PROT_READ | VM_PROT_WRITE, PMAP_MMIO | PMAP_WIRED);
+        pmap_enter_locked(kernel_pmap, addr, addr, VM_PROT_READ | VM_PROT_WRITE, PMAP_MMIO | PMAP_WIRED);
     }
 
     pmap_activate(kernel_pmap);
@@ -496,8 +498,8 @@ static int64_t pv_page(uint64_t pa)
     return (pv_heads != NULL && idx < pv_pages) ? (int64_t)idx : -1;
 }
 
-void pmap_page_protect(uint64_t pa,
-                       uint32_t prot)
+static void pmap_page_protect_locked(uint64_t pa,
+                                     uint32_t prot)
 {
     int64_t idx = pv_page(pa);
     if(idx < 0 || (prot & VM_PROT_WRITE) != 0)
@@ -582,22 +584,88 @@ static void pv_clear(uint64_t pa,
     }
 }
 
+int pmap_enter(pmap_t pmap,
+               uint64_t vaddr,
+               uint64_t paddr,
+               uint32_t prot,
+               uint32_t flags)
+{
+    irq_state_t s = spin_lock_irqsave(&pmap_lock);
+    int ret = pmap_enter_locked(pmap, vaddr, paddr, prot, flags);
+    spin_unlock_irqrestore(&pmap_lock, s);
+    return ret;
+}
+
+void pmap_remove(pmap_t pmap,
+                 uint64_t start,
+                 uint64_t end)
+{
+    irq_state_t s = spin_lock_irqsave(&pmap_lock);
+    pmap_remove_locked(pmap, start, end);
+    spin_unlock_irqrestore(&pmap_lock, s);
+}
+
+void pmap_protect(pmap_t pmap,
+                  uint64_t start,
+                  uint64_t end,
+                  uint32_t prot)
+{
+    irq_state_t s = spin_lock_irqsave(&pmap_lock);
+    pmap_protect_locked(pmap, start, end, prot);
+    spin_unlock_irqrestore(&pmap_lock, s);
+}
+
+bool pmap_extract(pmap_t pmap,
+                  uint64_t vaddr,
+                  uint64_t *paddr_out)
+{
+    irq_state_t s = spin_lock_irqsave(&pmap_lock);
+    bool ret = pmap_extract_locked(pmap, vaddr, paddr_out);
+    spin_unlock_irqrestore(&pmap_lock, s);
+    return ret;
+}
+
+void pmap_destroy(pmap_t pmap)
+{
+    irq_state_t s = spin_lock_irqsave(&pmap_lock);
+    pmap_destroy_locked(pmap);
+    spin_unlock_irqrestore(&pmap_lock, s);
+}
+
+void pmap_page_protect(uint64_t pa,
+                       uint32_t prot)
+{
+    irq_state_t s = spin_lock_irqsave(&pmap_lock);
+    pmap_page_protect_locked(pa, prot);
+    spin_unlock_irqrestore(&pmap_lock, s);
+}
+
 bool pmap_is_modified(uint64_t pa)
 {
-    return pv_test(pa, EMEX64_MMU_PT_DIRTY);
+    irq_state_t s = spin_lock_irqsave(&pmap_lock);
+    bool ret = pv_test(pa, EMEX64_MMU_PT_DIRTY);
+    spin_unlock_irqrestore(&pmap_lock, s);
+    return ret;
 }
 
 void pmap_clear_modify(uint64_t pa)
 {
+    irq_state_t s = spin_lock_irqsave(&pmap_lock);
     pv_clear(pa, EMEX64_MMU_PT_DIRTY);
+    spin_unlock_irqrestore(&pmap_lock, s);
 }
 
 bool pmap_is_referenced(uint64_t pa)
 {
-    return pv_test(pa, EMEX64_MMU_PT_ACCESSED);
+    irq_state_t s = spin_lock_irqsave(&pmap_lock);
+    bool ret = pv_test(pa, EMEX64_MMU_PT_ACCESSED);
+    spin_unlock_irqrestore(&pmap_lock, s);
+    return ret;
 }
 
 void pmap_clear_reference(uint64_t pa)
 {
+    irq_state_t s = spin_lock_irqsave(&pmap_lock);
     pv_clear(pa, EMEX64_MMU_PT_ACCESSED);
+    spin_unlock_irqrestore(&pmap_lock, s);
 }

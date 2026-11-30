@@ -26,7 +26,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-void kmalloc_init(void);
+void kmalloc_bootstrap(void);
 void *kmalloc(size_t size);
 void *kcalloc(size_t nmemb, size_t size);
 void *krealloc(void *ptr, size_t new_size);

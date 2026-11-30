@@ -36,7 +36,7 @@ void kernel_main(struct e64_boot_info *info)
 {
     memset(__bss_start, 0, ((size_t)__bss_end - (size_t)__bss_start));
 
-    /* a kernel header as if it was XNU */
+    /* a kernel header as if it was xnu */
     static const char *const wday_names[7] = {
         "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"
     };
@@ -63,7 +63,7 @@ void kernel_main(struct e64_boot_info *info)
         pmm_reserve_range(info->fb_base, fb_size);
     }
     pmap_bootstrap();
-    kmalloc_init();
+    kmalloc_bootstrap();
 
     for(;;)
     {

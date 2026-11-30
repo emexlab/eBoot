@@ -25,6 +25,7 @@
 #include <mm/pmap.h>
 #include <arch/emex64/page.h>
 #include <arch/emex64/mmu.h>
+#include <arch/emex64/spinlock.h>
 #include <eboot_api.h>
 #include <stdbool.h>
 
@@ -48,6 +49,8 @@ typedef struct __attribute__((aligned(16))) kheap_block {
 
 _Static_assert(sizeof(kheap_block_t) == 48, "kheap_block_t must be 48 bytes");
 _Static_assert((sizeof(kheap_block_t) % KHEAP_ALIGN) == 0, "kheap_block_t must stay 16-byte aligned");
+
+static spinlock_t kheap_lock = SPINLOCK_INIT;
 
 static uint64_t kheap_arena_cursor = EMEX64_KHEAP_BASE;
 static uint64_t kheap_large_cursor = 0x0018000000000000ULL;
@@ -197,12 +200,12 @@ static kheap_block_t *kheap_grow(size_t min_bytes)
     return (blk->magic == KHEAP_MAGIC) ? blk : tail;
 }
 
-void kmalloc_init(void)
+void kmalloc_bootstrap(void)
 {
     kheap_grow(KHEAP_GROW_PAGES * EMEX64_PAGE_SIZE);
 }
 
-void *kmalloc(size_t size)
+static void *kmalloc_locked(size_t size)
 {
     if(size == 0)
     {
@@ -335,7 +338,7 @@ void *krealloc(void *ptr, size_t new_size)
     return next_ptr;
 }
 
-void kfree(void *ptr)
+static void kfree_locked(void *ptr)
 {
     if(ptr == NULL)
     {
@@ -364,4 +367,19 @@ void kfree(void *ptr)
 
     blk->flags |= KHEAP_FLAG_FREE;
     kheap_coalesce(blk);
+}
+
+void *kmalloc(size_t size)
+{
+    irq_state_t s = spin_lock_irqsave(&kheap_lock);
+    void *ptr = kmalloc_locked(size);
+    spin_unlock_irqrestore(&kheap_lock, s);
+    return ptr;
+}
+
+void kfree(void *ptr)
+{
+    irq_state_t s = spin_lock_irqsave(&kheap_lock);
+    kfree_locked(ptr);
+    spin_unlock_irqrestore(&kheap_lock, s);
 }
