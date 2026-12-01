@@ -108,7 +108,7 @@ EBOOT_EXPORT int has_verbose(const struct e64_boot_info *info)
 
 #endif /* !__SecureROM__ */
 
-#if __eBoot__
+#if __eBoot__ || __eBEC__
 
 extern unsigned char iso_font[256 * 16];
 
@@ -219,6 +219,13 @@ static void screen_putc(int c)
 
     if(ch == '\n')
     {
+        while((screen.column + 1) * GLYPH_WIDTH + MARGIN <= screen.width)
+        {
+            uint64_t x = screen.column * GLYPH_WIDTH + MARGIN;
+            uint64_t y = screen.line * LINE_HEIGHT + MARGIN;
+            screen.column++;
+            screen_draw_glyph(' ', x, y);
+        }
         screen.column = 0;
         if(screen.line + 1 >= screen.height / LINE_HEIGHT)
         {
@@ -400,7 +407,7 @@ static const char *draw_logo(const uint8_t *data, size_t size)
     return 0;
 }
 
-#endif /* __eBoot__ */
+#endif /* __eBoot__ || __eBEC__ */
 
 #if !__SecureROM__
 
@@ -506,7 +513,7 @@ EBOOT_EXPORT bool eboot_load_img4(const struct e64_boot_info *info,
 
 #endif /* !__SecureROM__ */
 
-#if __eBoot__
+#if __eBoot__ || __eBEC__
 
 void eboot_main(struct e64_boot_info *info)
 {
@@ -561,6 +568,7 @@ void eboot_main(struct e64_boot_info *info)
     elf_symtab_init(&symtab);
     elf_symtab_add_image(&symtab, &eboot_img);
 
+#if __eBoot__
     /* first open the boot disk*/
     if(!eboot_open_disk(info))
     {
@@ -624,7 +632,9 @@ void eboot_main(struct e64_boot_info *info)
     void (*kernelcache_entry)(struct e64_boot_info *) = (void (*)(struct e64_boot_info *))kernel_img.entry;
     kernelcache_entry(info);
 
-    fw_printf("[%T] error: returned from kernelcache entry\n");
+#else
+    fw_printf("[%T] no recovery environment yet\n");
+#endif /* __eBoot__ */
 
 fail:
     for(;;)
@@ -834,8 +844,8 @@ void llb_main(struct e64_boot_info *info)
     /* DFU download mode */
     for(;;)
     {
-        uint64_t dfu_load = ((uint64_t)__eboot_end + 0x1FFF) & ~0x1FFFUL;
-        uint64_t dfu_max = fw_ram_end() - dfu_load;
+        uint64_t dfu_load = dram_base;
+        uint64_t dfu_max = dram_size;
         size_t dfu_size = 0;
 
         if(!udc_dfu_run(dfu_load, dfu_max, &dfu_size))
@@ -856,19 +866,12 @@ void llb_main(struct e64_boot_info *info)
             continue;
         }
 
-        struct e64_boot_info boot_info;
-        fw_memset(&boot_info, 0, sizeof(boot_info));
-        boot_info.magic = E64BOOT_INFO_MAGIC;
-        boot_info.version = E64BOOT_INFO_VERSION;
-        boot_info.memory_size = mmio_read64(EMEX64_MC_REG_SIZE);
-        boot_info.cores = (mmio_read64(EMEX64_APIC_REG_VERSION) >> 8) & 0xFF;
-        boot_info.firmware_end = (uint64_t)__bss_end;
-        boot_info.image_start = dfu_load;
-        boot_info.image_end = dfu_load + dfu_size;
-        nvram_read_boot_args(boot_info.cmdline, sizeof(boot_info.cmdline));
+        uint64_t ebec_entry = (uint64_t)(uintptr_t)ebec_image.data;
+        fw_printf("[%T] eBEC verified! Jumping to 0x%llx\n", (unsigned long long)ebec_entry);
 
-        fw_printf("[%T] eBEC verified! Jumping to 0x%llx\n", (unsigned long long)(uintptr_t)ebec_image.data);
-
+        info->memory_size = dram_size;
+        info->image_start = dram_base;
+        info->image_end = dram_base + ebec_image.size;
         if(gui_fb)
         {
             info->screen_y = (uint64_t)(gui_line + (gui_column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
@@ -880,7 +883,7 @@ void llb_main(struct e64_boot_info *info)
             info->gpu_regs = display_bar;
         }
 
-        fw_jump((uint64_t)(uintptr_t)ebec_image.data, &boot_info);
+        fw_jump(ebec_entry, info);
     }
 #endif /* __LLB__ */
 

@@ -353,6 +353,36 @@ add_custom_command(
     VERBATIM
 )
 
+# eBEC
+add_executable(ebec.elf ${COMMON_BOOT_SOURCES} src/elfreloc.c src/udc.c src/nvram.c)
+add_dependencies(ebec.elf version_header)
+set_target_properties(ebec.elf PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
+    LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
+)
+target_include_directories(ebec.elf PRIVATE ${COMMON_INCLUDE_DIRS})
+target_compile_definitions(ebec.elf PRIVATE __eBEC__ ${STYLE_DEFINES})
+target_compile_options(ebec.elf PRIVATE ${EMEX64_PIE_CFLAGS})
+target_link_options(ebec.elf PRIVATE
+    -pie
+    --no-dynamic-linker
+    --export-dynamic
+    --gc-sections
+    -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
+)
+target_link_libraries(ebec.elf PRIVATE "${EMEX64_RT_LIB}")
+
+set(EBEC_BIN  "${BIN_DIR}/ebec.bin")
+set(EBEC_IMG4 "${IMG4_DIR}/ebec.img4")
+add_custom_command(
+    OUTPUT "${EBEC_IMG4}"
+    COMMAND "${EMEX64_OBJCOPY}" -O binary "$<TARGET_FILE:ebec.elf>" "${EBEC_BIN}"
+    COMMAND sh -c "\"${IMG4_TOOL}\" --ecid \$(cat \"${ECID_FILE}\") sign \"${IMG4_KEYS}\" ebec \"eBEC\" \"${EBEC_BIN}\" \"${EBEC_IMG4}\""
+    DEPENDS ebec.elf "${IMG4_TOOL}" "${SIGNING_KEY}" "${ECID_FILE}"
+    COMMENT "Signing ${EBEC_IMG4}"
+    VERBATIM
+)
+
 # Logo & Bootable GPT/ESP Disk Image
 set(LOGO_BIN  "${BIN_DIR}/emexlogo.bin")
 set(LOGO_IMG4 "${IMG4_DIR}/emexlogo.img4")
@@ -386,5 +416,5 @@ add_custom_command(
 )
 
 add_custom_target(firmware ALL
-    DEPENDS "${SECUREROM_IMG}" "${EBSS_IMG4}" "${DISK_IMG}"
+    DEPENDS "${SECUREROM_IMG}" "${EBSS_IMG4}" "${EBEC_IMG4}" "${DISK_IMG}"
 )

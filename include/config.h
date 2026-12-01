@@ -39,10 +39,14 @@
 #define __eBSS__ 0
 #endif /* __eBSS__ */
 
-#if __SecureROM__ || __LLB__ || __eBoot__ || __eBSS__
+#ifndef __eBEC__
+#define __eBEC__ 0
+#endif /* __eBEC__ */
+
+#if __SecureROM__ || __LLB__ || __eBoot__ || __eBSS__ || __eBEC__
 #define __eBootSource__ 1
 #else
 #define __eBootSource__ 0
-#endif /* __SecureROM__ || __LLB__ || __eBoot__ || __eBSS__ */
+#endif /* __SecureROM__ || __LLB__ || __eBoot__ || __eBSS__ || __eBEC__ */
 
 #endif /* EBOOT_CONFIG_H */
