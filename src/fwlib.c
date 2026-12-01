@@ -240,6 +240,19 @@ u32 fw_crc32_update(u32 crc,
 void fw_jump(u64 entry,
              void *arg)
 {
+    static struct e64_boot_info saved_info;
+
+    if(arg != 0)
+    {
+        const uint8_t *src = (const uint8_t *)arg;
+        volatile uint8_t *dst = (volatile uint8_t *)&saved_info;
+        for(size_t i = 0; i < sizeof(saved_info); i++)
+        {
+            dst[i] = src[i];
+        }
+        arg = &saved_info;
+    }
+
     register u64 r0 __asm__("r0") = (u64)arg;
     __asm__ __volatile__("b %1" : : "r"(r0), "r"(entry) : "memory");
     __builtin_unreachable();
