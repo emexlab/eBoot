@@ -778,7 +778,7 @@ void llb_main(struct e64_boot_info *info)
         fw_printf("%T (%s)\n", EBOOT_BUILD_TAG);
     }
 
-#if !__eBSS__
+#if __LLB__
     /* first open the boot disk*/
     if(!eboot_open_disk(info))
     {
@@ -815,9 +815,9 @@ void llb_main(struct e64_boot_info *info)
         fw_printf("[%T] jumping to eBoot entry\n");
     }
     fw_jump(dram_base, info);
-#else
+#elif __eBSS__
     fw_printf("[%T] there is no download logic yet\n");
-#endif /* !__eBSS__ */
+#endif /* __LLB__ */
 
 fail:
     for(;;)
