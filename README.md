@@ -27,7 +27,7 @@
 - [ ] Virtual Memory Management (VMM)
 
 ## DFU Restore
-DFU is not as hard through apple utillities, you simply need to download everything over USB it usually needs to boot and each stage verifies again. The thing is similar to apples model `eBSS` is `LLB` and `eBEC` is a advanced `eBoot`. `eBoot` stands for "eBoot Single Stage" and `eBEC` for "eBoot Epoch Change".
+DFU is not as hard through apple utillities, you simply need to download everything over USB it usually needs to boot and each stage verifies again. The thing is similar to apples model `eBSS` is `LLB` and `eBEC` is a advanced `eBoot`. `eBSS` stands for "eBoot Single Stage" and `eBEC` for "eBoot Epoch Change".
 
 - [x] SecureROM waits on USB DFU host over UDC
 - [x] SecureROM goes into download mode and downloads `eBSS.img4` into SRAM
