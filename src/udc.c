@@ -541,14 +541,10 @@ bool udc_dfu_run(uint64_t load_addr,
                 }
             }
 
-            #if !__SecureROM__
             if(verbose)
             {
-            #endif /* !__SecureROM__ */
                 fw_printf("[%T] DFU download complete (%llu bytes, img4=%zu bytes)\n", (unsigned long long)dfu.offset, img4_len);
-            #if !__SecureROM__
             }
-            #endif /* !__SecureROM__ */
             udc_detach();
 
             /* shift payload down over ep0_dma_buf so caller sees it right at load_addr */
