@@ -775,11 +775,7 @@ void llb_main(struct e64_boot_info *info)
 
     /* hello framebuffer basically */
     bool display_is_up = display_init();
-    if(!display_is_up)
-    {
-        put_set(uart_putc);
-    }
-    put_set(gui_putc);
+    put_set(display_is_up ? gui_putc : uart_putc);
 
     verbose = has_verbose(info);
     if(verbose)
