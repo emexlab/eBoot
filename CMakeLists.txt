@@ -74,7 +74,7 @@ set(IMG4_SOURCES
 
 add_custom_command(
     OUTPUT "${IMG4_TOOL}"
-    COMMAND "${HOST_CC}" -Iinclude -I"${GEN_INCLUDE_DIR}" "-I${EMEX64_TOOLCHAIN}/EmexToolchain/include/public"
+    COMMAND "${HOST_CC}" -Iinclude "-I${EMEX64_TOOLCHAIN}/EmexToolchain/include/public"
             -O2 -Wall -o "${IMG4_TOOL}" ${IMG4_SOURCES}
     DEPENDS ${IMG4_SOURCES} ${PROJECT_HEADERS}
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -99,13 +99,50 @@ add_custom_target(host_tools DEPENDS "${IMG4_TOOL}" "${LOGO_TOOL}")
 set(VERSION_HEADER "${GEN_INCLUDE_DIR}/build_version.h")
 set(BUILD_COUNTER  "${CMAKE_BINARY_DIR}/.build_counter")
 
-add_custom_target(version_header ALL
-    BYPRODUCTS "${VERSION_HEADER}"
+set(FIRMWARE_VERSION_INPUTS
+    asm/boot.S
+    src/blk.c
+    src/boot.c
+    src/disk.c
+    src/display.c
+    src/elfreloc.c
+    src/exc.c
+    src/fat.c
+    src/fwlib.c
+    src/gui.c
+    src/interrupt.c
+    src/iso_font.c
+    src/main.c
+    src/nvram.c
+    src/pcie.c
+    src/printf.c
+    src/put.c
+    src/sata.c
+    src/string.c
+    src/uart.c
+    src/udc.c
+    src/usb.c
+    src/usbms.c
+    src/loader/der.c
+    src/loader/img4.c
+    src/loader/monocypher-ed25519.c
+    src/loader/monocypher.c
+    src/loader/x509.c
+    ld/securerom.ld
+    ld/eboot.ld
+    ${PROJECT_HEADERS}
+)
+
+add_custom_command(
+    OUTPUT "${VERSION_HEADER}"
     COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_version.sh" "${VERSION_HEADER}" "${BUILD_COUNTER}" "${BUILD_STYLE}"
+    DEPENDS ${FIRMWARE_VERSION_INPUTS}
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     COMMENT "Generating ${VERSION_HEADER}"
     VERBATIM
 )
+
+add_custom_target(version_header DEPENDS "${VERSION_HEADER}")
 
 set(SIGNING_KEY "${IMG4_KEYS}/signing.key")
 set(ROOT_KEY    "${IMG4_KEYS}/root.key")
