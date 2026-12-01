@@ -785,9 +785,6 @@ void llb_main(struct e64_boot_info *info)
         goto fail;
     }
 
-    /* find ecid */
-    img4_this_device.ecid = mmio_read64(EMEX64_CPUID_REG_ECID);
-
     /* repopulate the boot info */
     if(gui_fb)
     {
