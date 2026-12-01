@@ -170,7 +170,7 @@ add_custom_command(
 set(ECID_FILE "${CMAKE_BINARY_DIR}/ecid")
 add_custom_command(
     OUTPUT "${ECID_FILE}"
-    COMMAND sh -c "printf '0x%016x\\n' \"\$(( 0x\$(od -An -N8 -tx1 /dev/urandom | tr -d ' \\n') & 0x7fffffffffffffff ))\" > \"${ECID_FILE}\""
+    COMMAND sh -c "printf '0x%02x%s\\n' \"\$(( 0x\$(od -An -N1 -tx1 /dev/urandom | tr -d ' \\n') & 0x7f ))\" \"\$(od -An -N7 -tx1 /dev/urandom | tr -d ' \\n')\" > \"${ECID_FILE}\""
     COMMENT "Generating test ECID"
     VERBATIM
 )
