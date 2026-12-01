@@ -238,7 +238,7 @@ static void format_serial_string(char *buf,
 {
     static const char hex[] = "0123456789ABCDEF";
     const char *prefix = "CPID:0640 CPRV:10 CPFM:03 SCEP:01 BDID:02 ECID:";
-    const char *suffix = " IBFL:3C SRTG:[emex64si-1.0]";
+    const char *suffix = " IBFL:3C SRTG:[" EBOOT_BUILD_TAG "]";
     size_t pos = 0;
 
     while(*prefix)
