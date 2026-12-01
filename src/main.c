@@ -326,14 +326,6 @@ static bool screen_init(struct e64_boot_info *info)
     {
         palette_set(i, (uint32_t)i * 0x010101);
     }
-    if(!verbose)
-    {
-        for(uint64_t i = 0; i < screen.height * screen.stride; i++)
-        {
-            screen.fb[i] = COLOR_BACK;
-        }
-        screen.line = 0;
-    }
     return true;
 }
 
