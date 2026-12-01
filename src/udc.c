@@ -28,6 +28,7 @@
 #include <fw.h>
 #include <udc.h>
 #include <EmexToolchain/Boot/e64boot.h>
+#include <nvram.h>
 
 #ifndef EMEX64_UDC_BASE
 #define EMEX64_UDC_BASE             (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 32))
@@ -97,6 +98,11 @@
 #define DFU_STATUS_ERR_VERIFY       0x07
 #define DFU_STATUS_ERR_ADDRESS      0x08
 #define DFU_STATUS_ERR_STALLEDPKT   0x0F
+
+#define NVRAM_BASE                  (EMEX64_MMIO_BASE + EMEX64_PAGE_SIZE * 11)
+#define NVRAM_BYTES                 0x10000UL
+
+static u8 nvram_buf[NVRAM_BYTES];
 
 #define DFU_XFER_SIZE               2048
 
@@ -486,6 +492,37 @@ void udc_detach(void)
     udc_write(UDC_REG_CTRL, 0);
 }
 
+static void read_boot_args(char *out,
+                           u64 size)
+{
+    const char *value;
+    size_t value_size, offset, length;
+    u64 bytes = mmio_read64(NVRAM_BASE + NVRAM_BYTES);
+
+    out[0] = 0;
+    if(bytes == 0 || bytes > NVRAM_BYTES)
+    {
+        bytes = NVRAM_BYTES;
+    }
+    for(u64 i = 0; i + 8 <= bytes; i += 8)
+    {
+        *(u64 *)(nvram_buf + i) = mmio_read64(NVRAM_BASE + i);
+    }
+
+    if(nvram_common(nvram_buf, bytes, &offset, &length) != 0 ||
+       nvram_get(nvram_buf + offset, length, "boot-args", &value, &value_size) != 0)
+    {
+        return;
+    }
+    if(value_size > size - 1)
+    {
+        value_size = size - 1;
+    }
+    fw_memcpy(out, value, value_size);
+    out[value_size] = 0;
+    fw_printf("[%T] boot-args %s\n", out);
+}
+
 void udc_dfu_run(uint64_t load,
                  uint64_t end)
 {
@@ -559,11 +596,19 @@ void udc_dfu_run(uint64_t load,
             fw_printf("[%T] eBSS verified! Detaching DFU and jumping to %p\n", ebss_image.data);
             udc_detach();
 
-            struct e64_boot_info info = { 0 };
-            info.magic = E64BOOT_INFO_MAGIC;
-            info.version = 5;
-            info.memory_size = end;
-            fw_jump((uint64_t)(uintptr_t)ebss_image.data, &info);
+            struct e64_boot_info boot_info;
+            fw_memset(&boot_info, 0, sizeof(boot_info));
+            boot_info.magic = E64BOOT_INFO_MAGIC;
+            boot_info.version = E64BOOT_INFO_VERSION;
+            boot_info.memory_size = mmio_read64(EMEX64_MC_REG_SIZE);
+            boot_info.cores = (mmio_read64(EMEX64_APIC_REG_VERSION) >> 8) & 0xFF;
+            boot_info.firmware_end = (u64)__bss_end;
+            boot_info.image_start = load;
+            boot_info.image_end = load + img4_len;
+            read_boot_args(boot_info.cmdline, sizeof(boot_info.cmdline));
+            fw_printf("[%T] jumping to 0x%lx\n", (uint64_t)(uintptr_t)ebss_image.data);
+            
+            fw_jump((uint64_t)(uintptr_t)ebss_image.data, &boot_info);
         }
     }
 }
