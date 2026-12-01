@@ -22,6 +22,7 @@
 
 #include <fw.h>
 #include <config.h>
+#include <EmexToolchain/Boot/e64boot.h>
 
 static void out_str(const char *s,
                     int width,
