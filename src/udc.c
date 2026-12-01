@@ -29,6 +29,7 @@
 #include <udc.h>
 #include <EmexToolchain/Boot/e64boot.h>
 #include <nvram.h>
+#include <build_version.h>
 
 #ifndef EMEX64_UDC_BASE
 #define EMEX64_UDC_BASE             (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 32))
