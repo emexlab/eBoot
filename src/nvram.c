@@ -108,3 +108,37 @@ int nvram_get(const uint8_t *vars,
     }
     return -1;
 }
+
+#if __eBootSource__
+void nvram_read_boot_args(char *out,
+                          uint64_t size)
+{
+    const char *value;
+    size_t value_size, offset, length;
+    uint64_t bytes = mmio_read64(NVRAM_BASE + NVRAM_BYTES);
+
+    out[0] = 0;
+    if(bytes == 0 || bytes > NVRAM_BYTES)
+    {
+        bytes = NVRAM_BYTES;
+    }
+
+    uint8_t nvram_buf[NVRAM_BYTES];
+    for(uint64_t i = 0; i + 8 <= bytes; i += 8)
+    {
+        *(uint64_t *)(nvram_buf + i) = mmio_read64(NVRAM_BASE + i);
+    }
+
+    if(nvram_common(nvram_buf, bytes, &offset, &length) != 0 ||
+       nvram_get(nvram_buf + offset, length, "boot-args", &value, &value_size) != 0)
+    {
+        return;
+    }
+    if(value_size > size - 1)
+    {
+        value_size = size - 1;
+    }
+    fw_memcpy(out, value, value_size);
+    out[value_size] = 0;
+}
+#endif /* __eBootSource__ */

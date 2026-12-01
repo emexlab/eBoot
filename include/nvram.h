@@ -26,13 +26,25 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <export.h>
+#include <config.h>
+#if __eBootSource__
+#include <fw.h>
+#endif /* __eBootSource__ */
 
 #define NVRAM_HEADER_SIZE       16
 #define NVRAM_SIG_COMMON        0x70
 #define NVRAM_NAME_COMMON       "common"
 
+#if __eBootSource__
+#define NVRAM_BASE              (EMEX64_MMIO_BASE + EMEX64_PAGE_SIZE * 11)
+#define NVRAM_BYTES             0x10000UL
+#endif /* __eBootSource__ */
+
 EBOOT_EXPORT uint8_t nvram_checksum(const uint8_t header[NVRAM_HEADER_SIZE]);
 EBOOT_EXPORT int nvram_common(const uint8_t *nvram, size_t size, size_t *offset, size_t *length);
 EBOOT_EXPORT int nvram_get(const uint8_t *vars, size_t size, const char *name, const char **value, size_t *value_size);
+#if __eBootSource__
+EBOOT_EXPORT void nvram_read_boot_args(char *out, uint64_t size);
+#endif /* __eBootSource__ */
 
 #endif /* NVRAM_H */

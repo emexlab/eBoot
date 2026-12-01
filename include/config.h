@@ -39,4 +39,10 @@
 #define __eBSS__ 0
 #endif /* __eBSS__ */
 
+#if __SecureROM__ || __LLB__ || __eBoot__ || __eBSS__
+#define __eBootSource__ 1
+#else
+#define __eBootSource__ 0
+#endif /* __SecureROM__ || __LLB__ || __eBoot__ || __eBSS__ */
+
 #endif /* EBOOT_CONFIG_H */

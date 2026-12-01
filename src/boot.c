@@ -43,10 +43,8 @@
 #define NVRAM_BYTES         0x10000UL
 
 static u8 sector_buf[SECTOR];
-static u8 nvram_buf[NVRAM_BYTES];
 static u8 entry_buf[MAX_ENTRY_BYTES];
 
-static struct e64_boot_info boot_info;
 extern unsigned short gui_line, gui_column;
 
 static int read_gpt_header(struct blkdev *d,
@@ -180,37 +178,6 @@ static int check_header(struct blkdev *d,
     return 0;
 }
 
-static void read_boot_args(char *out,
-                           u64 size)
-{
-    const char *value;
-    size_t value_size, offset, length;
-    u64 bytes = mmio_read64(NVRAM_BASE + NVRAM_BYTES);
-
-    out[0] = 0;
-    if(bytes == 0 || bytes > NVRAM_BYTES)
-    {
-        bytes = NVRAM_BYTES;
-    }
-    for(u64 i = 0; i + 8 <= bytes; i += 8)
-    {
-        *(u64 *)(nvram_buf + i) = mmio_read64(NVRAM_BASE + i);
-    }
-
-    if(nvram_common(nvram_buf, bytes, &offset, &length) != 0 ||
-       nvram_get(nvram_buf + offset, length, "boot-args", &value, &value_size) != 0)
-    {
-        return;
-    }
-    if(value_size > size - 1)
-    {
-        value_size = size - 1;
-    }
-    fw_memcpy(out, value, value_size);
-    out[value_size] = 0;
-    fw_printf("[%T] boot-args %s\n", out);
-}
-
 static const u8 esp_part_type_guid[16] = {
     0x28, 0x73, 0x2A, 0xC1, 0x1F, 0xF8, 0xD2, 0x11,
     0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B,
@@ -285,6 +252,7 @@ static void try_disk(struct blkdev *d,
                 return;
             }
 
+            struct e64_boot_info boot_info;
             char name[sizeof(boot_info.name)];
             u64 name_size = image.description_size < sizeof(name) - 1 ? image.description_size : sizeof(name) - 1;
             fw_memcpy(name, image.description, name_size);
@@ -306,7 +274,7 @@ static void try_disk(struct blkdev *d,
             boot_info.partition_lba = e->first_lba;
             boot_info.partition_sectors = e->last_lba - e->first_lba + 1;
             fw_memcpy(boot_info.name, name, sizeof(name));
-            read_boot_args(boot_info.cmdline, sizeof(boot_info.cmdline));
+            nvram_read_boot_args(boot_info.cmdline, sizeof(boot_info.cmdline));
 
             fw_printf("[%T] jumping to 0x%lx\n", load);
 
