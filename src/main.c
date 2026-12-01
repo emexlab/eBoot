@@ -40,6 +40,7 @@
 #include <interrupt.h>
 #include <display.h>
 #include <put.h>
+#include <udc.h>
 
 #define UART_BASE       0x0020000000008000UL
 #define UART_DATA       0x00
@@ -635,7 +636,7 @@ void _start(void)
         "bl eboot_main@plt");
 }
 
-#elif __LLB__
+#elif __LLB__ || __eBSS__
 
 #ifndef EMEX64_MC_REG_DRAM_BASE
 #define EMEX64_MC_REG_DRAM_BASE     (EMEX64_MC_BASE + 0x20)
@@ -803,6 +804,7 @@ void llb_main(struct e64_boot_info *info)
         fw_printf("[%T] loading eBoot img4 payload\n");
     }
 
+#if !__eBSS__
     struct img4_image eboot_image;
     if(!eboot_load_img4(info, &eboot_image, EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE))
     {
@@ -816,9 +818,13 @@ void llb_main(struct e64_boot_info *info)
         fw_printf("[%T] jumping to eBoot entry\n");
     }
     fw_jump(dram_base, info);
+#endif /* !__eBSS__ */
 
 fail:
-    power_off();
+    for(;;)
+    {
+        __asm__ __volatile__("hlt");
+    }
 }
 
 __attribute__((naked, section(".text.entry")))
@@ -852,6 +858,9 @@ void securerom_main(void)
     /* lets boot baby */
     void fw_boot_main(uint64_t load, uint64_t end);
     fw_boot_main((uint64_t)__bss_end, fw_ram_end());
+
+    /* DFU mode fallback */
+    udc_dfu_run((uint64_t)__bss_end, fw_ram_end());
 }
 
 #endif /* !__SecureROM__ */

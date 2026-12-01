@@ -150,6 +150,8 @@ void fw_vprintf(const char *fmt,
                 out_str("LLB", width, left);
                 #elif __eBoot__
                 out_str("eBoot", width, left);
+                #elif __eBSS__
+                out_str("eBSS", width, left);
                 #else
                 out_str("(null)", width, left);
                 #endif /* __SecureROM__ */

@@ -178,6 +178,7 @@ set(SECUREROM_SOURCES
     src/uart.c
     src/usb.c
     src/usbms.c
+    src/udc.c
     src/loader/der.c
     src/loader/img4.c
     src/loader/monocypher-ed25519.c
@@ -261,6 +262,30 @@ add_custom_command(
     VERBATIM
 )
 
+# eBSS
+add_executable(ebss.elf ${COMMON_BOOT_SOURCES})
+add_dependencies(ebss.elf version_header)
+set_target_properties(ebss.elf PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
+    LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
+)
+target_include_directories(ebss.elf PRIVATE ${COMMON_INCLUDE_DIRS})
+target_compile_definitions(ebss.elf PRIVATE __eBSS__ ${STYLE_DEFINES})
+target_compile_options(ebss.elf PRIVATE ${EMEX64_PIE_CFLAGS})
+target_link_options(ebss.elf PRIVATE -pie -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld")
+target_link_libraries(ebss.elf PRIVATE "${EMEX64_RT_LIB}")
+
+set(EBSS_BIN  "${BIN_DIR}/ebss.bin")
+set(EBSS_IMG4 "${IMG4_DIR}/ebss.img4")
+add_custom_command(
+    OUTPUT "${EBSS_IMG4}"
+    COMMAND "${EMEX64_OBJCOPY}" -O binary "$<TARGET_FILE:ebss.elf>" "${EBSS_BIN}"
+    COMMAND sh -c "\"${IMG4_TOOL}\" --ecid \$(cat \"${ECID_FILE}\") sign \"${IMG4_KEYS}\" ebss \"eBSS\" \"${EBSS_BIN}\" \"${EBSS_IMG4}\""
+    DEPENDS ebss.elf "${IMG4_TOOL}" "${SIGNING_KEY}" "${ECID_FILE}"
+    COMMENT "Signing ${EBSS_IMG4}"
+    VERBATIM
+)
+
 # eBoot
 add_executable(eboot.elf ${COMMON_BOOT_SOURCES} src/elfreloc.c)
 add_dependencies(eboot.elf version_header)
@@ -324,5 +349,5 @@ add_custom_command(
 )
 
 add_custom_target(firmware ALL
-    DEPENDS "${SECUREROM_IMG}" "${DISK_IMG}"
+    DEPENDS "${SECUREROM_IMG}" "${EBSS_IMG4}" "${DISK_IMG}"
 )

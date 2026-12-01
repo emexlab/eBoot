@@ -35,4 +35,8 @@
 #define __eBoot__ 0
 #endif /* __eBoot__ */
 
+#ifndef __eBSS__
+#define __eBSS__ 0
+#endif /* __eBSS__ */
+
 #endif /* EBOOT_CONFIG_H */
