@@ -74,9 +74,9 @@ static void uart_putc(int c)
 
 void gui_putc(int c);
 
-#if !__SecureROM__
+EBOOT_EXPORT int verbose = 0;
 
-static int verbose;
+#if !__SecureROM__
 
 EBOOT_EXPORT int has_verbose(const struct e64_boot_info *info)
 {
@@ -827,7 +827,10 @@ void llb_main(struct e64_boot_info *info)
 
     fw_jump(dram_base, info);
 #elif __eBSS__
-    fw_printf("[%T] going back into download mode\n");
+    if(verbose)
+    {
+        fw_printf("[%T] going back into download mode\n");
+    }
 
     /* DFU download mode */
     for(;;)
@@ -855,7 +858,10 @@ void llb_main(struct e64_boot_info *info)
         }
 
         uint64_t ebec_entry = (uint64_t)(uintptr_t)ebec_image.data;
-        fw_printf("[%T] eBEC verified! Jumping to 0x%llx\n", (unsigned long long)ebec_entry);
+        if(verbose)
+        {
+            fw_printf("[%T] eBEC verified! Jumping to 0x%llx\n", (unsigned long long)ebec_entry);
+        }
 
         info->memory_size = dram_size;
         info->image_start = dram_base;

@@ -488,6 +488,8 @@ void udc_detach(void)
     udc_write(UDC_REG_CTRL, 0);
 }
 
+extern int verbose;
+
 bool udc_dfu_run(uint64_t load_addr,
                  uint64_t max_size,
                  size_t *out_size)
@@ -507,8 +509,11 @@ bool udc_dfu_run(uint64_t load_addr,
     udc_init();
     udc_write(UDC_REG_CTRL, UDC_CTRL_RUN);
 
-    /* hello imobiledevice utils, it is me! */
-    fw_printf("[%T] waiting for USB DFU host (VID=0x05AC PID=0x1227 ECID=0x%llx)\n", (unsigned long long)img4_this_device.ecid);
+    /* hello imobiledeviceutils, it is me! */
+    if(verbose)
+    {
+        fw_printf("[%T] waiting for USB DFU host (VID=0x05AC PID=0x1227 ECID=0x%llx)\n", (unsigned long long)img4_this_device.ecid);
+    }
 
     for(;;)
     {
@@ -542,7 +547,11 @@ bool udc_dfu_run(uint64_t load_addr,
                 }
             }
 
-            fw_printf("[%T] DFU download complete (%llu bytes, img4=%zu bytes)\n", (unsigned long long)dfu.offset, img4_len);
+
+            if(verbose)
+            {
+                fw_printf("[%T] DFU download complete (%llu bytes, img4=%zu bytes)\n", (unsigned long long)dfu.offset, img4_len);
+            }
             udc_detach();
 
             /* shift payload down over ep0_dma_buf so caller sees it right at load_addr */
