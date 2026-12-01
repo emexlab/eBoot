@@ -33,6 +33,6 @@ DFU is not as hard through apple utillities, you simply need to download everyth
 - [x] SecureROM goes into download mode and downloads `eBSS.img4` into SRAM
 - [x] SecureROM validates if `eBSS` is signed and if so detaches DFU and jumps to `eBSS`
 - [x] `eBSS` trains DRAM and brings it alive
-- [ ] `eBSS` goes back into download mode and waits on `eBEC.img4` and downloads it into DRAM
-- [ ] `eBSS` validates if `eBEC` is signed and if so detaches from download mode and jumps to `eBEC`
+- [x] `eBSS` goes back into download mode and waits on `eBEC.img4` and downloads it into DRAM
+- [x] `eBSS` validates if `eBEC` is signed and if so detaches from download mode and jumps to `eBEC`
 - [ ] `eBEC` is waiting on commands for restore
