@@ -766,7 +766,8 @@ void llb_main(struct e64_boot_info *info)
     fw_printf("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
 
     /* hello framebuffer basically */
-    if(!display_init())
+    bool display_is_up = display_init();
+    if(!display_is_up)
     {
         put_set(uart_putc);
     }
@@ -776,8 +777,11 @@ void llb_main(struct e64_boot_info *info)
     if(verbose)
     {
         fw_printf("%T (%s)\n", EBOOT_BUILD_TAG);
-        /* replaying how DRAM training went (I believe the screen shall know it too) */
-        fw_printf("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
+        if(display_is_up)
+        {
+            /* replaying how DRAM training went (I believe the screen shall know it too) */
+            fw_printf("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
+        }
     }
 
 #if __LLB__
