@@ -22,51 +22,53 @@
 
 #include "elfreloc.h"
 
-#define EI_NIDENT            16
-#define EI_CLASS             4
-#define EI_DATA              5
+#define EI_NIDENT               16
+#define EI_CLASS                4
+#define EI_DATA                 5
 
-#define ELFCLASS64           2
-#define ELFDATA2LSB          1
-#define ET_DYN               3
+#define ELFCLASS64              2
+#define ELFDATA2LSB             1
+#define ET_EXEC                 2
+#define ET_DYN                  3
 
-#define EM_EMEX64            0x0E64
+#define EM_EMEX64               0x0E64
 
-#define R_EMEX64_NONE        0
-#define R_EMEX64_64          1
-#define R_EMEX64_GLOB_DAT    8
-#define R_EMEX64_JUMP_SLOT   9
-#define R_EMEX64_RELATIVE    10
+#define R_EMEX64_NONE           0
+#define R_EMEX64_64             1
+#define R_EMEX64_GLOB_DAT       8
+#define R_EMEX64_JUMP_SLOT      9
+#define R_EMEX64_RELATIVE       10
 
-#define PT_LOAD              1
-#define PT_DYNAMIC           2
+#define PT_LOAD                 1
+#define PT_DYNAMIC              2
+#define PF_X                    1
 
-#define SHT_DYNSYM           11
+#define SHT_DYNSYM              11
 
-#define SHN_UNDEF            0
-#define SHN_ABS              0xFFF1
+#define SHN_UNDEF               0
+#define SHN_ABS                 0xFFF1
 
-#define STB_LOCAL            0
-#define STB_GLOBAL           1
-#define STB_WEAK             2
+#define STB_LOCAL               0
+#define STB_GLOBAL              1
+#define STB_WEAK                2
 
-#define DT_NULL              0
-#define DT_PLTRELSZ          2
-#define DT_HASH              4
-#define DT_STRTAB            5
-#define DT_SYMTAB            6
-#define DT_RELA              7
-#define DT_RELASZ            8
-#define DT_RELAENT           9
-#define DT_STRSZ             10
-#define DT_SYMENT            11
-#define DT_PLTREL            20
-#define DT_JMPREL            23
-#define DT_GNU_HASH          0x6ffffef5
+#define DT_NULL                 0
+#define DT_PLTRELSZ             2
+#define DT_HASH                 4
+#define DT_STRTAB               5
+#define DT_SYMTAB               6
+#define DT_RELA                 7
+#define DT_RELASZ               8
+#define DT_RELAENT              9
+#define DT_STRSZ                10
+#define DT_SYMENT               11
+#define DT_PLTREL               20
+#define DT_JMPREL               23
+#define DT_GNU_HASH             0x6ffffef5
 
-#define ELF64_R_SYM(i)       ((uint32_t)((i) >> 32))
-#define ELF64_R_TYPE(i)      ((uint32_t)((i) & 0xffffffffUL))
-#define ELF64_ST_BIND(i)     ((uint8_t)((i) >> 4))
+#define ELF64_R_SYM(i)          ((uint32_t)((i) >> 32))
+#define ELF64_R_TYPE(i)         ((uint32_t)((i) & 0xffffffffUL))
+#define ELF64_ST_BIND(i)        ((uint8_t)((i) >> 4))
 
 typedef struct {
     uint8_t e_ident[EI_NIDENT];
@@ -462,6 +464,69 @@ static const char *apply_rela_table(const Elf64_Rela *rela,
     return 0;
 }
 
+static const char *resolve_entry_vaddr(const Elf64_Ehdr *ehdr,
+                                       const Elf64_Phdr *phdrs,
+                                       uint64_t *entry_vaddr)
+{
+    int has_dynamic = 0;
+    int has_delta = 0;
+    int uniform_delta = 1;
+    uint64_t delta = 0;
+    unsigned int physical_matches = 0;
+    uint64_t physical_entry = 0;
+
+    for(uint16_t i = 0; i < ehdr->e_phnum; i++)
+    {
+        const Elf64_Phdr *ph = &phdrs[i];
+        if(ph->p_type == PT_DYNAMIC)
+        {
+            has_dynamic = 1;
+        }
+        if(ph->p_type != PT_LOAD || ph->p_memsz == 0)
+        {
+            continue;
+        }
+
+        if(!has_delta)
+        {
+            delta = ph->p_vaddr - ph->p_paddr;
+            has_delta = 1;
+        }
+        else if(ph->p_vaddr - ph->p_paddr != delta)
+        {
+            uniform_delta = 0;
+        }
+
+        if(!(ph->p_flags & PF_X))
+        {
+            continue;
+        }
+
+        if(ehdr->e_entry >= ph->p_vaddr &&
+           ehdr->e_entry - ph->p_vaddr < ph->p_filesz)
+        {
+            *entry_vaddr = ehdr->e_entry;
+            return 0;
+        }
+
+        if(ehdr->e_entry >= ph->p_paddr &&
+           ehdr->e_entry - ph->p_paddr < ph->p_filesz)
+        {
+            physical_entry = ph->p_vaddr + (ehdr->e_entry - ph->p_paddr);
+            physical_matches++;
+        }
+    }
+
+    if(!has_dynamic && has_delta && uniform_delta && delta != 0 &&
+       physical_matches == 1)
+    {
+        *entry_vaddr = physical_entry;
+        return 0;
+    }
+
+    return "has an invalid entry point";
+}
+
 const char *elfreloc_load_ex(const uint8_t *elf,
                              size_t size,
                              uint64_t *cursor,
@@ -489,9 +554,10 @@ const char *elfreloc_load_ex(const uint8_t *elf,
     {
         return "is not a 64-bit little-endian ELF";
     }
-    if(ehdr->e_type != ET_DYN)
+    if(ehdr->e_type != ET_DYN &&
+       ehdr->e_type != ET_EXEC)
     {
-        return "is not a shared/PIE (ET_DYN) ELF";
+        return "is not a supported executable ELF";
     }
     if(ehdr->e_machine != EM_EMEX64)
     {
@@ -517,7 +583,10 @@ const char *elfreloc_load_ex(const uint8_t *elf,
         {
             continue;
         }
-        if(ph->p_memsz < ph->p_filesz || ph->p_offset > size || ph->p_filesz > size - ph->p_offset)
+        if(ph->p_memsz < ph->p_filesz || ph->p_offset > size || ph->p_filesz > size - ph->p_offset ||
+           ph->p_memsz > UINT64_MAX - ph->p_vaddr ||
+           ph->p_memsz > UINT64_MAX - ph->p_paddr ||
+           (ph->p_align != 0 && (ph->p_align & (ph->p_align - 1)) != 0))
         {
             return "has a corrupt PT_LOAD segment";
         }
@@ -541,11 +610,50 @@ const char *elfreloc_load_ex(const uint8_t *elf,
         return "has no loadable segments";
     }
 
+    uint64_t entry_vaddr = 0;
+    const char *entry_err = resolve_entry_vaddr(ehdr, phdrs, &entry_vaddr);
+    if(entry_err != 0)
+    {
+        return entry_err;
+    }
+
     uint64_t span = max_vaddr - min_vaddr;
     uint64_t base = align_up(*cursor, max_align);
-    if(base > limit || span > limit - base)
+    if(ehdr->e_type == ET_EXEC)
+    {
+        for(uint16_t i = 0; i < ehdr->e_phnum; i++)
+        {
+            const Elf64_Phdr *ph = &phdrs[i];
+
+            if(ph->p_type != PT_LOAD)
+            {
+                continue;
+            }
+
+            uint64_t offset = ph->p_vaddr - min_vaddr;
+
+            if(ph->p_paddr < base ||
+               ph->p_paddr - base != offset)
+            {
+                return "ET_EXEC physical load address mismatch";
+            }
+        }
+    }
+    if(*cursor > UINT64_MAX - (max_align - 1))
     {
         return "does not fit in available memory";
+    }
+    if(base > limit || span > limit - base ||
+       base + span > UINT64_MAX - 0x1FFFULL)
+    {
+        return "does not fit in available memory";
+    }
+
+    uint64_t src_base = (uint64_t)(uintptr_t)elf;
+    if(size > UINT64_MAX - src_base ||
+       (base < src_base + size && src_base < base + span))
+    {
+        return "overlaps its input ELF";
     }
 
     uint8_t *dst_base = (uint8_t *)base;
@@ -727,17 +835,12 @@ const char *elfreloc_load_ex(const uint8_t *elf,
         }
     }
 
-    if(ehdr->e_entry < min_vaddr || ehdr->e_entry >= max_vaddr)
-    {
-        return "has an invalid entry point";
-    }
-
     if(image_out != 0)
     {
         image_out->base = base;
         image_out->span = span;
         image_out->load_bias = load_bias;
-        image_out->entry = load_bias + ehdr->e_entry;
+        image_out->entry = base + (entry_vaddr - min_vaddr);
         image_out->dynsym = dynsym;
         image_out->dynsym_count = dynsym_count;
         image_out->dynstr = dynstr;

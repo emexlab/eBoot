@@ -540,6 +540,8 @@ struct recovery_context {
     elf_symtab_t *symtab;
     uint64_t load_cursor;
     uint64_t mem_limit;
+    uint64_t ramdisk_base;
+    uint64_t ramdisk_size;
 };
 
 static int recovery_command(const char *command,
@@ -613,6 +615,7 @@ static int recovery_command(const char *command,
         elf_image_t kernel_img;
         const char *missing_sym = 0;
 
+        ctx->load_cursor = 0x01000000ULL;
         const char *reloc_err = elfreloc_load_ex(image.data, image.size, &ctx->load_cursor, ctx->mem_limit, ctx->symtab, &kernel_img, &missing_sym);
 
         if(reloc_err != NULL)
@@ -621,14 +624,67 @@ static int recovery_command(const char *command,
             return -1;
         }
 
+        if(kernel_img.base != 0x01000000ULL || kernel_img.entry != 0x01001000ULL)
+        {
+            fw_printf("[%T] unexpected Linux load address\n");
+            return -1;
+        }
+
         elf_symtab_add_image(ctx->symtab, &kernel_img);
+
+        ctx->info->ramdisk_base = ctx->ramdisk_base;
+        ctx->info->ramdisk_size = ctx->ramdisk_size;
+
+        if(ctx->ramdisk_size != 0)
+        {
+            fw_printf("[%T] passing ramdisk at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
+        }
+    
         fw_printf("[%T] booting kernelcache at %p\n", (void *)(uintptr_t)kernel_img.entry);
         udc_detach();
-
-        void (*kernelcache_entry)(struct e64_boot_info *) = (void (*)(struct e64_boot_info *))kernel_img.entry;
-        kernelcache_entry(ctx->info);
+        fw_jump(kernel_img.entry, ctx->info);
 
         return -1;
+    }
+
+    if(strncmp(command, "ramdisk", 7) == 0)
+    {
+        struct recovery_context *ctx = opaque;
+
+        if(!ctx || !upload || !size)
+        {
+            return -1;
+        }
+
+        struct img4_root root = {
+            .public_key = img4_root_public_key,
+            .subject = img4_root_subject,
+            .subject_size = sizeof(img4_root_subject),
+        };
+        struct img4_image image;
+        int err = img4_verify(upload, size, "rdsk", &root, &img4_this_device, &image);
+        if(err != IMG4_OK)
+        {
+            fw_printf("[%T] ramdisk rejected: %s\n", img4_error(err));
+            return -1;
+        }
+
+        if(image.size == 0 ||
+           image.size > 0x01000000ULL)
+        {
+            fw_printf("[%T] invalid ramdisk size\n");
+            return -1;
+        }
+
+        fw_printf("[%T] ramdisk signature valid\n");
+
+        memmove((void *)(uintptr_t)0x03000000ULL, image.data, image.size);
+
+        ctx->ramdisk_base = 0x03000000ULL;
+        ctx->ramdisk_size = image.size;
+
+        fw_printf("[%T] ramdisk loaded at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
+        return 0;
     }
 
     return -1;
@@ -752,11 +808,13 @@ void eboot_main(struct e64_boot_info *info)
     {
         fw_printf("[%T] jumping to kernelcache entry\n");
     }
-    void (*kernelcache_entry)(struct e64_boot_info *) = (void (*)(struct e64_boot_info *))kernel_img.entry;
-    kernelcache_entry(info);
+    fw_jump(kernel_img.entry, info);
 
 #else
-    uint64_t recovery_buffer_base = ((uint64_t)__eboot_end + 0x1FFF) & ~0x1FFFULL;
+    const uint64_t linux_load_base = 0x01000000ULL;
+    const uint64_t recovery_buffer_base = 0x04000000ULL;
+
+    uint64_t firmware_end = ((uint64_t)__eboot_end + 0x1FFF) & ~0x1FFFULL;
     uint64_t recovery_buffer_end = info->memory_size;
 
     if(info->fb_base != 0 && info->fb_base < recovery_buffer_end)
@@ -764,15 +822,17 @@ void eboot_main(struct e64_boot_info *info)
         recovery_buffer_end = info->fb_base;
     }
 
-    if(recovery_buffer_end <= recovery_buffer_base)
+    if(firmware_end > linux_load_base || recovery_buffer_end <= recovery_buffer_base)
     {
-        fw_printf("[%T] no recovery memory available\n");
+        fw_printf("[%T] invalid recovery memory layout\n");
         goto fail;
     }
 
-    uint64_t recovery_buffer_size = recovery_buffer_end - recovery_buffer_base;
-    uint64_t upload_capacity = (recovery_buffer_size / 2) & ~0x1FFFULL;
-    struct recovery_context ctx = { .info = info, .symtab = &symtab, .load_cursor = recovery_buffer_base + upload_capacity, .mem_limit = recovery_buffer_base + recovery_buffer_size, };
+    uint64_t upload_capacity = recovery_buffer_end - recovery_buffer_base;
+    struct recovery_context ctx = { .info = info, .symtab = &symtab, .load_cursor = linux_load_base, .mem_limit = recovery_buffer_base };
+
+    fw_printf("[%T] kernel load base: 0x%llx\n", (unsigned long long)ctx.load_cursor);
+    fw_printf("[%T] upload buffer: 0x%llx\n", (unsigned long long)recovery_buffer_base);
 
     udc_recovery_run(recovery_buffer_base, upload_capacity, recovery_command, &ctx);
 #endif /* __eBoot__ */
