@@ -488,18 +488,19 @@ void udc_detach(void)
     udc_write(UDC_REG_CTRL, 0);
 }
 
-void udc_dfu_run(uint64_t load,
-                 uint64_t end)
+bool udc_dfu_run(uint64_t load_addr,
+                 uint64_t max_size,
+                 size_t *out_size)
 {
-    if(end <= load + 0x2000)
+    if(max_size <= 0x2000)
     {
         fw_printf("[%T] UDC DFU: insufficient memory window\n");
-        return;
+        return false;
     }
 
-    ep0_dma_buf = (uint8_t *)(uintptr_t)load;
-    dfu.buf = (uint8_t *)(uintptr_t)(load + 0x1000);
-    dfu.capacity = end - (load + 0x1000);
+    ep0_dma_buf = (uint8_t *)(uintptr_t)load_addr;
+    dfu.buf = (uint8_t *)(uintptr_t)(load_addr + 0x1000);
+    dfu.capacity = max_size - 0x1000;
     dfu.usb_config = 0;
     dfu_reset_state();
 
@@ -542,38 +543,15 @@ void udc_dfu_run(uint64_t load,
             }
 
             fw_printf("[%T] DFU download complete (%llu bytes, img4=%zu bytes)\n", (unsigned long long)dfu.offset, img4_len);
-            struct img4_root root = {
-                .public_key = img4_root_public_key,
-                .subject = img4_root_subject,
-                .subject_size = sizeof(img4_root_subject),
-            };
-            struct img4_image ebss_image;
-            int err = img4_verify(dfu.buf, img4_len, "ebss", &root, &img4_this_device, &ebss_image);
-            if(err != IMG4_OK)
-            {
-                fw_printf("[%T] DFU eBSS signature invalid: %s\n", img4_error(err));
-                dfu.status = DFU_STATUS_ERR_VERIFY;
-                dfu.state = DFU_STATE_ERROR;
-                dfu.offset = 0;
-                continue;
-            }
-
-            fw_printf("[%T] eBSS verified! Detaching DFU and jumping to %p\n", ebss_image.data);
             udc_detach();
 
-            struct e64_boot_info boot_info;
-            fw_memset(&boot_info, 0, sizeof(boot_info));
-            boot_info.magic = E64BOOT_INFO_MAGIC;
-            boot_info.version = E64BOOT_INFO_VERSION;
-            boot_info.memory_size = mmio_read64(EMEX64_MC_REG_SIZE);
-            boot_info.cores = (mmio_read64(EMEX64_APIC_REG_VERSION) >> 8) & 0xFF;
-            boot_info.firmware_end = (u64)__bss_end;
-            boot_info.image_start = load;
-            boot_info.image_end = load + img4_len;
-            nvram_read_boot_args(boot_info.cmdline, sizeof(boot_info.cmdline));
-            fw_printf("[%T] jumping to 0x%lx\n", (uint64_t)(uintptr_t)ebss_image.data);
-            
-            fw_jump((uint64_t)(uintptr_t)ebss_image.data, &boot_info);
+            /* shift payload down over ep0_dma_buf so caller sees it right at load_addr */
+            memmove((void *)(uintptr_t)load_addr, dfu.buf, img4_len);
+            if(out_size != 0)
+            {
+                *out_size = img4_len;
+            }
+            return true;
         }
     }
 }

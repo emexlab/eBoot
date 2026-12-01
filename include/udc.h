@@ -28,6 +28,6 @@
 
 void udc_init(void);
 void udc_detach(void);
-void udc_dfu_run(uint64_t load, uint64_t end);
+bool udc_dfu_run(uint64_t load_addr, uint64_t max_size, size_t *out_size);
 
 #endif /* EBOOT_UDC_H */

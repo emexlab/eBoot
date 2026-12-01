@@ -300,7 +300,7 @@ add_custom_command(
 )
 
 # eBSS
-add_executable(ebss.elf ${COMMON_BOOT_SOURCES})
+add_executable(ebss.elf ${COMMON_BOOT_SOURCES} src/udc.c src/nvram.c)
 add_dependencies(ebss.elf version_header)
 set_target_properties(ebss.elf PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"

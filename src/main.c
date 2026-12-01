@@ -41,6 +41,7 @@
 #include <display.h>
 #include <put.h>
 #include <udc.h>
+#include <nvram.h>
 
 #define UART_BASE       0x0020000000008000UL
 #define UART_DATA       0x00
@@ -828,7 +829,59 @@ void llb_main(struct e64_boot_info *info)
 
     fw_jump(dram_base, info);
 #elif __eBSS__
-    fw_printf("[%T] there is no download logic yet\n");
+    fw_printf("[%T] going back into download mode\n");
+
+    /* DFU download mode */
+    for(;;)
+    {
+        uint64_t dfu_load = ((uint64_t)__eboot_end + 0x1FFF) & ~0x1FFFUL;
+        uint64_t dfu_max = fw_ram_end() - dfu_load;
+        size_t dfu_size = 0;
+
+        if(!udc_dfu_run(dfu_load, dfu_max, &dfu_size))
+        {
+            continue;
+        }
+
+        struct img4_root root = {
+            .public_key = img4_root_public_key,
+            .subject = img4_root_subject,
+            .subject_size = sizeof(img4_root_subject),
+        };
+        struct img4_image ebec_image;
+        int err = img4_verify((const uint8_t *)dfu_load, dfu_size, "ebec", &root, &img4_this_device, &ebec_image);
+        if(err != IMG4_OK)
+        {
+            fw_printf("[%T] DFU eBEC signature invalid: %s\n", img4_error(err));
+            continue;
+        }
+
+        struct e64_boot_info boot_info;
+        fw_memset(&boot_info, 0, sizeof(boot_info));
+        boot_info.magic = E64BOOT_INFO_MAGIC;
+        boot_info.version = E64BOOT_INFO_VERSION;
+        boot_info.memory_size = mmio_read64(EMEX64_MC_REG_SIZE);
+        boot_info.cores = (mmio_read64(EMEX64_APIC_REG_VERSION) >> 8) & 0xFF;
+        boot_info.firmware_end = (uint64_t)__bss_end;
+        boot_info.image_start = dfu_load;
+        boot_info.image_end = dfu_load + dfu_size;
+        nvram_read_boot_args(boot_info.cmdline, sizeof(boot_info.cmdline));
+
+        fw_printf("[%T] eBEC verified! Jumping to 0x%llx\n", (unsigned long long)(uintptr_t)ebec_image.data);
+
+        if(gui_fb)
+        {
+            info->screen_y = (uint64_t)(gui_line + (gui_column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
+            info->fb_base = gui_fb;
+            info->fb_width = gui_width;
+            info->fb_height = gui_height;
+            info->fb_stride = gui_width;
+            info->fb_format = 1;
+            info->gpu_regs = display_bar;
+        }
+
+        fw_jump((uint64_t)(uintptr_t)ebec_image.data, &boot_info);
+    }
 #endif /* __LLB__ */
 
 fail:
@@ -870,8 +923,45 @@ void securerom_main(void)
     void fw_boot_main(uint64_t load, uint64_t end);
     fw_boot_main((uint64_t)__bss_end, fw_ram_end());
 
-    /* DFU mode fallback */
-    udc_dfu_run((uint64_t)__bss_end, fw_ram_end());
+    /* DFU download mode */
+    for(;;)
+    {
+        uint64_t dfu_load = (uint64_t)__bss_end;
+        uint64_t dfu_max = fw_ram_end() - dfu_load;
+        size_t dfu_size = 0;
+
+        if(!udc_dfu_run(dfu_load, dfu_max, &dfu_size))
+        {
+            continue;
+        }
+
+        struct img4_root root = {
+            .public_key = img4_root_public_key,
+            .subject = img4_root_subject,
+            .subject_size = sizeof(img4_root_subject),
+        };
+        struct img4_image ebss_image;
+        int err = img4_verify((const uint8_t *)dfu_load, dfu_size, "ebss", &root, &img4_this_device, &ebss_image);
+        if(err != IMG4_OK)
+        {
+            fw_printf("[%T] DFU eBSS signature invalid: %s\n", img4_error(err));
+            continue;
+        }
+
+        struct e64_boot_info boot_info;
+        fw_memset(&boot_info, 0, sizeof(boot_info));
+        boot_info.magic = E64BOOT_INFO_MAGIC;
+        boot_info.version = E64BOOT_INFO_VERSION;
+        boot_info.memory_size = mmio_read64(EMEX64_MC_REG_SIZE);
+        boot_info.cores = (mmio_read64(EMEX64_APIC_REG_VERSION) >> 8) & 0xFF;
+        boot_info.firmware_end = (uint64_t)__bss_end;
+        boot_info.image_start = dfu_load;
+        boot_info.image_end = dfu_load + dfu_size;
+        nvram_read_boot_args(boot_info.cmdline, sizeof(boot_info.cmdline));
+
+        fw_printf("[%T] eBSS verified! Jumping to 0x%llx\n", (unsigned long long)(uintptr_t)ebss_image.data);
+        fw_jump((uint64_t)(uintptr_t)ebss_image.data, &boot_info);
+    }
 }
 
 #endif /* !__SecureROM__ */
