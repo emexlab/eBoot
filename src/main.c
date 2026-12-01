@@ -516,7 +516,15 @@ void eboot_main(struct e64_boot_info *info)
 
     if(info == 0 || info->magic != E64BOOT_INFO_MAGIC)
     {
-        fw_printf("[%T] BootROM gave no boot info\n");
+        fw_printf("[%T] SecureROM gave no boot info\n");
+        goto fail;
+    }
+
+    /* finding ECID for crypto verification */
+    img4_this_device.ecid = mmio_read64(EMEX64_CPUID_REG_ECID);
+    if(img4_this_device.ecid == 0)
+    {
+        fw_printf("[%T] ECID is null which is illegal\n");
         goto fail;
     }
 
@@ -557,9 +565,6 @@ void eboot_main(struct e64_boot_info *info)
     {
         goto fail;
     }
-
-    /* find ecid */
-    img4_this_device.ecid = mmio_read64(EMEX64_CPUID_REG_ECID);
 
     /* now we load the images first, they must all be valid */
     struct img4_image logo_image;
@@ -791,18 +796,6 @@ void llb_main(struct e64_boot_info *info)
         goto fail;
     }
 
-    /* repopulate the boot info */
-    if(gui_fb)
-    {
-        info->screen_y = (uint64_t)(gui_line + (gui_column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
-        info->fb_base = gui_fb;
-        info->fb_width = gui_width;
-        info->fb_height = gui_height;
-        info->fb_stride = gui_width;
-        info->fb_format = 1;
-        info->gpu_regs = display_bar;
-    }
-
     if(verbose)
     {
         fw_printf("[%T] loading eBoot img4 payload\n");
@@ -820,6 +813,19 @@ void llb_main(struct e64_boot_info *info)
     {
         fw_printf("[%T] jumping to eBoot entry\n");
     }
+
+    /* repopulate the boot info */
+    if(gui_fb)
+    {
+        info->screen_y = (uint64_t)(gui_line + (gui_column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
+        info->fb_base = gui_fb;
+        info->fb_width = gui_width;
+        info->fb_height = gui_height;
+        info->fb_stride = gui_width;
+        info->fb_format = 1;
+        info->gpu_regs = display_bar;
+    }
+
     fw_jump(dram_base, info);
 #elif __eBSS__
     fw_printf("[%T] there is no download logic yet\n");
