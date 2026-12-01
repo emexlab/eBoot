@@ -175,19 +175,20 @@ static const uint8_t usb_langid_desc[4] = {
 
 static uint8_t *ep0_dma_buf;
 
-static void ep0_wait_done(void)
+static bool ep0_wait_done(void)
 {
     while(!(udc_read(UDC_REG_IRQ_STAT) & UDC_IRQ_EP0_DONE))
     {
         if(udc_read(UDC_REG_IRQ_STAT) & UDC_IRQ_BUS_RESET)
         {
-            return;
+            return false;
         }
     }
     udc_write(UDC_REG_IRQ_STAT, UDC_IRQ_EP0_DONE);
+    return !(udc_read(UDC_REG_IRQ_STAT) & UDC_IRQ_BUS_RESET);
 }
 
-static void ep0_send(const void *data,
+static bool ep0_send(const void *data,
                      uint16_t len,
                      uint16_t wLength)
 {
@@ -199,7 +200,7 @@ static void ep0_send(const void *data,
     udc_write(UDC_REG_EP0_DMA, (uint64_t)(uintptr_t)ep0_dma_buf);
     udc_write(UDC_REG_EP0_LEN, xfer);
     udc_write(UDC_REG_EP0_CTRL, UDC_EP_START | UDC_EP_DIR_IN);
-    ep0_wait_done();
+    return ep0_wait_done();
 }
 
 static bool ep0_recv(void *dst,
@@ -208,8 +209,7 @@ static bool ep0_recv(void *dst,
     udc_write(UDC_REG_EP0_DMA, (uint64_t)(uintptr_t)dst);
     udc_write(UDC_REG_EP0_LEN, len);
     udc_write(UDC_REG_EP0_CTRL, UDC_EP_START);
-    ep0_wait_done();
-    return udc_read(UDC_REG_EP0_LEN) == len;
+    return ep0_wait_done() && udc_read(UDC_REG_EP0_LEN) == len;
 }
 
 static void ep0_stall(void)
@@ -222,7 +222,7 @@ static uint16_t build_utf16_string(uint8_t *out,
                                    const char *ascii)
 {
     uint16_t n = 0;
-    while(ascii[n] != '\0' && n < 120)
+    while(n < 120 && ascii[n] != '\0')
     {
         out[2 + n * 2] = (uint8_t)ascii[n];
         out[3 + n * 2] = 0x00;
@@ -241,8 +241,7 @@ static void format_serial_string(char *buf,
     const char *prefix = "CPID:0640 CPRV:10 CPFM:03 SCEP:01 BDID:02 ECID:";
     const char *suffix = " IBFL:3C SRTG:[" EBOOT_BUILD_TAG "]";
     size_t pos = 0;
-
-    while(*prefix)
+    while(*prefix && pos < 120)
     {
         buf[pos++] = *prefix++;
     }
@@ -250,7 +249,7 @@ static void format_serial_string(char *buf,
     {
         buf[pos++] = hex[(ecid >> shift) & 0xFULL];
     }
-    while(*suffix)
+    while(*suffix && pos < 120)
     {
         buf[pos++] = *suffix++;
     }
@@ -282,7 +281,6 @@ static void handle_get_descriptor(uint16_t wValue,
     uint8_t desc_type = (uint8_t)(wValue >> 8);
     uint8_t desc_idx = (uint8_t)(wValue & 0xFF);
     uint8_t str_desc[256];
-
     switch(desc_type)
     {
         case USB_DESC_DEVICE:
@@ -298,17 +296,17 @@ static void handle_get_descriptor(uint16_t wValue,
             }
             else if(desc_idx == 1)
             {
-                uint16_t len = build_utf16_string(str_desc, "Apple Inc.");
+                uint16_t len = build_utf16_string(str_desc, "emexLabs");
                 ep0_send(str_desc, len, wLength);
             }
             else if(desc_idx == 2)
             {
-                uint16_t len = build_utf16_string(str_desc, "Apple Mobile Device (DFU Mode)");
+                uint16_t len = build_utf16_string(str_desc, "emexLabs Mobile Device (DFU Mode)");
                 ep0_send(str_desc, len, wLength);
             }
             else if(desc_idx == 3)
             {
-                char serial[112];
+                char serial[121];
                 format_serial_string(serial, img4_this_device.ecid);
                 uint16_t len = build_utf16_string(str_desc, serial);
                 ep0_send(str_desc, len, wLength);
@@ -351,7 +349,7 @@ static void handle_dfu_request(uint8_t bmRequestType,
                 }
                 else
                 {
-                    if(wLength > DFU_XFER_SIZE || dfu.offset + wLength > dfu.capacity)
+                    if(wLength > DFU_XFER_SIZE || wLength > dfu.capacity - dfu.offset)
                     {
                         dfu.status = DFU_STATUS_ERR_ADDRESS;
                         dfu.state = DFU_STATE_ERROR;
@@ -399,7 +397,6 @@ static void handle_dfu_request(uint8_t bmRequestType,
                     dfu.state = DFU_STATE_MANIFEST_WAIT_RST;
                     dfu.manifest_ready = true;
                 }
-
                 uint8_t status_pkt[6] = {
                     dfu.status,
                     10, 0, 0,
@@ -418,6 +415,7 @@ static void handle_dfu_request(uint8_t bmRequestType,
         }
         return;
     }
+
     ep0_stall();
 }
 
@@ -489,12 +487,11 @@ void udc_detach(void)
 }
 
 extern int verbose;
-
 bool udc_dfu_run(uint64_t load_addr,
                  uint64_t max_size,
                  size_t *out_size)
 {
-    if(max_size <= 0x2000)
+    if(max_size <= 0x2000 || max_size > UINT64_MAX - load_addr)
     {
         fw_printf("[%T] UDC DFU: insufficient memory window\n");
         return false;
@@ -505,7 +502,6 @@ bool udc_dfu_run(uint64_t load_addr,
     dfu.capacity = max_size - 0x1000;
     dfu.usb_config = 0;
     dfu_reset_state();
-
     udc_init();
     udc_write(UDC_REG_CTRL, UDC_CTRL_RUN);
 
@@ -518,21 +514,19 @@ bool udc_dfu_run(uint64_t load_addr,
     for(;;)
     {
         uint64_t irq = udc_read(UDC_REG_IRQ_STAT);
-
         if(irq & UDC_IRQ_BUS_RESET)
         {
             udc_write(UDC_REG_IRQ_STAT, UDC_IRQ_BUS_RESET);
             dfu_reset_state();
+            dfu.usb_config = 0;
             continue;
         }
-
         if(irq & UDC_IRQ_SETUP_PKT)
         {
             uint64_t setup = udc_read(UDC_REG_SETUP);
             udc_write(UDC_REG_IRQ_STAT, UDC_IRQ_SETUP_PKT);
             handle_setup_packet(setup);
         }
-
         if(dfu.manifest_ready)
         {
             dfu.manifest_ready = false;
@@ -547,11 +541,14 @@ bool udc_dfu_run(uint64_t load_addr,
                 }
             }
 
-
+            #if !__SecureROM__
             if(verbose)
             {
+            #endif /* !__SecureROM__ */
                 fw_printf("[%T] DFU download complete (%llu bytes, img4=%zu bytes)\n", (unsigned long long)dfu.offset, img4_len);
+            #if !__SecureROM__
             }
+            #endif /* !__SecureROM__ */
             udc_detach();
 
             /* shift payload down over ep0_dma_buf so caller sees it right at load_addr */
@@ -564,3 +561,360 @@ bool udc_dfu_run(uint64_t load_addr,
         }
     }
 }
+
+
+#if __eBEC__
+
+#define UDC_EP_BASE(n)      (0x80 + ((uint64_t)(n) * 0x20))
+#define UDC_REG_EP_CTRL(n)  (UDC_EP_BASE(n) + 0x00)
+#define UDC_REG_EP_DMA(n)   (UDC_EP_BASE(n) + 0x08)
+#define UDC_REG_EP_LEN(n)   (UDC_EP_BASE(n) + 0x10)
+#define UDC_REG_EP_STAT(n)  (UDC_EP_BASE(n) + 0x18)
+#define UDC_EP_ENABLE       (1ULL << 4)
+#define RECOVERY_EP         4
+#define RECOVERY_CHUNK      0x8000UL
+#define RECOVERY_EP0_SPACE  0x1000UL
+#define RECOVERY_OVERHEAD   (RECOVERY_EP0_SPACE + RECOVERY_CHUNK)
+#define RECOVERY_CMD_MAX    256
+
+static const uint8_t recovery_device_desc[] = {
+    18, USB_DESC_DEVICE, 0x00, 0x02, 0, 0, 0, 64,
+    0xAC, 0x05, 0x81, 0x12, 0x00, 0x00, 1, 2, 3, 1
+};
+
+static const uint8_t recovery_config_desc[] = {
+    9, USB_DESC_CONFIGURATION, 25, 0, 1, 1, 0, 0x80, 250,
+    9, 0x04, 0, 0, 1, 0xFF, 0xFF, 0xFF, 0,
+    7, 0x05, 0x04, 0x02, 0x00, 0x02, 0
+};
+
+typedef int (*udc_recovery_command_fn)(const char *command, const uint8_t *upload, size_t size, void *opaque);
+
+static struct {
+    uint8_t *chunk;
+    uint8_t *image;
+    size_t capacity;
+    size_t size;
+    bool active;
+    bool failed;
+    bool armed;
+    bool leave;
+    uint8_t config;
+    udc_recovery_command_fn command;
+    void *opaque;
+} recovery;
+
+static bool recovery_equal(const char *a,
+                           const char *b)
+{
+    while(*a && *a == *b)
+    {
+        a++;
+        b++;
+    }
+    return *a == *b;
+}
+
+static void recovery_arm(void)
+{
+    if(!recovery.config || !recovery.active || recovery.failed || recovery.armed)
+    {
+        return;
+    }
+
+    udc_write(UDC_REG_EP_DMA(RECOVERY_EP), (uint64_t)(uintptr_t)recovery.chunk);
+    udc_write(UDC_REG_EP_LEN(RECOVERY_EP), RECOVERY_CHUNK);
+    recovery.armed = true;
+    udc_write(UDC_REG_EP_CTRL(RECOVERY_EP), UDC_EP_ENABLE | UDC_EP_START);
+}
+
+static void recovery_bulk_done(void)
+{
+    uint64_t count = udc_read(UDC_REG_EP_LEN(RECOVERY_EP));
+    udc_write(UDC_REG_IRQ_STAT, UDC_IRQ_EP_OUT_DONE);
+    if(!recovery.armed)
+    {
+        return;
+    }
+    recovery.armed = false;
+
+    if(!recovery.active || recovery.failed || count > RECOVERY_CHUNK || count > recovery.capacity - recovery.size)
+    {
+        recovery.failed = true;
+        recovery.size = 0;
+        udc_write(UDC_REG_EP_CTRL(RECOVERY_EP), 0);
+        fw_printf("[%T] recovery upload exceeded its memory window\n");
+        return;
+    }
+
+    udc_memcpy(recovery.image + recovery.size, recovery.chunk, (size_t)count);
+    recovery.size += (size_t)count;
+    recovery_arm();
+}
+
+static void recovery_reset(void)
+{
+    udc_write(UDC_REG_EP_CTRL(RECOVERY_EP), 0);
+    udc_write(UDC_REG_IRQ_STAT, UDC_IRQ_EP_OUT_DONE | UDC_IRQ_EP_IN_DONE);
+    recovery.active = false;
+    recovery.failed = false;
+    recovery.armed = false;
+    recovery.size = 0;
+}
+
+static void recovery_descriptor(uint16_t value,
+                                uint16_t length)
+{
+    switch(value >> 8)
+    {
+        case USB_DESC_DEVICE:
+            ep0_send(recovery_device_desc, sizeof(recovery_device_desc), length);
+            break;
+        case USB_DESC_CONFIGURATION:
+            ep0_send(recovery_config_desc, sizeof(recovery_config_desc), length);
+            break;
+        case USB_DESC_STRING:
+            if((value & 0xFF) == 2)
+            {
+                uint8_t desc[256];
+                uint16_t n = build_utf16_string(desc, "emex64 (Recovery Mode)");
+                ep0_send(desc, n, length);
+            }
+            else
+            {
+                handle_get_descriptor(value, length);
+            }
+            break;
+        default:
+            ep0_stall();
+            break;
+    }
+}
+
+static void recovery_setup(uint64_t setup)
+{
+    uint8_t type = (uint8_t)setup;
+    uint8_t request = (uint8_t)(setup >> 8);
+    uint16_t value = (uint16_t)(setup >> 16);
+    uint16_t index = (uint16_t)(setup >> 32);
+    uint16_t length = (uint16_t)(setup >> 48);
+
+    /* libirecovery sends this before each bulk upload */
+    if(type == 0x41 && request == 0 && !value && !index && !length && recovery.config)
+    {
+        recovery_reset();
+        recovery.active = true;
+        recovery_arm();
+        ep0_send(NULL, 0, 0);
+        return;
+    }
+
+    if(type == 0x40 && (request == 0 || request == 1) && !value && !index && recovery.config)
+    {
+        char cmd[RECOVERY_CMD_MAX];
+        if(!length || length > sizeof(cmd) || !ep0_recv(ep0_dma_buf, length))
+        {
+            ep0_stall();
+            return;
+        }
+        udc_memcpy(cmd, ep0_dma_buf, length);
+        if(cmd[length - 1] != '\0')
+        {
+            ep0_stall();
+            return;
+        }
+        for(size_t i = 0; i + 1 < length; i++)
+        {
+            if((unsigned char)cmd[i] < 0x20 || (unsigned char)cmd[i] > 0x7E)
+            {
+                ep0_stall();
+                return;
+            }
+        }
+        if(udc_read(UDC_REG_IRQ_STAT) & UDC_IRQ_EP_OUT_DONE)
+        {
+            recovery_bulk_done();
+        }
+        if(udc_read(UDC_REG_IRQ_STAT) & UDC_IRQ_BUS_RESET)
+        {
+            return;
+        }
+
+        int rc = 0;
+        if(recovery_equal(cmd, "help"))
+        {
+            fw_printf("[%T] idk yet\n");
+        }
+        else if(recovery_equal(cmd, "status"))
+        {
+            fw_printf("[%T] upload: %zu bytes, failed=%d\n", recovery.size, (int)recovery.failed);
+        }
+        else if(recovery.failed || !recovery.command)
+        {
+            rc = -1;
+        }
+        else
+        {
+            recovery.active = false;
+            udc_write(UDC_REG_EP_CTRL(RECOVERY_EP), 0);
+            recovery.armed = false;
+            rc = recovery.command(cmd, recovery.image, recovery.size, recovery.opaque);
+        }
+
+        if(rc < 0 || rc > 1)
+        {
+            fw_printf("[%T] recovery command rejected\n");
+            ep0_stall();
+        }
+        else if(ep0_send(NULL, 0, 0) && rc == 1)
+        {
+            recovery.leave = true;
+        }
+        return;
+    }
+
+    if((type & 0x60) != 0)
+    {
+        ep0_stall();
+        return;
+    }
+    switch(request)
+    {
+        case USB_REQ_GET_DESCRIPTOR:
+            if(type == 0x80)
+            {
+                recovery_descriptor(value, length);
+            }
+            else
+            {
+                ep0_stall();
+            }
+            break;
+        case USB_REQ_SET_CONFIGURATION:
+            if(type != 0 || index || length || value > 1)
+            {
+                ep0_stall();
+                break;
+            }
+            recovery_reset();
+            recovery.config = (uint8_t)value;
+            ep0_send(NULL, 0, 0);
+            break;
+        case USB_REQ_GET_CONFIGURATION:
+            if(type == 0x80)
+            {
+                ep0_send(&recovery.config, 1, length);
+            }
+            else
+            {
+                ep0_stall();
+            }
+            break;
+        case USB_REQ_SET_INTERFACE:
+            if(type == 1 && !value && !index && !length && recovery.config)
+            {
+                ep0_send(NULL, 0, 0);
+            }
+            else
+            {
+                ep0_stall();
+            }
+            break;
+        case USB_REQ_GET_INTERFACE:
+        {
+            uint8_t alt = 0;
+            if(type == 0x81 && !index && recovery.config)
+            {
+                ep0_send(&alt, 1, length);
+            }
+            else
+            {
+                ep0_stall();
+            }
+            break;
+        }
+        case USB_REQ_SET_ADDRESS:
+            if(type == 0 && !index && !length && value <= 127)
+            {
+                if(ep0_send(NULL, 0, 0))
+                {
+                    udc_write(UDC_REG_DEV_ADDR, value);
+                }
+            }
+            else
+            {
+                ep0_stall();
+            }
+            break;
+        case USB_REQ_GET_STATUS:
+        {
+            uint8_t status[2] = {0, 0};
+            if(type & 0x80)
+            {
+                ep0_send(status, sizeof(status), length);
+            }
+            else
+            {
+                ep0_stall();
+            }
+            break;
+        }
+        default:
+            ep0_stall();
+            break;
+    }
+}
+
+bool udc_recovery_run(uint64_t load_addr,
+                      uint64_t max_size,
+                      udc_recovery_command_fn command,
+                      void *opaque)
+{
+    if(max_size <= RECOVERY_OVERHEAD || max_size > SIZE_MAX || max_size > UINT64_MAX - load_addr || (load_addr & 0xFFF))
+    {
+        return false;
+    }
+
+    ep0_dma_buf = (uint8_t *)(uintptr_t)load_addr;
+    recovery.chunk = ep0_dma_buf + RECOVERY_EP0_SPACE;
+    recovery.image = recovery.chunk + RECOVERY_CHUNK;
+    recovery.capacity = (size_t)(max_size - RECOVERY_OVERHEAD);
+    recovery.config = 0;
+    recovery.command = command;
+    recovery.opaque = opaque;
+    recovery.leave = false;
+
+    udc_init();
+    recovery_reset();
+    udc_write(UDC_REG_CTRL, UDC_CTRL_RUN);
+    fw_printf("[%T] USB recovery mode ready (PID=0x1281)\n");
+
+    while(!recovery.leave)
+    {
+        uint64_t irq = udc_read(UDC_REG_IRQ_STAT);
+        if(irq & UDC_IRQ_BUS_RESET)
+        {
+            recovery_reset();
+            recovery.config = 0;
+            udc_write(UDC_REG_DEV_ADDR, 0);
+            udc_write(UDC_REG_IRQ_STAT, UDC_IRQ_BUS_RESET);
+            continue;
+        }
+        if(irq & UDC_IRQ_EP_OUT_DONE)
+        {
+            recovery_bulk_done();
+        }
+        if(irq & UDC_IRQ_SETUP_PKT)
+        {
+            uint64_t setup = udc_read(UDC_REG_SETUP);
+            udc_write(UDC_REG_IRQ_STAT, UDC_IRQ_SETUP_PKT);
+            recovery_setup(setup);
+        }
+    }
+
+    recovery_reset();
+    udc_detach();
+    return true;
+}
+
+#endif /* __eBEC__ */

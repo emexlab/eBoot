@@ -35,7 +35,7 @@
 #define EBOOT_LOADER_IMAGE_EBOOT_TYPE   "ebot"
 #endif /* __LLB__ */
 
-#if __eBoot__
+#if __eBoot__ || __eBEC__
 #define EBOOT_LOADER_IMAGE_TRUSTCACHE_PATH  "/trustcache.img4"
 #define EBOOT_LOADER_IMAGE_TRUSTCACHE_TYPE  "trst"
 
@@ -44,6 +44,6 @@
 
 #define EBOOT_LOADER_IMAGE_KCACHE_PATH  "/kernelcache.img4"
 #define EBOOT_LOADER_IMAGE_KCACHE_TYPE  "krnl"
-#endif /* __eBoot__ */
+#endif /* __eBoot__ || __eBEC__ */
 
 #endif /* EBOOT_LOADER_IMAGE_H */

@@ -483,10 +483,11 @@ EBOOT_EXPORT bool eboot_load_img4(const struct e64_boot_info *info,
         return false;
     }
 
-    struct img4_root root;
-    root.public_key = img4_root_public_key;
-    root.subject = img4_root_subject;
-    root.subject_size = sizeof(img4_root_subject);
+    struct img4_root root = {
+        .public_key = img4_root_public_key,
+        .subject = img4_root_subject,
+        .subject_size = sizeof(img4_root_subject),
+    };
     err = img4_verify((const uint8_t *)at, size, type, &root, &img4_this_device, image);
     if(err != IMG4_OK)
     {
@@ -504,6 +505,132 @@ EBOOT_EXPORT bool eboot_load_img4(const struct e64_boot_info *info,
 }
 
 #endif /* !__SecureROM__ */
+
+#if __eBEC__
+
+int strncmp(const char *s1,
+            const char *s2,
+            size_t n)
+{
+    while(n--)
+    {
+        unsigned char a = (unsigned char)*s1++;
+        unsigned char b = (unsigned char)*s2++;
+
+        if(a != b)
+        {
+            return (int)a - (int)b;
+        }
+
+        if(a == 0)
+        {
+            return 0;
+        }
+    }
+
+    return 0;
+}
+
+struct recovery_context {
+    struct e64_boot_info *info;
+    elf_symtab_t *symtab;
+    uint64_t load_cursor;
+    uint64_t mem_limit;
+};
+
+static int recovery_command(const char *command,
+                            const uint8_t *upload,
+                            size_t size,
+                            void *opaque)
+{
+    fw_printf("[%T] command='%s', size=%llu\n", command, (unsigned long long)size);
+
+    if(strncmp(command, "setpicture 0", 12) == 0)
+    {
+        if(upload == NULL || size == 0)
+        {
+            fw_printf("[%T] no image uploaded\n");
+            return -1;
+        }
+
+        struct img4_root root = {
+            .public_key = img4_root_public_key,
+            .subject = img4_root_subject,
+            .subject_size = sizeof(img4_root_subject),
+        };
+        struct img4_image image;
+        int err = img4_verify(upload, size, "logo", &root, &img4_this_device, &image);
+
+        if(err != IMG4_OK)
+        {
+            fw_printf("[%T] logo rejected: %s\n", img4_error(err));
+            return -1;
+        }
+
+        fw_printf("[%T] logo signature valid\n");
+
+        const char *why = draw_logo(image.data, image.size);
+        if(why != NULL)
+        {
+            fw_printf("[%T] logo error: %s\n", why);
+            return -1;
+        }
+
+        fw_printf("[%T] logo displayed\n");
+        return 0;
+    }
+
+    if(strncmp(command, "bootx", 6) == 0)
+    {
+        fw_printf("[%T] boot this bitch ass up\n");
+        struct recovery_context *ctx = opaque;
+        if(ctx == NULL || upload == NULL || size == 0)
+        {
+            fw_printf("[%T] no kernelcache uploaded\n");
+            return -1;
+        }
+
+        struct img4_root root = {
+            .public_key = img4_root_public_key,
+            .subject = img4_root_subject,
+            .subject_size = sizeof(img4_root_subject),
+        };
+        struct img4_image image;
+        int err = img4_verify(upload, size, EBOOT_LOADER_IMAGE_KCACHE_TYPE, &root, &img4_this_device, &image);
+        if(err != IMG4_OK)
+        {
+            fw_printf("[%T] kernelcache rejected: %s\n", img4_error(err));
+            return -1;
+        }
+
+        fw_printf("[%T] kernelcache signature valid\n");
+        fw_printf("[%T] relocating kernelcache\n");
+
+        elf_image_t kernel_img;
+        const char *missing_sym = 0;
+
+        const char *reloc_err = elfreloc_load_ex(image.data, image.size, &ctx->load_cursor, ctx->mem_limit, ctx->symtab, &kernel_img, &missing_sym);
+
+        if(reloc_err != NULL)
+        {
+            fw_printf("[%T] relocation failed: %s (%s)\n", reloc_err, missing_sym ? missing_sym : "none");
+            return -1;
+        }
+
+        elf_symtab_add_image(ctx->symtab, &kernel_img);
+        fw_printf("[%T] booting kernelcache at %p\n", (void *)(uintptr_t)kernel_img.entry);
+        udc_detach();
+
+        void (*kernelcache_entry)(struct e64_boot_info *) = (void (*)(struct e64_boot_info *))kernel_img.entry;
+        kernelcache_entry(ctx->info);
+
+        return -1;
+    }
+
+    return -1;
+}
+
+#endif /* __eBEC__ */
 
 #if __eBoot__ || __eBEC__
 
@@ -625,7 +752,25 @@ void eboot_main(struct e64_boot_info *info)
     kernelcache_entry(info);
 
 #else
-    fw_printf("[%T] no recovery environment yet\n");
+    uint64_t recovery_buffer_base = ((uint64_t)__eboot_end + 0x1FFF) & ~0x1FFFULL;
+    uint64_t recovery_buffer_end = info->memory_size;
+
+    if(info->fb_base != 0 && info->fb_base < recovery_buffer_end)
+    {
+        recovery_buffer_end = info->fb_base;
+    }
+
+    if(recovery_buffer_end <= recovery_buffer_base)
+    {
+        fw_printf("[%T] no recovery memory available\n");
+        goto fail;
+    }
+
+    uint64_t recovery_buffer_size = recovery_buffer_end - recovery_buffer_base;
+    uint64_t upload_capacity = (recovery_buffer_size / 2) & ~0x1FFFULL;
+    struct recovery_context ctx = { .info = info, .symtab = &symtab, .load_cursor = recovery_buffer_base + upload_capacity, .mem_limit = recovery_buffer_base + recovery_buffer_size, };
+
+    udc_recovery_run(recovery_buffer_base, upload_capacity, recovery_command, &ctx);
 #endif /* __eBoot__ */
 
 fail:

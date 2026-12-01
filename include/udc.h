@@ -25,9 +25,16 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <config.h>
 
 void udc_init(void);
 void udc_detach(void);
 bool udc_dfu_run(uint64_t load_addr, uint64_t max_size, size_t *out_size);
+
+#if __eBEC__
+typedef int (*udc_recovery_command_fn)(const char *command, const uint8_t *upload, size_t size, void *opaque);
+
+bool udc_recovery_run(uint64_t load_addr, uint64_t max_size, udc_recovery_command_fn command, void *opaque);
+#endif /* __eBEC__ */
 
 #endif /* EBOOT_UDC_H */
