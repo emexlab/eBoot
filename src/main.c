@@ -497,7 +497,7 @@ EBOOT_EXPORT bool eboot_load_img4(const struct e64_boot_info *info,
     img4_load_cursor = (at + size + 0x1FFF) & ~0x1FFFUL;
     if(verbose)
     {
-        fw_printf("[%T] 'loaded '%s' (codesignature valid) at %p - %p\n", path, at, at + size);
+        fw_printf("[%T] loaded '%s' (codesignature valid) at %p - %p\n", path, at, at + size);
     }
 
     return true;
