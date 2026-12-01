@@ -778,6 +778,7 @@ void llb_main(struct e64_boot_info *info)
         fw_printf("%T (%s)\n", EBOOT_BUILD_TAG);
     }
 
+#if !__eBSS__
     /* first open the boot disk*/
     if(!eboot_open_disk(info))
     {
@@ -804,7 +805,6 @@ void llb_main(struct e64_boot_info *info)
         fw_printf("[%T] loading eBoot img4 payload\n");
     }
 
-#if !__eBSS__
     struct img4_image eboot_image;
     if(!eboot_load_img4(info, &eboot_image, EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE))
     {
@@ -818,6 +818,8 @@ void llb_main(struct e64_boot_info *info)
         fw_printf("[%T] jumping to eBoot entry\n");
     }
     fw_jump(dram_base, info);
+#else
+    fw_printf("[%T] there is no download logic yet\n");
 #endif /* !__eBSS__ */
 
 fail:
