@@ -24,8 +24,8 @@
 #define FW_SATA_H
 
 #include <fw.h>
-#include <pcie.h>
-#include <blk.h>
+#include <io/pcie.h>
+#include <io/blk.h>
 
 #define SATA_PCI_CLASS              0x0106E6
 

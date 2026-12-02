@@ -20,29 +20,26 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef FW_USBMS_H
-#define FW_USBMS_H
-
 #include <fw.h>
-#include <usb.h>
-#include <blk.h>
+#include <io/blk.h>
 
-#define USBMS_MAX_DISKS     8
-#define USBMS_ERR_FAILED    0x10
-#define USBMS_ERR_PHASE     0x11
-#define USBMS_ERR_CSW       0x12
+static struct blkdev *devices[BLK_MAX_DEVICES];
+static int device_count;
 
-struct usbms_disk {
-    struct blkdev blk;
-    struct usb_device *dev;
-    u32 tag;
-    u32 block_size;
-    u64 blocks;
-    u8 sense_key, asc, ascq;
-    char vendor[9];
-    char product[17];
-};
+void blk_register(struct blkdev *b)
+{
+    if(device_count < BLK_MAX_DEVICES)
+    {
+        devices[device_count++] = b;
+    }
+}
 
-int usbms_probe(struct usb_device *dev);
+int blk_count(void)
+{
+    return device_count;
+}
 
-#endif /* FW_USBMS_H */
+struct blkdev *blk_get(int index)
+{
+    return index >= 0 && index < device_count ? devices[index] : NULL;
+}

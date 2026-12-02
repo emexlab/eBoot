@@ -21,9 +21,9 @@
  */
 
 #include <fw.h>
-#include <pcie.h>
-#include <usb.h>
-#include <usbms.h>
+#include <io/pcie.h>
+#include <io/usb.h>
+#include <io/usbms.h>
 
 #define MAX_CONTROLLERS     4
 #define POLL_LIMIT          100000000UL

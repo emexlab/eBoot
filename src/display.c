@@ -21,11 +21,11 @@
  */
 
 #include <fw.h>
-#include <pcie.h>
-#include <display.h>
-#include <uart.h>
-#include <build_version.h>
 #include <config.h>
+#include <io/pcie.h>
+#include <io/uart.h>
+#include <display.h>
+#include <build_version.h>
 
 int display_init(void)
 {

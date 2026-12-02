@@ -20,26 +20,26 @@
  * See LICENSE for the full license terms.
  */
 
+#include <EmexToolchain/Boot/e64boot.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
-#include <EmexToolchain/Boot/e64boot.h>
-#include <fat.h>
+#include <fw.h>
+#include <config.h>
+#include <logo.h>
 #include <loader/image.h>
 #include <loader/img4.h>
 #include <loader/img4_root.h>
-#include <fw.h>
-#include <disk.h>
-#include <logo.h>
+#include <io/fat.h>
+#include <io/udc.h>
+#include <io/disk.h>
 #include <poweroff.h>
 #include <elfreloc.h>
 #include <export.h>
-#include <config.h>
 #include <build_version.h>
 #include <interrupt.h>
 #include <display.h>
 #include <put.h>
-#include <udc.h>
 #include <nvram.h>
 
 #define UART_BASE           0x0020000000008000UL

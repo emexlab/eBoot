@@ -20,18 +20,18 @@
  * See LICENSE for the full license terms.
  */
 
+#include <EmexToolchain/Boot/e64boot.h>
 #include <fw.h>
-#include <pcie.h>
-#include <blk.h>
-#include <sata.h>
-#include <usb.h>
-#include <fat.h>
+#include <config.h>
 #include <loader/image.h>
 #include <loader/img4.h>
 #include <loader/img4_root.h>
+#include <io/pcie.h>
+#include <io/blk.h>
+#include <io/sata.h>
+#include <io/usb.h>
+#include <io/fat.h>
 #include <nvram.h>
-#include <EmexToolchain/Boot/e64boot.h>
-#include <config.h>
 
 #define SECTOR              E64BOOT_SECTOR_SIZE
 #define MAX_ENTRY_BYTES     (64 * 1024)

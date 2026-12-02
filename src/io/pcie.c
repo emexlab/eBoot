@@ -20,9 +20,9 @@
  * See LICENSE for the full license terms.
  */
 
-#include <fw.h>
-#include <pcie.h>
 #include <config.h>
+#include <fw.h>
+#include <io/pcie.h>
 
 static struct pcie_dev devices[PCIE_MAX_FOUND];
 static int device_count;

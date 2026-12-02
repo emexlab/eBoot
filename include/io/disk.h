@@ -20,26 +20,25 @@
  * See LICENSE for the full license terms.
  */
 
-#include <fw.h>
-#include <blk.h>
+#ifndef EBOOT_DISK_H
+#define EBOOT_DISK_H
 
-static struct blkdev *devices[BLK_MAX_DEVICES];
-static int device_count;
+#include <stdint.h>
+#include <export.h>
 
-void blk_register(struct blkdev *b)
-{
-    if(device_count < BLK_MAX_DEVICES)
-    {
-        devices[device_count++] = b;
-    }
-}
+#define DISK_SECTOR_SIZE    512
 
-int blk_count(void)
-{
-    return device_count;
-}
+#define DISK_OK             0
+#define DISK_ERR_KIND       (-1)
+#define DISK_ERR_DEVICE     (-2)
+#define DISK_ERR_IO         (-3)
 
-struct blkdev *blk_get(int index)
-{
-    return index >= 0 && index < device_count ? devices[index] : NULL;
-}
+struct disk {
+    uint64_t bar;
+    uint64_t port;
+};
+
+EBOOT_EXPORT int disk_open(struct disk *disk, uint64_t boot_device, uint64_t boot_port);
+EBOOT_EXPORT int disk_read(void *disk, uint64_t lba, uint32_t count, void *buffer);
+
+#endif /* EBOOT_DISK_H */

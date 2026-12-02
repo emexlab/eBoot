@@ -20,25 +20,29 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_DISK_H
-#define EBOOT_DISK_H
+#ifndef FW_USBMS_H
+#define FW_USBMS_H
 
-#include <stdint.h>
-#include "export.h"
+#include <fw.h>
+#include <io/usb.h>
+#include <io/blk.h>
 
-#define DISK_SECTOR_SIZE    512
+#define USBMS_MAX_DISKS     8
+#define USBMS_ERR_FAILED    0x10
+#define USBMS_ERR_PHASE     0x11
+#define USBMS_ERR_CSW       0x12
 
-#define DISK_OK             0
-#define DISK_ERR_KIND       (-1)
-#define DISK_ERR_DEVICE     (-2)
-#define DISK_ERR_IO         (-3)
-
-struct disk {
-    uint64_t bar;
-    uint64_t port;
+struct usbms_disk {
+    struct blkdev blk;
+    struct usb_device *dev;
+    u32 tag;
+    u32 block_size;
+    u64 blocks;
+    u8 sense_key, asc, ascq;
+    char vendor[9];
+    char product[17];
 };
 
-EBOOT_EXPORT int disk_open(struct disk *disk, uint64_t boot_device, uint64_t boot_port);
-EBOOT_EXPORT int disk_read(void *disk, uint64_t lba, uint32_t count, void *buffer);
+int usbms_probe(struct usb_device *dev);
 
-#endif /* EBOOT_DISK_H */
+#endif /* FW_USBMS_H */

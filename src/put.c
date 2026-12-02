@@ -20,14 +20,13 @@
  * See LICENSE for the full license terms.
  */
 
-#include <fw.h>
-#include <pcie.h>
-#include <display.h>
-#include <uart.h>
-#include <build_version.h>
 #include <config.h>
-#include <put.h>
+#include <fw.h>
+#include <build_version.h>
+#include <io/pcie.h>
+#include <io/uart.h>
 #include <display.h>
+#include <put.h>
 
 u64 gui_fb;
 u16 gui_width;

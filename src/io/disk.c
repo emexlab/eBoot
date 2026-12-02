@@ -20,9 +20,9 @@
  * See LICENSE for the full license terms.
  */
 
-#include "disk.h"
 #include <EmexToolchain/Boot/e64boot.h>
 #include <fw.h>
+#include <io/disk.h>
 
 #define MMIO_BASE               0x0020000000000000UL
 #define PCIE_RC_BASE            (MMIO_BASE + 0x2000UL * 8)

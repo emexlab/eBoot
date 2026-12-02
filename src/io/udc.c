@@ -26,7 +26,7 @@
 #include <loader/img4.h>
 #include <loader/img4_root.h>
 #include <fw.h>
-#include <udc.h>
+#include <io/udc.h>
 #include <EmexToolchain/Boot/e64boot.h>
 #include <nvram.h>
 #include <build_version.h>

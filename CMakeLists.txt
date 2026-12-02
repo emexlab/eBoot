@@ -101,27 +101,27 @@ set(BUILD_COUNTER  "${CMAKE_BINARY_DIR}/.build_counter")
 
 set(FIRMWARE_VERSION_INPUTS
     asm/boot.S
-    src/blk.c
+    src/io/blk.c
+    src/io/disk.c
+    src/io/fat.c
+    src/io/udc.c
+    src/io/usb.c
+    src/io/usbms.c
+    src/io/pcie.c
+    src/io/uart.c
+    src/io/sata.c
     src/boot.c
-    src/disk.c
     src/display.c
     src/elfreloc.c
     src/exc.c
-    src/fat.c
     src/fwlib.c
     src/gui.c
     src/interrupt.c
     src/iso_font.c
     src/main.c
     src/nvram.c
-    src/pcie.c
     src/put.c
-    src/sata.c
     src/string.c
-    src/uart.c
-    src/udc.c
-    src/usb.c
-    src/usbms.c
     src/loader/der.c
     src/loader/img4.c
     src/loader/monocypher-ed25519.c
@@ -197,23 +197,23 @@ set(EMEX64_PIE_CFLAGS
 # SecureROM
 set(SECUREROM_SOURCES
     asm/boot.S
-    src/blk.c
+    src/io/blk.c
+    src/io/disk.c
+    src/io/fat.c
+    src/io/pcie.c
+    src/io/sata.c
+    src/io/uart.c
+    src/io/usb.c
+    src/io/usbms.c
+    src/io/udc.c
     src/boot.c
-    src/disk.c
     src/exc.c
-    src/fat.c
     src/fwlib.c
     src/interrupt.c
     src/main.c
     src/nvram.c
-    src/pcie.c
     src/put.c
-    src/sata.c
     src/string.c
-    src/uart.c
-    src/usb.c
-    src/usbms.c
-    src/udc.c
     src/loader/der.c
     src/loader/img4.c
     src/loader/monocypher-ed25519.c
@@ -248,21 +248,21 @@ add_custom_command(
 
 # LowLevelBootloader (LLB)
 set(COMMON_BOOT_SOURCES
-    src/blk.c
+    src/io/blk.c
+    src/io/disk.c
+    src/io/fat.c
+    src/io/pcie.c
+    src/io/sata.c
+    src/io/uart.c
+    src/io/usb.c
+    src/io/usbms.c
     src/display.c
-    src/disk.c
     src/exc.c
-    src/fat.c
     src/fwlib.c
     src/interrupt.c
     src/main.c
-    src/pcie.c
     src/put.c
-    src/sata.c
     src/string.c
-    src/uart.c
-    src/usb.c
-    src/usbms.c
     src/loader/der.c
     src/loader/img4.c
     src/loader/monocypher-ed25519.c
@@ -297,7 +297,7 @@ add_custom_command(
 )
 
 # eBSS
-add_executable(ebss.elf ${COMMON_BOOT_SOURCES} src/udc.c src/nvram.c)
+add_executable(ebss.elf ${COMMON_BOOT_SOURCES} src/io/udc.c src/nvram.c)
 add_dependencies(ebss.elf version_header)
 set_target_properties(ebss.elf PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
@@ -351,7 +351,7 @@ add_custom_command(
 )
 
 # eBEC
-add_executable(ebec.elf ${COMMON_BOOT_SOURCES} src/elfreloc.c src/udc.c src/nvram.c)
+add_executable(ebec.elf ${COMMON_BOOT_SOURCES} src/elfreloc.c src/io/udc.c src/nvram.c)
 add_dependencies(ebec.elf version_header)
 set_target_properties(ebec.elf PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"

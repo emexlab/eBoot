@@ -20,24 +20,33 @@
  * See LICENSE for the full license terms.
  */
 
+#ifndef FW_BLK_H
+#define FW_BLK_H
+
 #include <fw.h>
-#include <uart.h>
+#include <io/pcie.h>
 
-#define EMEX64_UART_REG_DATA    (EMEX64_UART_BASE + 0x00)
-#define EMEX64_UART_REG_STATUS  (EMEX64_UART_BASE + 0x08)
-#define EMEX64_UART_REG_CONTROL (EMEX64_UART_BASE + 0x10)
+#define BLK_MAX_DEVICES     16
+#define BLK_SECTOR_SIZE     512
 
-#define EMEX64_UART_STATUS_RX_READY 0x01
-#define EMEX64_UART_STATUS_TX_EMPTY 0x02
+#define BLK_KIND_SATA       0
+#define BLK_KIND_USB        1
 
-void uart_putc(const char c)
-{
-    while((mmio_read64(EMEX64_UART_REG_STATUS) & EMEX64_UART_STATUS_TX_EMPTY) == 0) {};
-    mmio_write64(EMEX64_UART_REG_DATA, (u64)c);
-}
+struct blkdev {
+    char name[8];
+    int kind;
+    struct pcie_dev *ctrl;
+    int port;
+    u64 sectors;
+    int readonly;
 
-char uart_getc(void)
-{
-    while((mmio_read64(EMEX64_UART_REG_STATUS) & EMEX64_UART_STATUS_RX_READY) == 0) {};
-    return (char)mmio_read64(EMEX64_UART_REG_DATA);
-}
+    int (*read)(struct blkdev *b, u64 lba, u64 count, void *buffer);
+    int (*write)(struct blkdev *b, u64 lba, u64 count, const void *buffer);
+    const char *(*strerror)(struct blkdev *b, int err);
+};
+
+void blk_register(struct blkdev *b);
+int blk_count(void);
+struct blkdev *blk_get(int index);
+
+#endif /* FW_BLK_H */

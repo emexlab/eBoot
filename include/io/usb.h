@@ -24,7 +24,7 @@
 #define FW_USB_H
 
 #include <fw.h>
-#include <pcie.h>
+#include <io/pcie.h>
 
 /* USB is a waste of ur time */
 
