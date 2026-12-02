@@ -138,20 +138,20 @@ EBOOT_EXPORT void *memmove(void *dst, const void *src, size_t len);
 #define fw_memcpy memcpy
 
 /* put.c */
-void fw_putc(int c);
-void fw_puts(const char *s);
+EBOOT_EXPORT void fw_putc(int c);
+EBOOT_EXPORT void fw_puts(const char *s);
 
 /* fwlib.c */
-void fw_printf(const char *fmt, ...);
-void fw_vprintf(const char *fmt, va_list ap);
-int fw_memcmp(const void *a, const void *b, u64 len);
-u32 fw_crc32_update(u32 crc, const void *data, u64 len);
-void fw_put_size(u64 bytes);
-void fw_jump(u64 entry, void *arg) __attribute__((noreturn));
+EBOOT_EXPORT void fw_printf(const char *fmt, ...);
+EBOOT_EXPORT void fw_vprintf(const char *fmt, va_list ap);
+EBOOT_EXPORT int fw_memcmp(const void *a, const void *b, u64 len);
+EBOOT_EXPORT u32 fw_crc32_update(u32 crc, const void *data, u64 len);
+EBOOT_EXPORT void fw_put_size(u64 bytes);
+EBOOT_EXPORT void fw_jump(u64 entry, void *arg) __attribute__((noreturn));
 
 /* exc.c */
-void fw_hang(void) __attribute__((noreturn));
-void panic(const char *why) __attribute__((noreturn));
+EBOOT_EXPORT void fw_hang(void) __attribute__((noreturn));
+EBOOT_EXPORT void panic(const char *why) __attribute__((noreturn));
 
 /* the linker script exposes those */
 extern char __data_start[];

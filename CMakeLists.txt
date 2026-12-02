@@ -115,7 +115,6 @@ set(FIRMWARE_VERSION_INPUTS
     src/main.c
     src/nvram.c
     src/pcie.c
-    src/printf.c
     src/put.c
     src/sata.c
     src/string.c
@@ -208,7 +207,6 @@ set(SECUREROM_SOURCES
     src/main.c
     src/nvram.c
     src/pcie.c
-    src/printf.c
     src/put.c
     src/sata.c
     src/string.c
@@ -259,7 +257,6 @@ set(COMMON_BOOT_SOURCES
     src/interrupt.c
     src/main.c
     src/pcie.c
-    src/printf.c
     src/put.c
     src/sata.c
     src/string.c

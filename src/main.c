@@ -29,12 +29,11 @@
 #include <loader/img4.h>
 #include <loader/img4_root.h>
 #include <fw.h>
-#include "disk.h"
-#include "logo.h"
-#include "poweroff.h"
-#include "elfreloc.h"
-#include "export.h"
-#include "printf.h"
+#include <disk.h>
+#include <logo.h>
+#include <poweroff.h>
+#include <elfreloc.h>
+#include <export.h>
 #include <config.h>
 #include <build_version.h>
 #include <interrupt.h>
@@ -43,18 +42,18 @@
 #include <udc.h>
 #include <nvram.h>
 
-#define UART_BASE       0x0020000000008000UL
-#define UART_DATA       0x00
-#define UART_STATUS     0x08
-#define UART_TX_EMPTY   (1 << 1)
+#define UART_BASE           0x0020000000008000UL
+#define UART_DATA           0x00
+#define UART_STATUS         0x08
+#define UART_TX_EMPTY       (1 << 1)
 
-#define LINE_HEIGHT     16
-#define MARGIN          2
-#define GLYPH_WIDTH     8
-#define GLYPH_BYTES     16
+#define LINE_HEIGHT         16
+#define MARGIN              2
+#define GLYPH_WIDTH         8
+#define GLYPH_BYTES         16
 
-#define COLOR_BACK      0
-#define GPU_PALETTE     0x1000
+#define COLOR_BACK          0
+#define GPU_PALETTE         0x1000
 
 #define GUI_LINE_HEIGHT     16
 #define GUI_MARGIN          2
