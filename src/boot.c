@@ -176,11 +176,7 @@ static void try_disk(struct blkdev *d,
 
             /* lets hope that it is valid */
             struct img4_image image;
-            struct img4_root root;
-            root.public_key = img4_root_public_key;
-            root.subject = img4_root_subject;
-            root.subject_size = sizeof(img4_root_subject);
-            err = img4_verify((const uint8_t *)load, size, type, &root, &img4_this_device, &image);
+            err = img4_verify((const uint8_t *)load, size, type, &img4_root_master, &img4_this_device, &image);
             if(err != IMG4_OK)
             {
                 fw_printf("[%T] %s: %s %s, not booting it\n", d->name, path, img4_error(err));
