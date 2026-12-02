@@ -100,7 +100,7 @@ set(VERSION_HEADER "${GEN_INCLUDE_DIR}/build_version.h")
 set(BUILD_COUNTER  "${CMAKE_BINARY_DIR}/.build_counter")
 
 set(FIRMWARE_VERSION_INPUTS
-    asm/boot.S
+    src/boot.S
     src/io/blk.c
     src/io/disk.c
     src/io/fat.c
@@ -196,7 +196,7 @@ set(EMEX64_PIE_CFLAGS
 
 # SecureROM
 set(SECUREROM_SOURCES
-    asm/boot.S
+    src/boot.S
     src/io/blk.c
     src/io/disk.c
     src/io/fat.c
