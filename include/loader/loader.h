@@ -26,7 +26,7 @@
 #include <fw.h>
 #include <loader/img4.h>
 #include <io/disk.h>
-#include <io/fat.h>
+#include <fs/fat.h>
 
 bool loader_open_disk(uint64_t boot_device, uint64_t boot_port, struct disk *disk);
 bool loader_open_volume(struct disk *disk, uint64_t partition_lba, struct fat_volume *boot_volume);

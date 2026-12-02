@@ -30,7 +30,7 @@
 #include <io/blk.h>
 #include <io/sata.h>
 #include <io/usb.h>
-#include <io/fat.h>
+#include <fs/fat.h>
 #include <nvram.h>
 
 #define SECTOR              E64BOOT_SECTOR_SIZE

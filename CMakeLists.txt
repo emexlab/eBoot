@@ -103,13 +103,13 @@ set(FIRMWARE_VERSION_INPUTS
     src/boot.S
     src/io/blk.c
     src/io/disk.c
-    src/io/fat.c
     src/io/udc.c
     src/io/usb.c
     src/io/usbms.c
     src/io/pcie.c
     src/io/uart.c
     src/io/sata.c
+    src/fs/fat.c
     src/boot.c
     src/display.c
     src/elfreloc.c
@@ -199,13 +199,13 @@ set(SECUREROM_SOURCES
     src/boot.S
     src/io/blk.c
     src/io/disk.c
-    src/io/fat.c
     src/io/pcie.c
     src/io/sata.c
     src/io/uart.c
     src/io/usb.c
     src/io/usbms.c
     src/io/udc.c
+    src/fs/fat.c
     src/boot.c
     src/exc.c
     src/fwlib.c
@@ -250,12 +250,12 @@ add_custom_command(
 set(COMMON_BOOT_SOURCES
     src/io/blk.c
     src/io/disk.c
-    src/io/fat.c
     src/io/pcie.c
     src/io/sata.c
     src/io/uart.c
     src/io/usb.c
     src/io/usbms.c
+    src/fs/fat.c
     src/display.c
     src/exc.c
     src/fwlib.c

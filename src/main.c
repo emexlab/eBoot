@@ -31,10 +31,10 @@
 #include <loader/image.h>
 #include <loader/img4.h>
 #include <loader/img4_root.h>
-#include <io/fat.h>
 #include <io/udc.h>
 #include <io/disk.h>
 #include <io/uart.h>
+#include <fs/fat.h>
 #include <elfreloc.h>
 #include <export.h>
 #include <build_version.h>

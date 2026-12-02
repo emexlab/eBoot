@@ -22,7 +22,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include <io/fat.h>
+#include <fs/fat.h>
 
 int fat_mount(struct fat_volume *volume, fat_read_fn read, void *context);
 int fat_mount_at(struct fat_volume *volume, fat_read_fn read, void *context, uint64_t start);
