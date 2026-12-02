@@ -73,11 +73,7 @@ static void uart_putc(int c)
 
 void gui_putc(int c);
 
-#if __SecureROM__
-EBOOT_EXPORT int verbose = 1;
-#else
-EBOOT_EXPORT int verbose = 0;
-#endif /* __SecureROM__ */
+EBOOT_EXPORT int verbose = __SecureROM__;
 
 #if !__SecureROM__
 
