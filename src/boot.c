@@ -30,8 +30,18 @@
 #include <io/blk.h>
 #include <io/sata.h>
 #include <io/usb.h>
-#include <fs/fat.h>
+#include <fs/universal.h>
 #include <nvram.h>
+
+static const uint8_t ext4_part_type_guid[16] = {
+    0xAF, 0x3D, 0xC6, 0x0F, 0x83, 0x84, 0x72, 0x47,
+    0x8E, 0x79, 0x3D, 0x69, 0xD8, 0x47, 0x7D, 0xE4,
+};
+
+static const uint8_t esp_part_type_guid[16] = {
+    0x28, 0x73, 0x2A, 0xC1, 0x1F, 0xF8, 0xD2, 0x11,
+    0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B,
+};
 
 #define SECTOR              E64BOOT_SECTOR_SIZE
 #define MAX_ENTRY_BYTES     (64 * 1024)
@@ -114,17 +124,16 @@ static int read_gpt(struct blkdev *d,
     return 0;
 }
 
-static const uint8_t esp_part_type_guid[16] = {
-    0x28, 0x73, 0x2A, 0xC1, 0x1F, 0xF8, 0xD2, 0x11,
-    0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B,
-};
-
-static int esp_read(void *context,
-                    uint64_t lba,
-                    uint32_t count,
-                    void *buffer)
+static int boot_read(void *context,
+                     uint64_t lba,
+                     uint32_t count,
+                     void *buffer)
 {
     struct blkdev *d = context;
+    if(lba >= d->sectors || count > d->sectors - lba)
+    {
+        return -1;
+    }
     return d->read(d, lba, count, buffer);
 }
 
@@ -134,36 +143,48 @@ static void try_disk(struct blkdev *d,
                      uint64_t load,
                      uint64_t end)
 {
+    /*
+     * we live in modern times, igaf
+     * about MBR nerds from the 90s
+     * swallow my love for GPT (no
+     * not the chatbot), I bet Skylo
+     * is string searching for GPT
+     * and found this lol, hello
+     * Skylo!
+     */
     struct gpt_header h;
-
     if(read_gpt(d, &h) != 0)
     {
         fw_printf("[%T] %s: no valid GPT\n", d->name);
         return;
     }
 
+    /* now lets try each partition */
     for(uint32_t i = 0; i < h.entry_count; i++)
     {
         struct gpt_entry *e = (struct gpt_entry *)(entry_buf + (uint64_t)i * h.entry_size);
-        if(fw_memcmp(e->type_guid, esp_part_type_guid, 16) == 0)
+        if(fw_memcmp(e->type_guid, ext4_part_type_guid, 16) == 0 || fw_memcmp(e->type_guid, esp_part_type_guid, 16) == 0)
         {
-            struct fat_volume esp;
+            struct universal_fs_volume volume;
             uint64_t size;
             int err;
 
-            if(e->last_lba < e->first_lba || e->last_lba >= d->sectors)
+            if(e->last_lba < e->first_lba ||
+               e->last_lba >= d->sectors ||
+               e->first_lba < h.first_usable_lba ||
+               e->last_lba > h.last_usable_lba)
             {
-                return;
+                continue;
             }
 
-            err = fat_mount_at(&esp, esp_read, d, e->first_lba);
-            if(err != FAT_OK)
+            err = universal_fs_mount_at(&volume, boot_read, d, e->first_lba);
+            if(err != UNIVERSAL_FS_OK)
             {
-                fw_printf("[%T] %s: ESP has no FAT file system (error %u)\n", d->name, (uint32_t)-err);
-                return;
+                fw_printf("[%T] %s: partition %u mount failed (%d)\n", d->name, i + 1, err);
+                continue;
             }
 
-            err = fat_load(&esp, path, (void *)load, end - load, &size);
+            err = universal_fs_load(&volume, path, (void *)load, end - load, &size);
             if(err != FAT_OK)
             {
                 fw_printf("[%T] %s: %s not loaded (error %u)\n", d->name, path, (uint32_t)-err);

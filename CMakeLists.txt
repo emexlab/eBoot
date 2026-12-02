@@ -400,21 +400,53 @@ add_custom_command(
 
 set(BOOT_DISK_FILES "${LLB_IMG4}" "${EBOOT_IMG4}" "${LOGO_IMG4}")
 set(ALL_DISK_FILES  ${BOOT_DISK_FILES} ${EXTRA_DISK_FILES})
+
 set(DISK_IMG        "${CMAKE_BINARY_DIR}/disk.img")
-set(ESP_IMG         "${CMAKE_BINARY_DIR}/esp.img")
+set(BOOT_IMG        "${CMAKE_BINARY_DIR}/boot.img")
+set(BOOT_ROOT       "${CMAKE_BINARY_DIR}/bootroot")
+
+find_program(MKE2FS NAMES mke2fs
+    HINTS
+        /opt/homebrew/opt/e2fsprogs/sbin
+        /usr/local/opt/e2fsprogs/sbin
+    REQUIRED
+)
+
+find_program(SGDISK NAMES sgdisk REQUIRED)
 
 add_custom_command(
     OUTPUT "${DISK_IMG}"
-    COMMAND "${CMAKE_COMMAND}" -E rm -f "${DISK_IMG}" "${ESP_IMG}"
-    COMMAND dd if=/dev/zero "of=${ESP_IMG}" bs=1048576 count=64 status=none
-    COMMAND mformat -i "${ESP_IMG}" -v BOOTROM ::
-    COMMAND mcopy -i "${ESP_IMG}" ${ALL_DISK_FILES} ::/
-    COMMAND dd if=/dev/zero "of=${DISK_IMG}" bs=1048576 count=66 status=none
-    COMMAND sgdisk -n 1:2048:+64M -t 1:EF00 -c 1:"EFI system partition" "${DISK_IMG}" >/dev/null
-    COMMAND dd "if=${ESP_IMG}" "of=${DISK_IMG}" bs=1048576 seek=1 conv=notrunc status=none
-    COMMAND "${CMAKE_COMMAND}" -E rm -f "${ESP_IMG}"
+
+    COMMAND "${CMAKE_COMMAND}" -E rm -f "${DISK_IMG}" "${BOOT_IMG}"
+    COMMAND "${CMAKE_COMMAND}" -E rm -rf "${BOOT_ROOT}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${BOOT_ROOT}"
+    COMMAND "${CMAKE_COMMAND}" -E copy ${ALL_DISK_FILES} "${BOOT_ROOT}/"
+
+    COMMAND dd if=/dev/zero "of=${BOOT_IMG}" bs=1048576 count=64
+    COMMAND "${MKE2FS}" -t ext4 -F -q
+            -b 4096
+            -I 256
+            -m 0
+            -O none,extent,filetype,64bit,sparse_super,large_file
+            -L BOOTROM
+            -d "${BOOT_ROOT}"
+            "${BOOT_IMG}"
+
+    COMMAND dd if=/dev/zero "of=${DISK_IMG}" bs=1048576 count=66
+    COMMAND "${SGDISK}"
+            -n 1:2048:+64M
+            -t 1:8300
+            -c 1:BOOTROM
+            "${DISK_IMG}"
+
+    COMMAND dd "if=${BOOT_IMG}" "of=${DISK_IMG}"
+            bs=1048576 seek=1 conv=notrunc
+
+    COMMAND "${CMAKE_COMMAND}" -E rm -f "${BOOT_IMG}"
+    COMMAND "${CMAKE_COMMAND}" -E rm -rf "${BOOT_ROOT}"
+
     DEPENDS ${ALL_DISK_FILES}
-    COMMENT "Building GPT/ESP image ${DISK_IMG}"
+    COMMENT "Building GPT/ext4 image ${DISK_IMG}"
     VERBATIM
 )
 
