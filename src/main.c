@@ -34,6 +34,7 @@
 #include <io/fat.h>
 #include <io/udc.h>
 #include <io/disk.h>
+#include <io/uart.h>
 #include <elfreloc.h>
 #include <export.h>
 #include <build_version.h>
@@ -41,11 +42,6 @@
 #include <display.h>
 #include <put.h>
 #include <nvram.h>
-
-#define UART_BASE           0x0020000000008000UL
-#define UART_DATA           0x00
-#define UART_STATUS         0x08
-#define UART_TX_EMPTY       (1 << 1)
 
 #define LINE_HEIGHT         16
 #define MARGIN              2
@@ -63,15 +59,7 @@ extern unsigned short gui_line, gui_column;
 extern char __bss_start[] __attribute__((visibility("hidden")));
 extern char __bss_end[] __attribute__((visibility("hidden")));
 
-
 #if !__SecureROM__
-static void uart_putc(int c)
-{
-    while(!(*(volatile uint64_t *)(UART_BASE + UART_STATUS) & UART_TX_EMPTY))
-    {
-    }
-    *(volatile uint64_t *)(UART_BASE + UART_DATA) = (uint8_t)c;
-}
 void gui_putc(int c);
 #endif /* !__SecureROM__ */
 

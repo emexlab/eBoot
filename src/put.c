@@ -33,18 +33,12 @@ uint16_t gui_width;
 uint16_t gui_height;
 uint64_t display_bar;
 
-static put_fn putc_fn = NULL;
-
-static void putc_uart(int c)
-{
-    uart_putc((char)c);
-}
+static put_fn putc_fn = uart_putc;
 
 void fw_putc(int c)
 {
     if(putc_fn == NULL)
     {
-        putc_uart(c);
         return;
     }
     putc_fn(c);

@@ -23,7 +23,7 @@
 #ifndef FW_UART_H
 #define FW_UART_H
 
-void uart_putc(const char c);
+void uart_putc(const int c);
 char uart_getc(void);
 
 #endif /* FW_UART_H */
