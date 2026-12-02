@@ -651,7 +651,7 @@ void eboot_main(struct e64_boot_info *info)
         goto fail;
     }
 
-    static struct fat_volume boot_volume;
+    static struct universal_fs_volume boot_volume;
     if(!loader_open_volume(&boot_disk, info->partition_lba, &boot_volume))
     {
         goto fail;
@@ -906,7 +906,7 @@ void llb_main(struct e64_boot_info *info)
         goto fail;
     }
 
-    static struct fat_volume boot_volume;
+    static struct universal_fs_volume boot_volume;
     if(!loader_open_volume(&boot_disk, info->partition_lba, &boot_volume))
     {
         goto fail;

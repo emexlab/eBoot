@@ -22,9 +22,9 @@
 
 #include <fs/universal.h>
 
-int universal_mount(struct universal_volume *volume,
-                    universal_read_fn read,
-                    void *context)
+int universal_fs_mount(struct universal_fs_volume *volume,
+                       universal_fs_read_fn read,
+                       void *context)
 {
     volume->type = kUniversalFSTypeUnknown;
 
@@ -43,10 +43,10 @@ int universal_mount(struct universal_volume *volume,
     return UNIVERSAL_FS_ERR_NO_VOLUME;
 }
 
-int universal_mount_at(struct universal_volume *volume,
-                       universal_read_fn read,
-                       void *context,
-                       uint64_t start)
+int universal_fs_mount_at(struct universal_fs_volume *volume,
+                          universal_fs_read_fn read,
+                          void *context,
+                          uint64_t start)
 {
     volume->type = kUniversalFSTypeUnknown;
 
@@ -65,9 +65,9 @@ int universal_mount_at(struct universal_volume *volume,
     return UNIVERSAL_FS_ERR_NO_VOLUME;
 }
 
-int universal_size(struct universal_volume *volume,
-                   const char *path,
-                   uint64_t *size)
+int universal_fs_size(struct universal_fs_volume *volume,
+                      const char *path,
+                      uint64_t *size)
 {
     switch(volume->type)
     {
@@ -81,11 +81,11 @@ int universal_size(struct universal_volume *volume,
 }
 
 
-int universal_load(struct universal_volume *volume,
-                   const char *path,
-                   void *buffer,
-                   uint64_t room,
-                   uint64_t *size)
+int universal_fs_load(struct universal_fs_volume *volume,
+                      const char *path,
+                      void *buffer,
+                      uint64_t room,
+                      uint64_t *size)
 {
     switch(volume->type)
     {

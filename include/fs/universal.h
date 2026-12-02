@@ -29,7 +29,7 @@
 
 typedef enum: uint8_t {
     kUniversalFSTypeEXT4 = 0,   /* standard */
-    kUniversalFSTypeFAT = 1,    /* legacy from eBoot 130.x.x.x and below */
+    kUniversalFSTypeFAT = 1,    /* legacy from eBoot 131.x.x.x and below */
     kUniversalFSTypeUnknown,
 } universal_fs_type_t;
 
@@ -42,9 +42,9 @@ typedef enum: uint8_t {
 #define UNIVERSAL_FS_ERR_CORRUPT        (-6)
 #define UNIVERSAL_FS_ERR_UNSUPPORTED    (-7)
 
-typedef int (*universal_read_fn)(void *context, uint64_t lba, uint32_t count, void *buffer);
+typedef int (*universal_fs_read_fn)(void *context, uint64_t lba, uint32_t count, void *buffer);
 
-struct universal_volume {
+struct universal_fs_volume {
     universal_fs_type_t type;
     union {
         struct fat_volume fat;
@@ -52,9 +52,9 @@ struct universal_volume {
     };
 };
 
-int universal_mount(struct universal_volume *volume, universal_read_fn read, void *context);
-int universal_mount_at(struct universal_volume *volume, universal_read_fn read, void *context, uint64_t start);
-int universal_size(struct universal_volume *volume, const char *path, uint64_t *size);
-int universal_load(struct universal_volume *volume, const char *path, void *buffer, uint64_t room, uint64_t *size);
+int universal_fs_mount(struct universal_fs_volume *volume, universal_fs_read_fn read, void *context);
+int universal_fs_mount_at(struct universal_fs_volume *volume, universal_fs_read_fn read, void *context, uint64_t start);
+int universal_fs_size(struct universal_fs_volume *volume, const char *path, uint64_t *size);
+int universal_fs_load(struct universal_fs_volume *volume, const char *path, void *buffer, uint64_t room, uint64_t *size);
 
 #endif /* FS_UNIVERSAL_H */

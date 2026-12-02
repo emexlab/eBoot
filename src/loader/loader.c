@@ -57,18 +57,18 @@ bool loader_open_disk(uint64_t boot_device,
 
 bool loader_open_volume(struct disk *disk,
                         uint64_t partition_lba,
-                        struct fat_volume *boot_volume)
+                        struct universal_fs_volume *boot_volume)
 {
     if(disk == NULL || boot_volume == NULL)
     {
         /* we are on a secure bootloader, we gotta fail */
         return false;
     }
-    memset(boot_volume, 0, sizeof(struct fat_volume));
+    memset(boot_volume, 0, sizeof(struct universal_fs_volume));
 
     int err;
-    err = fat_mount_at(boot_volume, disk_read, disk, partition_lba);
-    if(err != FAT_OK)
+    err = universal_fs_mount_at(boot_volume, disk_read, disk, partition_lba);
+    if(err != UNIVERSAL_FS_OK)
     {
         if(verbose)
         {
@@ -80,7 +80,7 @@ bool loader_open_volume(struct disk *disk,
     return true;
 }
 
-int loader_load_img4(struct fat_volume *boot_volume,
+int loader_load_img4(struct universal_fs_volume *boot_volume,
                      const char *path,
                      const char *type,
                      struct img4_image *image)
@@ -112,12 +112,12 @@ int loader_load_img4(struct fat_volume *boot_volume,
 
     uint64_t size;
     int err;
-    err = fat_load(boot_volume, path, (void *)at, end - at, &size);
-    if(err != FAT_OK)
+    err = universal_fs_load(boot_volume, path, (void *)at, end - at, &size);
+    if(err != UNIVERSAL_FS_OK)
     {
-        if(err != FAT_ERR_NOT_FOUND || verbose)
+        if(err != UNIVERSAL_FS_ERR_NOT_FOUND || verbose)
         {
-            if(err == FAT_ERR_NOT_FOUND)
+            if(err == UNIVERSAL_FS_ERR_NOT_FOUND)
             {
                 fw_printf("[%T] no '%s' on the ESP\n");
             }
