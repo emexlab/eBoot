@@ -267,7 +267,7 @@ static bool screen_init(struct e64_boot_info *info)
 {
     if(info->fb_base == 0)
     {
-        fw_printf("[%T] error: no frame buffer base was provided by the BootROM\n");
+        fw_printf("[%T] error: no frame buffer base was provided by SecureROM\n");
         return false;
     }
     if(info->fb_format != 1)
@@ -506,7 +506,7 @@ static int recovery_command(const char *command,
         elf_image_t kernel_img;
         const char *missing_sym = 0;
 
-        ctx->load_cursor = 0x01000000ULL;
+        uint64_t kernel_load_start = ctx->load_cursor;
         const char *reloc_err = elfreloc_load_ex(image.data, image.size, &ctx->load_cursor, ctx->mem_limit, ctx->symtab, &kernel_img, &missing_sym);
 
         if(reloc_err != NULL)
@@ -515,11 +515,17 @@ static int recovery_command(const char *command,
             return -1;
         }
 
-        if(kernel_img.base != 0x01000000ULL || kernel_img.entry != 0x01001000ULL)
+        if(kernel_img.span == 0 || kernel_img.base < kernel_load_start ||
+           kernel_img.base >= ctx->mem_limit || kernel_img.span > ctx->mem_limit - kernel_img.base ||
+           kernel_img.entry < kernel_img.base || kernel_img.entry - kernel_img.base >= kernel_img.span)
         {
-            fw_printf("[%T] unexpected Linux load address\n");
+            fw_printf("[%T] invalid kernel memory layout\n");
             return -1;
         }
+
+        fw_printf("[%T] kernel base: 0x%llx\n", (unsigned long long)kernel_img.base);
+        fw_printf("[%T] kernel entry: 0x%llx\n", (unsigned long long)kernel_img.entry);
+        fw_printf("[%T] kernel span: 0x%llx\n", (unsigned long long)kernel_img.span);
 
         elf_symtab_add_image(ctx->symtab, &kernel_img);
 
@@ -707,8 +713,8 @@ void eboot_main(struct e64_boot_info *info)
     }
     fw_jump(kernel_img.entry, info);
 
-#else
-    const uint64_t linux_load_base = 0x01000000ULL;
+#elif __eBEC__
+    const uint64_t kernel_load_base = 0x01000000ULL;
     const uint64_t recovery_buffer_base = 0x04000000ULL;
 
     uint64_t firmware_end = ((uint64_t)__eboot_end + 0x1FFF) & ~0x1FFFULL;
@@ -719,14 +725,14 @@ void eboot_main(struct e64_boot_info *info)
         recovery_buffer_end = info->fb_base;
     }
 
-    if(firmware_end > linux_load_base || recovery_buffer_end <= recovery_buffer_base)
+    if(firmware_end > kernel_load_base || recovery_buffer_end <= recovery_buffer_base)
     {
         fw_printf("[%T] invalid recovery memory layout\n");
         goto fail;
     }
 
     uint64_t upload_capacity = recovery_buffer_end - recovery_buffer_base;
-    struct recovery_context ctx = { .info = info, .symtab = &symtab, .load_cursor = linux_load_base, .mem_limit = recovery_buffer_base };
+    struct recovery_context ctx = { .info = info, .symtab = &symtab, .load_cursor = kernel_load_base, .mem_limit = recovery_buffer_base };
 
     fw_printf("[%T] kernel load base: 0x%llx\n", (unsigned long long)ctx.load_cursor);
     fw_printf("[%T] upload buffer: 0x%llx\n", (unsigned long long)recovery_buffer_base);
