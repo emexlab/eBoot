@@ -23,25 +23,25 @@
 #include <fw.h>
 #include <display.h>
 
-u16 gui_line, gui_column;
+uint16_t gui_line, gui_column;
 
-static void gui_scroll_up(u64 lines)
+static void gui_scroll_up(uint64_t lines)
 {
-    u64 shift = lines * gui_width;
-    u64 rest = (gui_height - lines) * gui_width;
+    uint64_t shift = lines * gui_width;
+    uint64_t rest = (gui_height - lines) * gui_width;
     memmove((void *)gui_fb, (void *)(gui_fb + shift), rest);
     memset((void *)(gui_fb + rest), 0, shift);
 }
 
 static void gui_draw_glyph(unsigned char c,
-                           u64 x,
-                           u64 y)
+                           uint64_t x,
+                           uint64_t y)
 {
-    const u8 *glyph = &iso_font[c * GUI_GLYPH_BYTES];
-    for(u64 row = 0; row < GUI_GLYPH_BYTES && y + row < gui_height; row++)
+    const uint8_t *glyph = &iso_font[c * GUI_GLYPH_BYTES];
+    for(uint64_t row = 0; row < GUI_GLYPH_BYTES && y + row < gui_height; row++)
     {
-        u8 *line = (u8 *)(gui_fb + (y + row) * gui_width);
-        for(u64 col = 0; col < 8 && x + col < gui_width; col++)
+        uint8_t *line = (uint8_t *)(gui_fb + (y + row) * gui_width);
+        for(uint64_t col = 0; col < 8 && x + col < gui_width; col++)
         {
             line[x + col] = (glyph[row] >> col) & 1 ? FB_TEXT_COLOR : 0;
         }
@@ -75,8 +75,8 @@ void gui_putc(int c)
         return;
     }
 
-    u64 x = (u64)gui_column * 8 + GUI_MARGIN;
-    u64 y = (u64)gui_line * GUI_LINE_HEIGHT + GUI_MARGIN;
+    uint64_t x = (uint64_t)gui_column * 8 + GUI_MARGIN;
+    uint64_t y = (uint64_t)gui_line * GUI_LINE_HEIGHT + GUI_MARGIN;
     gui_column++;
     gui_draw_glyph(ch, x, y);
 }

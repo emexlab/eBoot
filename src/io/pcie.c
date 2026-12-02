@@ -27,7 +27,7 @@
 static struct pcie_dev devices[PCIE_MAX_FOUND];
 static int device_count;
 
-static const char *class_name(u32 class_code)
+static const char *class_name(uint32_t class_code)
 {
     switch(class_code >> 8)
     {
@@ -60,14 +60,14 @@ static const char *class_name(u32 class_code)
     return "device";
 }
 
-static void probe(u64 ecam,
-                  u8 dev,
-                  u8 fn,
-                  u64 *next,
-                  u64 end)
+static void probe(uint64_t ecam,
+                  uint8_t dev,
+                  uint8_t fn,
+                  uint64_t *next,
+                  uint64_t end)
 {
-    u64 cfg = ecam + ((u64)dev << 16) + ((u64)fn << 13);
-    u64 id = mmio_read64(cfg + PCIE_CFG_ID);
+    uint64_t cfg = ecam + ((uint64_t)dev << 16) + ((uint64_t)fn << 13);
+    uint64_t id = mmio_read64(cfg + PCIE_CFG_ID);
     struct pcie_dev *d;
 
     if((id & 0xFFFF) == 0xFFFF || device_count >= PCIE_MAX_FOUND)
@@ -80,17 +80,17 @@ static void probe(u64 ecam,
     d->dev = dev;
     d->fn = fn;
     d->cfg = cfg;
-    d->vendor = (u16)id;
-    d->device = (u16)(id >> 16);
-    d->class_code = (u32)((id >> 32) & 0xFFFFFF);
-    d->revision = (u8)(id >> 56);
+    d->vendor = (uint16_t)id;
+    d->device = (uint16_t)(id >> 16);
+    d->class_code = (uint32_t)((id >> 32) & 0xFFFFFF);
+    d->revision = (uint8_t)(id >> 56);
     d->irq = mmio_read64(cfg + PCIE_CFG_IRQ);
 
     /*
      * some devices got already setup by the firmware's
      * assembly code.
      */
-    u64 control = mmio_read64(cfg + PCIE_CFG_CONTROL);
+    uint64_t control = mmio_read64(cfg + PCIE_CFG_CONTROL);
     if(control & PCIE_CONTROL_MEM)
     {
         fw_printf("[PCIe] 00:%02x.%u %04x:%04x %s (class %06x)", dev, fn, d->vendor, d->device, class_name(d->class_code), d->class_code);
@@ -123,7 +123,7 @@ static void probe(u64 ecam,
 
     for(int b = 0; b < PCIE_MAX_BARS; b++)
     {
-        u64 size = mmio_read64(cfg + PCIE_CFG_BAR_SIZE(b));
+        uint64_t size = mmio_read64(cfg + PCIE_CFG_BAR_SIZE(b));
         d->bar_size[b] = size;
         d->bar[b] = 0;
         if(size == 0)
@@ -132,7 +132,7 @@ static void probe(u64 ecam,
         }
 
         /* naturally aligned allocation from the aperture */
-        u64 base = (*next + size - 1) & ~(size - 1);
+        uint64_t base = (*next + size - 1) & ~(size - 1);
         if(base + size > end)
         {
             fw_printf("[PCIe]        BAR%d: no space left in the aperture\n", b);
@@ -152,13 +152,13 @@ static void probe(u64 ecam,
 
 void pcie_reset(void)
 {
-    u64 ecam = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_ECAM_BASE);
-    for(u64 dev = 0; dev < 32; dev++)
+    uint64_t ecam = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_ECAM_BASE);
+    for(uint64_t dev = 0; dev < 32; dev++)
     {
-        for(u64 fn = 0; fn < 8; fn++)
+        for(uint64_t fn = 0; fn < 8; fn++)
         {
-            u64 cfg = ecam + (dev << 16) + (fn << 13);
-            u64 id = mmio_read64(cfg + PCIE_CFG_ID);
+            uint64_t cfg = ecam + (dev << 16) + (fn << 13);
+            uint64_t id = mmio_read64(cfg + PCIE_CFG_ID);
             if((id & 0xFFFF) == 0xFFFF)
             {
                 continue;
@@ -186,17 +186,17 @@ int pcie_init(void)
     pcie_reset();
     #endif /* !__SecureROM__ */
 
-    u64 id = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_ID);
+    uint64_t id = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_ID);
     if((id & 0xFFFFFFFF) != PCIE_RC_ID_MAGIC)
     {
         fw_printf("[PCIe] no root complex\n");
         return -1;
     }
 
-    u64 ecam = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_ECAM_BASE);
-    u64 next = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_MMIO_BASE);
-    u64 end = next + mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_MMIO_SIZE);
-    u64 aperture_end = end;
+    uint64_t ecam = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_ECAM_BASE);
+    uint64_t next = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_MMIO_BASE);
+    uint64_t end = next + mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_MMIO_SIZE);
+    uint64_t aperture_end = end;
 
     /* the display controller's BAR is at the top already */
     if(display_bar != 0 && display_bar > next && display_bar < end)
@@ -207,9 +207,9 @@ int pcie_init(void)
     fw_printf("[PCIe] root complex v%lu, config space 0x%lx, aperture 0x%lx-0x%lx\n", id >> 32, ecam, next, aperture_end - 1);
 
     device_count = 0;
-    for(u8 dev = 0; dev < 32; dev++)
+    for(uint8_t dev = 0; dev < 32; dev++)
     {
-        u64 id0 = mmio_read64(ecam + ((u64)dev << 16) + PCIE_CFG_ID);
+        uint64_t id0 = mmio_read64(ecam + ((uint64_t)dev << 16) + PCIE_CFG_ID);
         if((id0 & 0xFFFF) == 0xFFFF)
         {
             continue;
@@ -217,9 +217,9 @@ int pcie_init(void)
         probe(ecam, dev, 0, &next, end);
 
         /* multi function device? */
-        if(mmio_read64(ecam + ((u64)dev << 16) + PCIE_CFG_HEADER) & (1UL << 8))
+        if(mmio_read64(ecam + ((uint64_t)dev << 16) + PCIE_CFG_HEADER) & (1UL << 8))
         {
-            for(u8 fn = 1; fn < 8; fn++)
+            for(uint8_t fn = 1; fn < 8; fn++)
             {
                 probe(ecam, dev, fn, &next, end);
             }
@@ -240,7 +240,8 @@ struct pcie_dev *pcie_get(int index)
     return index >= 0 && index < device_count ? &devices[index] : NULL;
 }
 
-struct pcie_dev *pcie_find_class(u32 class_code, int nth)
+struct pcie_dev *pcie_find_class(uint32_t class_code,
+                                 int nth)
 {
     for(int i = 0; i < device_count; i++)
     {
@@ -252,7 +253,8 @@ struct pcie_dev *pcie_find_class(u32 class_code, int nth)
     return NULL;
 }
 
-void pcie_enable(struct pcie_dev *d, u64 control)
+void pcie_enable(struct pcie_dev *d,
+                 uint64_t control)
 {
     mmio_write64(d->cfg + PCIE_CFG_CONTROL, control);
 }

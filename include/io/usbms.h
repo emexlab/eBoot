@@ -35,10 +35,10 @@
 struct usbms_disk {
     struct blkdev blk;
     struct usb_device *dev;
-    u32 tag;
-    u32 block_size;
-    u64 blocks;
-    u8 sense_key, asc, ascq;
+    uint32_t tag;
+    uint32_t block_size;
+    uint64_t blocks;
+    uint8_t sense_key, asc, ascq;
     char vendor[9];
     char product[17];
 };

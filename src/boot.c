@@ -42,13 +42,13 @@
 #define NVRAM_BASE          (EMEX64_MMIO_BASE + EMEX64_PAGE_SIZE * 11)
 #define NVRAM_BYTES         0x10000UL
 
-static u8 sector_buf[SECTOR];
-static u8 entry_buf[MAX_ENTRY_BYTES];
+static uint8_t sector_buf[SECTOR];
+static uint8_t entry_buf[MAX_ENTRY_BYTES];
 
 extern unsigned short gui_line, gui_column;
 
 static int read_gpt_header(struct blkdev *d,
-                           u64 lba,
+                           uint64_t lba,
                            struct gpt_header *h)
 {
     int err = d->read(d, lba, 1, sector_buf);
@@ -65,7 +65,7 @@ static int read_gpt_header(struct blkdev *d,
         return -1;
     }
 
-    u32 want = h->header_crc32;
+    uint32_t want = h->header_crc32;
     ((struct gpt_header *)sector_buf)->header_crc32 = 0;
     if(fw_crc32_update(0, sector_buf, h->header_size) != want)
     {
@@ -75,7 +75,7 @@ static int read_gpt_header(struct blkdev *d,
 
     if(h->entry_size < sizeof(struct gpt_entry) ||
        h->entry_count == 0 ||
-       (u64)h->entry_count * h->entry_size > MAX_ENTRY_BYTES)
+       (uint64_t)h->entry_count * h->entry_size > MAX_ENTRY_BYTES)
     {
         fw_printf("[%T] %s: unsupported GPT entry layout\n", d->name);
         return -1;
@@ -96,8 +96,8 @@ static int read_gpt(struct blkdev *d,
         fw_printf("[%T] %s: using the backup GPT\n", d->name);
     }
 
-    u64 bytes = (u64)h->entry_count * h->entry_size;
-    u64 sectors = (bytes + SECTOR - 1) / SECTOR;
+    uint64_t bytes = (uint64_t)h->entry_count * h->entry_size;
+    uint64_t sectors = (bytes + SECTOR - 1) / SECTOR;
     int err = d->read(d, h->entries_lba, sectors, entry_buf);
     if(err)
     {
@@ -114,71 +114,7 @@ static int read_gpt(struct blkdev *d,
     return 0;
 }
 
-static int check_header(struct blkdev *d,
-                        struct e64_boot_header *bh,
-                        struct gpt_entry *e)
-{
-    u64 part_bytes = (e->last_lba - e->first_lba) * SECTOR;
-    u64 mem = fw_ram_end();
-    u64 fw_end = ((u64)__bss_end + EMEX64_PAGE_SIZE - 1) & ~(EMEX64_PAGE_SIZE - 1);
-    u32 want = bh->header_crc32;
-
-    bh->header_crc32 = 0;
-    if(fw_memcmp(bh->magic, E64BOOT_MAGIC, 8) != 0)
-    {
-        fw_printf("[%T] %s: boot partition has no emex64 boot header\n", d->name);
-        return -1;
-    }
-    if(fw_crc32_update(0, bh, sizeof(*bh)) != want)
-    {
-        fw_printf("[%T] %s: boot header checksum mismatch\n", d->name);
-        return -1;
-    }
-    bh->header_crc32 = want;
-
-    if(bh->version != E64BOOT_VERSION || bh->header_size != SECTOR)
-    {
-        fw_printf("[%T] %s: unsupported boot header version %u\n", d->name, bh->version);
-        return -1;
-    }
-    if(bh->image_size == 0 || bh->image_size > part_bytes || bh->memory_size < bh->image_size)
-    {
-        fw_printf("[%T] %s: boot image size is invalid\n", d->name);
-        return -1;
-    }
-    if(bh->load_address & (EMEX64_PAGE_SIZE - 1))
-    {
-        fw_printf("[%T] %s: load address 0x%lx is not page aligned\n", d->name, bh->load_address);
-        return -1;
-    }
-
-    u64 footprint = (bh->image_size + SECTOR - 1) & ~(u64)(SECTOR - 1);
-    if(footprint < bh->memory_size)
-    {
-        footprint = bh->memory_size;
-    }
-    if(bh->load_address < fw_end || bh->load_address > mem || footprint > mem - bh->load_address)
-    {
-        fw_printf("[%T] %s: image 0x%lx-0x%lx does not fit (firmware ends at 0x%lx, memory 0x%lx)\n", d->name, bh->load_address, bh->load_address + bh->memory_size, fw_end, mem);
-        return -1;
-    }
-    if(bh->entry < bh->load_address || bh->entry - bh->load_address >= bh->image_size)
-    {
-        fw_printf("[%T] %s: entry point 0x%lx is outside the image\n", d->name, bh->entry);
-        return -1;
-    }
-    if(bh->text_size != 0 &&
-       ((bh->text_size & (EMEX64_PAGE_SIZE - 1)) || bh->text_size > bh->memory_size ||
-        bh->entry - bh->load_address >= bh->text_size))
-    {
-        fw_printf("[%T] %s: text size 0x%lx is invalid\n", d->name, bh->text_size);
-        return -1;
-    }
-
-    return 0;
-}
-
-static const u8 esp_part_type_guid[16] = {
+static const uint8_t esp_part_type_guid[16] = {
     0x28, 0x73, 0x2A, 0xC1, 0x1F, 0xF8, 0xD2, 0x11,
     0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B,
 };
@@ -195,11 +131,10 @@ static int esp_read(void *context,
 static void try_disk(struct blkdev *d,
                      const char *path,
                      const char *type,
-                     u64 load,
-                     u64 end)
+                     uint64_t load,
+                     uint64_t end)
 {
     struct gpt_header h;
-    struct e64_boot_header bh;
 
     if(read_gpt(d, &h) != 0)
     {
@@ -207,13 +142,13 @@ static void try_disk(struct blkdev *d,
         return;
     }
 
-    for(u32 i = 0; i < h.entry_count; i++)
+    for(uint32_t i = 0; i < h.entry_count; i++)
     {
-        struct gpt_entry *e = (struct gpt_entry *)(entry_buf + (u64)i * h.entry_size);
+        struct gpt_entry *e = (struct gpt_entry *)(entry_buf + (uint64_t)i * h.entry_size);
         if(fw_memcmp(e->type_guid, esp_part_type_guid, 16) == 0)
         {
             struct fat_volume esp;
-            u64 size;
+            uint64_t size;
             int err;
 
             if(e->last_lba < e->first_lba || e->last_lba >= d->sectors)
@@ -224,14 +159,14 @@ static void try_disk(struct blkdev *d,
             err = fat_mount_at(&esp, esp_read, d, e->first_lba);
             if(err != FAT_OK)
             {
-                fw_printf("[%T] %s: ESP has no FAT file system (error %u)\n", d->name, (u32)-err);
+                fw_printf("[%T] %s: ESP has no FAT file system (error %u)\n", d->name, (uint32_t)-err);
                 return;
             }
 
             err = fat_load(&esp, path, (void *)load, end - load, &size);
             if(err != FAT_OK)
             {
-                fw_printf("[%T] %s: %s not loaded (error %u)\n", d->name, path, (u32)-err);
+                fw_printf("[%T] %s: %s not loaded (error %u)\n", d->name, path, (uint32_t)-err);
                 return;
             }
 
@@ -245,7 +180,7 @@ static void try_disk(struct blkdev *d,
             root.public_key = img4_root_public_key;
             root.subject = img4_root_subject;
             root.subject_size = sizeof(img4_root_subject);
-            err = img4_verify((const u8 *)load, size, type, &root, &img4_this_device, &image);
+            err = img4_verify((const uint8_t *)load, size, type, &root, &img4_this_device, &image);
             if(err != IMG4_OK)
             {
                 fw_printf("[%T] %s: %s %s, not booting it\n", d->name, path, img4_error(err));
@@ -254,7 +189,7 @@ static void try_disk(struct blkdev *d,
 
             struct e64_boot_info boot_info;
             char name[sizeof(boot_info.name)];
-            u64 name_size = image.description_size < sizeof(name) - 1 ? image.description_size : sizeof(name) - 1;
+            uint64_t name_size = image.description_size < sizeof(name) - 1 ? image.description_size : sizeof(name) - 1;
             fw_memcpy(name, image.description, name_size);
             name[name_size] = 0;
             memmove((void *)load, image.data, image.size);
@@ -266,11 +201,11 @@ static void try_disk(struct blkdev *d,
             boot_info.version = E64BOOT_INFO_VERSION;
             boot_info.memory_size = mmio_read64(EMEX64_MC_REG_SIZE);
             boot_info.cores = (mmio_read64(EMEX64_APIC_REG_VERSION) >> 8) & 0xFF;
-            boot_info.firmware_end = (u64)__bss_end;
+            boot_info.firmware_end = (uint64_t)__bss_end;
             boot_info.image_start = load;
             boot_info.image_end = load + size;
-            boot_info.boot_device = ((u64)d->kind << 32) | ((u64)d->ctrl->bus << 16) | ((u64)d->ctrl->dev << 8) | d->ctrl->fn;
-            boot_info.boot_port = (u64)d->port;
+            boot_info.boot_device = ((uint64_t)d->kind << 32) | ((uint64_t)d->ctrl->bus << 16) | ((uint64_t)d->ctrl->dev << 8) | d->ctrl->fn;
+            boot_info.boot_port = (uint64_t)d->port;
             boot_info.partition_lba = e->first_lba;
             boot_info.partition_sectors = e->last_lba - e->first_lba + 1;
             fw_memcpy(boot_info.name, name, sizeof(name));
@@ -283,7 +218,7 @@ static void try_disk(struct blkdev *d,
             /* only mutable code shall be able to have a display up and running */
             if(gui_fb)
             {
-                boot_info.screen_y = (u64)(gui_line + (gui_column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
+                boot_info.screen_y = (uint64_t)(gui_line + (gui_column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
                 boot_info.fb_base = gui_fb;
                 boot_info.fb_width = gui_width;
                 boot_info.fb_height = gui_height;
@@ -303,21 +238,21 @@ static void try_disk(struct blkdev *d,
     fw_printf("[%T] %s: nothing bootable\n", d->name);
 }
 
-void fw_boot_main(u64 load,
-                  u64 end)
+void fw_boot_main(uint64_t load,
+                  uint64_t end)
 {
-    load = (load + EMEX64_PAGE_SIZE - 1) & ~(u64)(EMEX64_PAGE_SIZE - 1);
+    load = (load + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
 
 #if !__SecureROM__
     /* it shall not be in frame buffer */
     if(gui_fb)
     {
-        u64 fb_start = gui_fb & ~(u64)(EMEX64_PAGE_SIZE - 1);
-        u64 fb_end = (gui_fb + (u64)gui_width * gui_height + EMEX64_PAGE_SIZE - 1) & ~(u64)(EMEX64_PAGE_SIZE - 1);
+        uint64_t fb_start = gui_fb & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
+        uint64_t fb_end = (gui_fb + (uint64_t)gui_width * gui_height + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
         if(fb_start < end && fb_end > load)
         {
-            u64 below = fb_start > load ? fb_start - load : 0;
-            u64 above = end > fb_end ? end - fb_end : 0;
+            uint64_t below = fb_start > load ? fb_start - load : 0;
+            uint64_t above = end > fb_end ? end - fb_end : 0;
             if(below >= above)
             {
                 end = fb_start;

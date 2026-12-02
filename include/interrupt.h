@@ -45,16 +45,16 @@
 #define EMEX64_IC_IRQS          64
 
 struct fw_frame {
-    u64 rr;
-    u64 r9, r8, r7, r6, r5, r4, r3, r2, r1, r0;
-    u64 fpc, cf, fp, sp, pc, level;
+    uint64_t rr;
+    uint64_t r9, r8, r7, r6, r5, r4, r3, r2, r1, r0;
+    uint64_t fpc, cf, fp, sp, pc, level;
 };
 
 typedef void (*interrupt_handler_t)(struct fw_frame *frame);
 
 void interrupt_init(void);
-void interrupt_register_handler(u64 irq, interrupt_handler_t handler);
-void interrupt_unregister_handler(u64 irq);
+void interrupt_register_handler(uint64_t irq, interrupt_handler_t handler);
+void interrupt_unregister_handler(uint64_t irq);
 void interrupt_unregister_all(void);
 
 void exception_handler(struct fw_frame *frame);

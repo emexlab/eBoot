@@ -50,7 +50,7 @@ static void out_str(const char *s,
     }
 }
 
-static void out_num(u64 v,
+static void out_num(uint64_t v,
                     unsigned base,
                     int is_signed,
                     int width,
@@ -60,7 +60,7 @@ static void out_num(u64 v,
     char buf[24], tmp[26];
     int n = 0, i = 0;
 
-    if(is_signed && (s64)v < 0)
+    if(is_signed && (int64_t)v < 0)
     {
         tmp[i++] = '-';
         v = -v;
@@ -122,7 +122,7 @@ void fw_vprintf(const char *fmt,
         switch(*fmt)
         {
             case 'd':
-                out_num(lng ? (u64)va_arg(ap, long) : (u64)(s64)va_arg(ap, int), 10, 1, width, zero, left);
+                out_num(lng ? (uint64_t)va_arg(ap, long) : (uint64_t)(int64_t)va_arg(ap, int), 10, 1, width, zero, left);
                 break;
             case 'u':
                 out_num(lng ? va_arg(ap, unsigned long) : va_arg(ap, unsigned int), 10, 0, width, zero, left);
@@ -133,7 +133,7 @@ void fw_vprintf(const char *fmt,
             case 'p':
                 fw_putc('0');
                 fw_putc('x');
-                out_num((u64)va_arg(ap, void *), 16, 0, width, zero, left);
+                out_num((uint64_t)va_arg(ap, void *), 16, 0, width, zero, left);
                 break;
             case 'c':
                 fw_putc(va_arg(ap, int));
@@ -179,7 +179,7 @@ void fw_printf(const char *fmt,
     va_end(ap);
 }
 
-void fw_put_size(u64 bytes)
+void fw_put_size(uint64_t bytes)
 {
     static const char *units[] = { "B", "KiB", "MiB", "GiB", "TiB" };
     int u = 0;
@@ -193,9 +193,9 @@ void fw_put_size(u64 bytes)
 
 int fw_memcmp(const void *a,
               const void *b,
-              u64 len)
+              uint64_t len)
 {
-    const u8 *p = a, *q = b;
+    const uint8_t *p = a, *q = b;
     for(; len; len--, p++, q++)
     {
         if(*p != *q)
@@ -206,20 +206,20 @@ int fw_memcmp(const void *a,
     return 0;
 }
 
-static u32 crc_table[256];
+static uint32_t crc_table[256];
 static int crc_ready;
 
-u32 fw_crc32_update(u32 crc,
-                    const void *data,
-                    u64 len)
+uint32_t fw_crc32_update(uint32_t crc,
+                         const void *data,
+                         uint64_t len)
 {
-    const u8 *p = data;
+    const uint8_t *p = data;
 
     if(!crc_ready)
     {
-        for(u32 i = 0; i < 256; i++)
+        for(uint32_t i = 0; i < 256; i++)
         {
-            u32 c = i;
+            uint32_t c = i;
             for(int k = 0; k < 8; k++)
             {
                 c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
@@ -238,7 +238,7 @@ u32 fw_crc32_update(u32 crc,
     return ~crc;
 }
 
-void fw_jump(u64 entry,
+void fw_jump(uint64_t entry,
              void *arg)
 {
     static struct e64_boot_info saved_info;
@@ -254,7 +254,7 @@ void fw_jump(u64 entry,
         arg = &saved_info;
     }
 
-    register u64 r0 __asm__("r0") = (u64)arg;
+    register uint64_t r0 __asm__("r0") = (uint64_t)arg;
     __asm__ __volatile__("b %1" : : "r"(r0), "r"(entry) : "memory");
     __builtin_unreachable();
 }

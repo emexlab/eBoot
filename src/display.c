@@ -36,9 +36,9 @@ int display_init(void)
         return 0;
     }
 
-    u64 ecam = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_ECAM_BASE);
-    u64 cfg = 0;
-    for(u64 dev = 0; dev < 32; dev++)
+    uint64_t ecam = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_ECAM_BASE);
+    uint64_t cfg = 0;
+    for(uint64_t dev = 0; dev < 32; dev++)
     {
         if((mmio_read64(ecam + (dev << 16) + PCIE_CFG_ID) & 0xFFFFFFFF) == GPU_PCI_ID)
         {
@@ -51,7 +51,7 @@ int display_init(void)
         return 0;
     }
 
-    u64 bar = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_MMIO_BASE) + mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_MMIO_SIZE) - mmio_read64(cfg + PCIE_CFG_BAR_SIZE(0));
+    uint64_t bar = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_MMIO_BASE) + mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_MMIO_SIZE) - mmio_read64(cfg + PCIE_CFG_BAR_SIZE(0));
     mmio_write64(cfg + PCIE_CFG_BAR(0), bar);
     mmio_write64(cfg + PCIE_CFG_CONTROL, PCIE_CONTROL_MEM | PCIE_CONTROL_MASTER);
     display_bar = bar;
@@ -63,9 +63,9 @@ int display_init(void)
     }
     mmio_write64(bar + GPU_DP_LINK, 1);
     mmio_write64(bar + GPU_DP_AUX_ADDR, GPU_AUX_EDID + 54);
-    u64 dtd = mmio_read64(bar + GPU_DP_AUX_DATA);
-    u64 width = ((dtd >> 16) & 0xFF) | ((dtd >> 36) & 0xF) << 8;
-    u64 height = ((dtd >> 40) & 0xFF) | (dtd >> 60) << 8;
+    uint64_t dtd = mmio_read64(bar + GPU_DP_AUX_DATA);
+    uint64_t width = ((dtd >> 16) & 0xFF) | ((dtd >> 36) & 0xF) << 8;
+    uint64_t height = ((dtd >> 40) & 0xFF) | (dtd >> 60) << 8;
     if(width == 0 || height == 0)
     {
         width = 640;
@@ -74,7 +74,7 @@ int display_init(void)
 
     width &= ~7UL;
 
-    u64 fb = (mmio_read64(EMEX64_MC_REG_SIZE) - width * height) & ~(EMEX64_PAGE_SIZE - 1);
+    uint64_t fb = (mmio_read64(EMEX64_MC_REG_SIZE) - width * height) & ~(EMEX64_PAGE_SIZE - 1);
     memset((void *)fb, 0, width * height);
 
     mmio_write64(bar + GPU_SCAN_BASE, fb);
@@ -85,7 +85,7 @@ int display_init(void)
     mmio_write64(bar + GPU_SCAN_CTRL, 1);
 
     gui_fb = fb;
-    gui_width = (u16)width;
-    gui_height = (u16)height;
+    gui_width = (uint16_t)width;
+    gui_height = (uint16_t)height;
     return 1;
 }

@@ -23,6 +23,6 @@
 #ifndef EBOOT_EXPORT_H
 #define EBOOT_EXPORT_H
 
-#define EBOOT_EXPORT __attribute__((visibility("default"), used))
+#define EBOOT_EXPORT __attribute__((visibility("default")))
 
 #endif /* EBOOT_EXPORT_H */

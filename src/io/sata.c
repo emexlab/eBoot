@@ -30,11 +30,11 @@
 static struct sata_disk disks[SATA_MAX_DISKS];
 static int disk_count;
 
-static u8 cmd_lists[SATA_MAX_DISKS * SLOTS_PER_PORT * sizeof(struct sata_slot) + 64];
-static u8 identify_buf[SATA_SECTOR_SIZE];
+static uint8_t cmd_lists[SATA_MAX_DISKS * SLOTS_PER_PORT * sizeof(struct sata_slot) + 64];
+static uint8_t identify_buf[SATA_SECTOR_SIZE];
 
-static u64 port_reg(struct sata_disk *d,
-                    u64 reg)
+static uint64_t port_reg(struct sata_disk *d,
+                         uint64_t reg)
 {
     return SATA_PORT_BASE(d->port) + reg;
 }
@@ -75,13 +75,13 @@ const char *sata_strerror(int err)
 }
 
 static int issue(struct sata_disk *d,
-                 u64 opcode,
-                 u64 lba,
-                 u64 count,
-                 u64 buffer)
+                 uint64_t opcode,
+                 uint64_t lba,
+                 uint64_t count,
+                 uint64_t buffer)
 {
     struct sata_slot *s = &d->slots[0];
-    u64 n;
+    uint64_t n;
 
     s->opcode = opcode;
     s->lba = lba;
@@ -111,11 +111,15 @@ static int issue(struct sata_disk *d,
     return 0;
 }
 
-static int transfer(struct sata_disk *d, u64 opcode, u64 lba, u64 count, u64 buffer)
+static int transfer(struct sata_disk *d,
+                    uint64_t opcode,
+                    uint64_t lba,
+                    uint64_t count,
+                    uint64_t buffer)
 {
     while(count)
     {
-        u64 n = count < d->max_sectors ? count : d->max_sectors;
+        uint64_t n = count < d->max_sectors ? count : d->max_sectors;
         int err = issue(d, opcode, lba, n, buffer);
         if(err)
         {
@@ -128,35 +132,48 @@ static int transfer(struct sata_disk *d, u64 opcode, u64 lba, u64 count, u64 buf
     return 0;
 }
 
-int sata_read(struct sata_disk *d, u64 lba, u64 count, void *buffer)
+int sata_read(struct sata_disk *d,
+              uint64_t lba,
+              uint64_t count,
+              void *buffer)
 {
-    return transfer(d, SATA_OP_READ_DMA_EXT, lba, count, (u64)buffer);
+    return transfer(d, SATA_OP_READ_DMA_EXT, lba, count, (uint64_t)buffer);
 }
 
-int sata_write(struct sata_disk *d, u64 lba, u64 count, const void *buffer)
+int sata_write(struct sata_disk *d,
+               uint64_t lba,
+               uint64_t count,
+               const void *buffer)
 {
-    return transfer(d, SATA_OP_WRITE_DMA_EXT, lba, count, (u64)buffer);
+    return transfer(d, SATA_OP_WRITE_DMA_EXT, lba, count, (uint64_t)buffer);
 }
 
 /* block device interface (blk.h), blk is the first member of sata_disk */
-static int blk_read(struct blkdev *b, u64 lba, u64 count, void *buffer)
+static int blk_read(struct blkdev *b,
+                    uint64_t lba,
+                    uint64_t count,
+                    void *buffer)
 {
     return sata_read((struct sata_disk *)b, lba, count, buffer);
 }
 
-static int blk_write(struct blkdev *b, u64 lba, u64 count, const void *buffer)
+static int blk_write(struct blkdev *b,
+                     uint64_t lba,
+                     uint64_t count,
+                     const void *buffer)
 {
     return sata_write((struct sata_disk *)b, lba, count, buffer);
 }
 
-static const char *blk_strerror(struct blkdev *b, int err)
+static const char *blk_strerror(struct blkdev *b,
+                                int err)
 {
     return sata_strerror(err);
 }
 
 static void init_controller(struct pcie_dev *ctrl)
 {
-    u8 *lists = (u8 *)(((u64)cmd_lists + 63) & ~63UL);
+    uint8_t *lists = (uint8_t *)(((uint64_t)cmd_lists + 63) & ~63UL);
 
     if(ctrl->bar_size[0] == 0)
     {
@@ -167,8 +184,8 @@ static void init_controller(struct pcie_dev *ctrl)
     pcie_enable(ctrl, PCIE_CONTROL_MEM | PCIE_CONTROL_MASTER);
     pcie_bar_write(ctrl, 0, SATA_REG_GHC, SATA_GHC_RESET);
 
-    u64 cap = pcie_bar_read(ctrl, 0, SATA_REG_CAP);
-    u64 pi = pcie_bar_read(ctrl, 0, SATA_REG_PI);
+    uint64_t cap = pcie_bar_read(ctrl, 0, SATA_REG_CAP);
+    uint64_t pi = pcie_bar_read(ctrl, 0, SATA_REG_PI);
     int ports = (int)(cap & 0xFF);
 
     fw_printf("[SATA] controller at 00:%02x.%u, %d ports, %lu slots, v%lu\n", ctrl->dev, ctrl->fn, ports, (cap >> 8) & 0xFF, cap >> 32);
@@ -180,7 +197,7 @@ static void init_controller(struct pcie_dev *ctrl)
             continue;
         }
 
-        u64 ssts = pcie_bar_read(ctrl, 0, SATA_PORT_BASE(p) + SATA_PxSSTS);
+        uint64_t ssts = pcie_bar_read(ctrl, 0, SATA_PORT_BASE(p) + SATA_PxSSTS);
         if(!(ssts & SATA_SSTS_PRESENT) || disk_count >= SATA_MAX_DISKS)
         {
             continue;
@@ -191,13 +208,13 @@ static void init_controller(struct pcie_dev *ctrl)
         d->index = disk_count;
         d->port = p;
         d->readonly = (ssts & SATA_SSTS_READONLY) != 0;
-        d->slots = (struct sata_slot *)(lists + (u64)disk_count * SLOTS_PER_PORT * sizeof(struct sata_slot));
+        d->slots = (struct sata_slot *)(lists + (uint64_t)disk_count * SLOTS_PER_PORT * sizeof(struct sata_slot));
         d->max_sectors = 1;
 
-        pcie_bar_write(ctrl, 0, port_reg(d, SATA_PxCLB), (u64)d->slots);
+        pcie_bar_write(ctrl, 0, port_reg(d, SATA_PxCLB), (uint64_t)d->slots);
         pcie_bar_write(ctrl, 0, port_reg(d, SATA_PxCMD), SATA_CMD_START);
 
-        int err = issue(d, SATA_OP_IDENTIFY, 0, 1, (u64)identify_buf);
+        int err = issue(d, SATA_OP_IDENTIFY, 0, 1, (uint64_t)identify_buf);
         if(err)
         {
             fw_printf("[SATA] port %d: IDENTIFY failed (%s)\n", p, sata_strerror(err));
@@ -208,8 +225,8 @@ static void init_controller(struct pcie_dev *ctrl)
         fw_memcpy(d->serial, identify_buf + 0x28, 20);
         trim(d->model, 40);
         trim(d->serial, 20);
-        d->sectors = *(u64 *)(identify_buf + 0x40);
-        d->max_sectors = *(u64 *)(identify_buf + 0x58);
+        d->sectors = *(uint64_t *)(identify_buf + 0x40);
+        d->max_sectors = *(uint64_t *)(identify_buf + 0x58);
         if(d->max_sectors == 0 || d->max_sectors > 65536)
         {
             d->max_sectors = 65536;

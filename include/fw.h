@@ -28,15 +28,6 @@
 #include <stdarg.h>
 #include <export.h>
 
-typedef uint8_t u8;
-typedef uint16_t u16;
-typedef uint32_t u32;
-typedef uint64_t u64;
-typedef int8_t s8;
-typedef int16_t s16;
-typedef int32_t s32;
-typedef int64_t s64;
-
 #define BOOTROM_VERSION_MAJOR   1
 #define BOOTROM_VERSION_MINOR   5
 #define BOOTROM_VERSION_PATCH   0
@@ -65,13 +56,13 @@ typedef int64_t s64;
 #define EMEX64_PCIE_MMIO_BASE   (EMEX64_MMIO_BASE + 0x0000000200000000)
 #define EMEX64_PCIE_MMIO_SIZE   0x0000000100000000
 
-extern u64 gui_fb;
-extern u16 gui_width, gui_height;
-extern u64 display_bar;
+extern uint64_t gui_fb;
+extern uint16_t gui_width, gui_height;
+extern uint64_t display_bar;
 
-static inline u64 fw_ram_end(void)
+static inline uint64_t fw_ram_end(void)
 {
-    return gui_fb ? gui_fb : *(volatile u64 *)EMEX64_MC_REG_SIZE;
+    return gui_fb ? gui_fb : *(volatile uint64_t *)EMEX64_MC_REG_SIZE;
 }
 
 #define EMEX64_TIMER            (EMEX64_MMIO_BASE + EMEX64_PAGE_SIZE * 2)
@@ -94,15 +85,15 @@ static inline u64 fw_ram_end(void)
 #define EMEX64_CPUID_REG_ECID   (EMEX64_CPUID_BASE + 0x20)
 
 /* MMIO registers are aligned to a quad word boundary */
-static inline u64 mmio_read64(u64 addr)
+static inline uint64_t mmio_read64(uint64_t addr)
 {
-    return *(volatile u64 *)addr;
+    return *(volatile uint64_t *)addr;
 }
 
-static inline void mmio_write64(u64 addr,
-                                u64 value)
+static inline void mmio_write64(uint64_t addr,
+                                uint64_t value)
 {
-    *(volatile u64 *)addr = value;
+    *(volatile uint64_t *)addr = value;
 }
 
 #define FW_CR_CREL      0
@@ -112,7 +103,7 @@ static inline void mmio_write64(u64 addr,
 
 #define fw_cr_read(cr)                                                          \
 ({                                                                              \
-    u64 __v;                                                                    \
+    uint64_t __v;                                                               \
     __asm__ __volatile__("cmovb %0, %1" : "=r"(__v) : "i"(cr));                 \
     __v;                                                                        \
 })
@@ -120,7 +111,7 @@ static inline void mmio_write64(u64 addr,
 #define fw_cr_write(cr, val)                                                    \
 do                                                                              \
 {                                                                               \
-    u64 __v = (u64)(val);                                                       \
+    uint64_t __v = (uint64_t)(val);                                             \
     __asm__ __volatile__("cmov %0, %1" : : "i"(cr), "r"(__v) : "memory");       \
 } while(0)
 
@@ -144,10 +135,10 @@ EBOOT_EXPORT void fw_puts(const char *s);
 /* fwlib.c */
 EBOOT_EXPORT void fw_printf(const char *fmt, ...);
 EBOOT_EXPORT void fw_vprintf(const char *fmt, va_list ap);
-EBOOT_EXPORT int fw_memcmp(const void *a, const void *b, u64 len);
-EBOOT_EXPORT u32 fw_crc32_update(u32 crc, const void *data, u64 len);
-EBOOT_EXPORT void fw_put_size(u64 bytes);
-EBOOT_EXPORT void fw_jump(u64 entry, void *arg) __attribute__((noreturn));
+EBOOT_EXPORT int fw_memcmp(const void *a, const void *b, uint64_t len);
+EBOOT_EXPORT uint32_t fw_crc32_update(uint32_t crc, const void *data, uint64_t len);
+EBOOT_EXPORT void fw_put_size(uint64_t bytes);
+EBOOT_EXPORT void fw_jump(uint64_t entry, void *arg) __attribute__((noreturn));
 
 /* exc.c */
 EBOOT_EXPORT void fw_hang(void) __attribute__((noreturn));

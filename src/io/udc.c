@@ -424,7 +424,6 @@ static void handle_setup_packet(uint64_t setup)
     uint8_t bmRequestType = (uint8_t)(setup & 0xFF);
     uint8_t bRequest = (uint8_t)((setup >> 8) & 0xFF);
     uint16_t wValue = (uint16_t)((setup >> 16) & 0xFFFF);
-    uint16_t wIndex = (uint16_t)((setup >> 32) & 0xFFFF);
     uint16_t wLength = (uint16_t)((setup >> 48) & 0xFFFF);
 
     if((bmRequestType & 0x7F) == 0x21)

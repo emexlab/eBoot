@@ -33,7 +33,6 @@
 #include <io/fat.h>
 #include <io/udc.h>
 #include <io/disk.h>
-#include <poweroff.h>
 #include <elfreloc.h>
 #include <export.h>
 #include <build_version.h>
@@ -63,6 +62,8 @@ extern unsigned short gui_line, gui_column;
 extern char __bss_start[] __attribute__((visibility("hidden")));
 extern char __bss_end[] __attribute__((visibility("hidden")));
 
+
+#if !__SecureROM__
 static void uart_putc(int c)
 {
     while(!(*(volatile uint64_t *)(UART_BASE + UART_STATUS) & UART_TX_EMPTY))
@@ -70,8 +71,8 @@ static void uart_putc(int c)
     }
     *(volatile uint64_t *)(UART_BASE + UART_DATA) = (uint8_t)c;
 }
-
 void gui_putc(int c);
+#endif /* !__SecureROM__ */
 
 EBOOT_EXPORT int verbose = __SecureROM__;
 
@@ -404,6 +405,7 @@ static const char *draw_logo(const uint8_t *data, size_t size)
 
 extern const uint64_t __rela_dyn_start[] __attribute__((visibility("hidden")));
 extern const uint64_t __rela_dyn_end[] __attribute__((visibility("hidden")));
+extern const uint64_t __eboot_end[] __attribute__((visibility("hidden")));
 void _start(void);
 
 static void relocate_self(void)
@@ -417,6 +419,8 @@ static void relocate_self(void)
         }
     }
 }
+
+#if !__eBSS__ && !__eBEC__
 
 static struct disk disk = { 0 };
 static struct fat_volume esp = { 0 };
@@ -444,8 +448,6 @@ static bool eboot_open_disk(const struct e64_boot_info *info)
 }
 
 static uint64_t img4_load_cursor;
-
-extern char __eboot_end[] __attribute__((visibility("hidden")));
 
 EBOOT_EXPORT bool eboot_load_img4(const struct e64_boot_info *info,
                                   struct img4_image *image,
@@ -497,6 +499,8 @@ EBOOT_EXPORT bool eboot_load_img4(const struct e64_boot_info *info,
 
     return true;
 }
+
+#endif /* !__eBSS__ && !__eBEC__ */
 
 #endif /* !__SecureROM__ */
 
@@ -696,6 +700,10 @@ void eboot_main(struct e64_boot_info *info)
     {
         put_set(screen_putc);
     }
+    else
+    {
+        put_set(uart_putc);
+    }
     if(verbose)
     {
         fw_printf("%s (%s)\n", EBOOT_BUILD_TAG, EBOOT_BUILD_STYLE);
@@ -709,7 +717,7 @@ void eboot_main(struct e64_boot_info *info)
 
     elf_image_t eboot_img = {
         .base         = (uint64_t)(uintptr_t)_start,
-        .span         = (uint64_t)(__eboot_end - (char *)_start),
+        .span         = (uint64_t)((char *)__eboot_end - (char *)_start),
         .load_bias    = (uint64_t)(uintptr_t)_start,
         .entry        = (uint64_t)(uintptr_t)_start,
         .dynsym       = __dynsym_start,
@@ -767,7 +775,6 @@ void eboot_main(struct e64_boot_info *info)
         fw_printf("[%T] relocating kernelcache\n");
     }
 
-    uint64_t entry_addr = 0;
     uint64_t mem_limit = info->fb_base > img4_load_cursor ? info->fb_base : info->memory_size;
     elf_image_t kernel_img;
     const char *missing_sym = 0;

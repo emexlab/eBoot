@@ -26,9 +26,9 @@
 
 #define INTERRUPT_STACK_SIZE    EMEX64_PAGE_SIZE
 
-static u64 ivec[EMEX64_IC_IRQS];
+static uint64_t ivec[EMEX64_IC_IRQS];
 static interrupt_handler_t handlers[EMEX64_IC_IRQS];
-static u8 interrupt_stack[INTERRUPT_STACK_SIZE] __attribute__((aligned(16)));
+static uint8_t interrupt_stack[INTERRUPT_STACK_SIZE] __attribute__((aligned(16)));
 
 void interrupt_dispatch(struct fw_frame *frame);
 
@@ -44,7 +44,7 @@ __attribute__((naked)) static void interrupt_entry(void)
 
 void interrupt_dispatch(struct fw_frame *frame)
 {
-    u64 irq = mmio_read64(EMEX64_IC_REG_CURRENT);
+    uint64_t irq = mmio_read64(EMEX64_IC_REG_CURRENT);
     if(irq < EMEX64_IC_IRQS && handlers[irq] != NULL)
     {
         handlers[irq](frame);
@@ -61,7 +61,7 @@ void interrupt_reset(void)
     mmio_write64(EMEX64_IC_REG_ACK, mmio_read64(EMEX64_IC_REG_CURRENT));
     mmio_write64(EMEX64_IC_REG_VECTOR, 0);
 
-    for(u64 irq = 0; irq < EMEX64_IC_IRQS; irq++)
+    for(uint64_t irq = 0; irq < EMEX64_IC_IRQS; irq++)
     {
         ivec[irq] = 0;
         handlers[irq] = NULL;
@@ -77,10 +77,10 @@ void interrupt_init(void)
     #endif /* !__SecureROM__ */
 
     /* the stack the CPU switches to for a handler */
-    fw_cr_write(FW_CR_CRKSP, (u64)interrupt_stack + INTERRUPT_STACK_SIZE - 8);
+    fw_cr_write(FW_CR_CRKSP, (uint64_t)interrupt_stack + INTERRUPT_STACK_SIZE - 8);
 
     /* setting up vector table onto interrupt controller */
-    mmio_write64(EMEX64_IC_REG_VECTOR, (u64)ivec);
+    mmio_write64(EMEX64_IC_REG_VECTOR, (uint64_t)ivec);
     mmio_write64(EMEX64_IC_REG_ENABLED, 0);
     mmio_write64(EMEX64_IC_REG_CTRL, EMEX64_IC_CTRL_ENABLE);
 
@@ -88,7 +88,7 @@ void interrupt_init(void)
     #endif /* __SecureROM__ */
 }
 
-void interrupt_register_handler(u64 irq,
+void interrupt_register_handler(uint64_t irq,
                                 interrupt_handler_t handler)
 {
     if(irq >= EMEX64_IC_IRQS)
@@ -97,11 +97,11 @@ void interrupt_register_handler(u64 irq,
     }
 
     handlers[irq] = handler;
-    ivec[irq] = (u64)interrupt_entry;
+    ivec[irq] = (uint64_t)interrupt_entry;
     mmio_write64(EMEX64_IC_REG_ENABLED, mmio_read64(EMEX64_IC_REG_ENABLED) | (1UL << irq));
 }
 
-void interrupt_unregister_handler(u64 irq)
+void interrupt_unregister_handler(uint64_t irq)
 {
     if(irq >= EMEX64_IC_IRQS)
     {
@@ -115,7 +115,7 @@ void interrupt_unregister_handler(u64 irq)
 
 void interrupt_unregister_all(void)
 {
-    for(u64 irq = 0; irq < EMEX64_IC_IRQS; irq++)
+    for(uint64_t irq = 0; irq < EMEX64_IC_IRQS; irq++)
     {
         interrupt_unregister_handler(irq);
     }

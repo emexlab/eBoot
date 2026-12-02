@@ -62,13 +62,13 @@
 #define SATA_MAX_DISKS              8
 
 struct sata_slot {
-    u64 opcode;
-    u64 lba;
-    u64 count;
-    u64 buffer;
-    volatile u64 status;
-    volatile u64 bytes;
-    u64 reserved[2];
+    uint64_t opcode;
+    uint64_t lba;
+    uint64_t count;
+    uint64_t buffer;
+    volatile uint64_t status;
+    volatile uint64_t bytes;
+    uint64_t reserved[2];
 };
 
 struct sata_disk {
@@ -76,9 +76,9 @@ struct sata_disk {
     struct pcie_dev *ctrl;
     int index;
     int port;
-    u64 sectors;
+    uint64_t sectors;
     int readonly;
-    u64 max_sectors;
+    uint64_t max_sectors;
     char model[41];
     char serial[21];
     struct sata_slot *slots;
@@ -88,8 +88,8 @@ int sata_init(void);
 int sata_disk_count(void);
 struct sata_disk *sata_disk(int index);
 
-int sata_read(struct sata_disk *disk, u64 lba, u64 count, void *buffer);
-int sata_write(struct sata_disk *disk, u64 lba, u64 count, const void *buffer);
+int sata_read(struct sata_disk *disk, uint64_t lba, uint64_t count, void *buffer);
+int sata_write(struct sata_disk *disk, uint64_t lba, uint64_t count, const void *buffer);
 const char *sata_strerror(int err);
 
 #endif /* FW_SATA_H */

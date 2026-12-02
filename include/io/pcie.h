@@ -49,28 +49,33 @@
 #define PCIE_MAX_FOUND          32
 
 struct pcie_dev {
-    u8 bus, dev, fn;
-    u16 vendor, device;
-    u32 class_code;
-    u8 revision;
-    u64 cfg;
-    u64 bar[PCIE_MAX_BARS];
-    u64 bar_size[PCIE_MAX_BARS];
-    u64 irq;
+    uint8_t bus, dev, fn;
+    uint16_t vendor, device;
+    uint32_t class_code;
+    uint8_t revision;
+    uint64_t cfg;
+    uint64_t bar[PCIE_MAX_BARS];
+    uint64_t bar_size[PCIE_MAX_BARS];
+    uint64_t irq;
 };
 
 int pcie_init(void);
 int pcie_count(void);
 struct pcie_dev *pcie_get(int index);
-struct pcie_dev *pcie_find_class(u32 class_code, int nth);
-void pcie_enable(struct pcie_dev *d, u64 control);
+struct pcie_dev *pcie_find_class(uint32_t class_code, int nth);
+void pcie_enable(struct pcie_dev *d, uint64_t control);
 
-static inline u64 pcie_bar_read(struct pcie_dev *d, int bar, u64 reg)
+static inline uint64_t pcie_bar_read(struct pcie_dev *d,
+                                     int bar,
+                                     uint64_t reg)
 {
     return mmio_read64(d->bar[bar] + reg);
 }
 
-static inline void pcie_bar_write(struct pcie_dev *d, int bar, u64 reg, u64 value)
+static inline void pcie_bar_write(struct pcie_dev *d,
+                                  int bar,
+                                  uint64_t reg,
+                                  uint64_t value)
 {
     mmio_write64(d->bar[bar] + reg, value);
 }

@@ -28,10 +28,10 @@
 #include <display.h>
 #include <put.h>
 
-u64 gui_fb;
-u16 gui_width;
-u16 gui_height;
-u64 display_bar;
+uint64_t gui_fb;
+uint16_t gui_width;
+uint16_t gui_height;
+uint64_t display_bar;
 
 static put_fn putc_fn = NULL;
 

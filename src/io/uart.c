@@ -33,7 +33,7 @@
 void uart_putc(const char c)
 {
     while((mmio_read64(EMEX64_UART_REG_STATUS) & EMEX64_UART_STATUS_TX_EMPTY) == 0) {};
-    mmio_write64(EMEX64_UART_REG_DATA, (u64)c);
+    mmio_write64(EMEX64_UART_REG_DATA, (uint64_t)c);
 }
 
 char uart_getc(void)

@@ -80,14 +80,14 @@
 
 /* one transfer descriptor (64 bytes) */
 struct usb_td {
-    u64 type;
-    u64 target;
-    u64 setup;
-    u64 buffer;
-    u64 length;
-    volatile u64 status;
-    volatile u64 actual;
-    u64 reserved;
+    uint64_t type;
+    uint64_t target;
+    uint64_t setup;
+    uint64_t buffer;
+    uint64_t length;
+    volatile uint64_t status;
+    volatile uint64_t actual;
+    uint64_t reserved;
 };
 
 struct usb_hc {
@@ -99,19 +99,19 @@ struct usb_hc {
 struct usb_device {
     struct usb_hc *hc;
     int port;
-    u8 address;
-    u8 speed;
-    u16 vendor, product;
-    u8 config_value;
+    uint8_t address;
+    uint8_t speed;
+    uint16_t vendor, product;
+    uint8_t config_value;
     char name[64];
-    u8 if_number, if_class, if_subclass, if_protocol;
-    u8 ep_in, ep_out;
+    uint8_t if_number, if_class, if_subclass, if_protocol;
+    uint8_t ep_in, ep_out;
 };
 
 int usb_init(void);
-int usb_control(struct usb_device *dev, u8 type, u8 request, u16 value, u16 index, u16 length, void *data, u64 *actual);
-int usb_bulk(struct usb_device *dev, u8 ep, int in, void *data, u64 length, u64 *actual);
-int usb_clear_halt(struct usb_device *dev, u8 ep_address);
+int usb_control(struct usb_device *dev, uint8_t type, uint8_t request, uint16_t value, uint16_t index, uint16_t length, void *data, uint64_t *actual);
+int usb_bulk(struct usb_device *dev, uint8_t ep, int in, void *data, uint64_t length, uint64_t *actual);
+int usb_clear_halt(struct usb_device *dev, uint8_t ep_address);
 const char *usb_strerror(int err);
 
 #endif /* FW_USB_H */

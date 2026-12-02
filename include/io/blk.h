@@ -37,11 +37,11 @@ struct blkdev {
     int kind;
     struct pcie_dev *ctrl;
     int port;
-    u64 sectors;
+    uint64_t sectors;
     int readonly;
 
-    int (*read)(struct blkdev *b, u64 lba, u64 count, void *buffer);
-    int (*write)(struct blkdev *b, u64 lba, u64 count, const void *buffer);
+    int (*read)(struct blkdev *b, uint64_t lba, uint64_t count, void *buffer);
+    int (*write)(struct blkdev *b, uint64_t lba, uint64_t count, const void *buffer);
     const char *(*strerror)(struct blkdev *b, int err);
 };
 

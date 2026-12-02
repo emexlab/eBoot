@@ -50,9 +50,9 @@
 
 #include <fw.h>
 
-extern u16 gui_line, gui_column;
+extern uint16_t gui_line, gui_column;
 extern unsigned char iso_font[256 * 16];
-extern const u8 la_logo[440], emex_logo[440];
+extern const uint8_t la_logo[440], emex_logo[440];
 
 int display_init(void);
 

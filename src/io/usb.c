@@ -32,10 +32,10 @@ static struct usb_hc controllers[MAX_CONTROLLERS];
 static int controller_count;
 static struct usb_device devices[USB_MAX_DEVICES];
 static int device_count;
-static u8 next_address = 1;
+static uint8_t next_address = 1;
 
-static u8 td_lists[MAX_CONTROLLERS * 32 * sizeof(struct usb_td) + 64];
-static u8 desc_buf[256];
+static uint8_t td_lists[MAX_CONTROLLERS * 32 * sizeof(struct usb_td) + 64];
+static uint8_t desc_buf[256];
 
 const char *usb_strerror(int err)
 {
@@ -65,10 +65,11 @@ static const char *speed_name(int speed)
     return "unknown speed";
 }
 
-static int run_td(struct usb_hc *hc, u64 *actual)
+static int run_td(struct usb_hc *hc,
+                  uint64_t *actual)
 {
     struct usb_td *t = &hc->tds[0];
-    u64 n;
+    uint64_t n;
 
     pcie_bar_write(hc->pci, 0, USB_REG_DOORBELL, 1);
     for(n = 0; n < POLL_LIMIT && !(t->status & USB_TD_STATUS_DONE); n++)
@@ -89,47 +90,69 @@ static int run_td(struct usb_hc *hc, u64 *actual)
     return USB_OK;
 }
 
-static int control(struct usb_hc *hc, u8 address, u8 type, u8 request, u16 value, u16 index,
-                   u16 length, void *data, u64 *actual)
+static int control(struct usb_hc *hc,
+                   uint8_t address,
+                   uint8_t type,
+                   uint8_t request,
+                   uint16_t value,
+                   uint16_t index,
+                   uint16_t length,
+                   void *data,
+                   uint64_t *actual)
 {
     struct usb_td *t = &hc->tds[0];
     t->type = USB_TD_CONTROL;
     t->target = address;
-    t->setup = (u64)type | ((u64)request << 8) | ((u64)value << 16) | ((u64)index << 32) | ((u64)length << 48);
-    t->buffer = (u64)data;
+    t->setup = (uint64_t)type | ((uint64_t)request << 8) | ((uint64_t)value << 16) | ((uint64_t)index << 32) | ((uint64_t)length << 48);
+    t->buffer = (uint64_t)data;
     t->length = length;
     t->status = 0;
     t->actual = 0;
     return run_td(hc, actual);
 }
 
-int usb_control(struct usb_device *dev, u8 type, u8 request, u16 value, u16 index,
-                u16 length, void *data, u64 *actual)
+int usb_control(struct usb_device *dev,
+                uint8_t type,
+                uint8_t request,
+                uint16_t value,
+                uint16_t index,
+                uint16_t length,
+                void *data,
+                uint64_t *actual)
 {
     return control(dev->hc, dev->address, type, request, value, index, length, data, actual);
 }
 
-int usb_bulk(struct usb_device *dev, u8 ep, int in, void *data, u64 length, u64 *actual)
+int usb_bulk(struct usb_device *dev,
+             uint8_t ep,
+             int in,
+             void *data,
+             uint64_t length,
+             uint64_t *actual)
 {
     struct usb_td *t = &dev->hc->tds[0];
     t->type = in ? USB_TD_BULK_IN : USB_TD_BULK_OUT;
-    t->target = (u64)dev->address | ((u64)ep << 8);
+    t->target = (uint64_t)dev->address | ((uint64_t)ep << 8);
     t->setup = 0;
-    t->buffer = (u64)data;
+    t->buffer = (uint64_t)data;
     t->length = length;
     t->status = 0;
     t->actual = 0;
     return run_td(dev->hc, actual);
 }
 
-int usb_clear_halt(struct usb_device *dev, u8 ep_address)
+int usb_clear_halt(struct usb_device *dev,
+                   uint8_t ep_address)
 {
     return usb_control(dev, 0x02, USB_REQ_CLEAR_FEATURE, 0, ep_address, 0, NULL, NULL);
 }
 
-static void read_string(struct usb_device *dev, u8 index, char *out, int size)
+static void read_string(struct usb_device *dev,
+                        uint8_t index,
+                        char *out,
+                        int size)
 {
-    u64 got = 0;
+    uint64_t got = 0;
     out[0] = 0;
     if(index == 0)
     {
@@ -139,7 +162,7 @@ static void read_string(struct usb_device *dev, u8 index, char *out, int size)
     {
         return;
     }
-    u16 lang = desc_buf[2] | (desc_buf[3] << 8);
+    uint16_t lang = desc_buf[2] | (desc_buf[3] << 8);
     if(usb_control(dev, USB_DIR_IN, USB_REQ_GET_DESCRIPTOR, (USB_DT_STRING << 8) | index, lang, 255, desc_buf, &got) != USB_OK || got < 2)
     {
         return;
@@ -148,17 +171,19 @@ static void read_string(struct usb_device *dev, u8 index, char *out, int size)
     int n = 0;
     for(int i = 0; i < chars && n < size - 1; i++)
     {
-        u16 c = desc_buf[2 + i * 2] | (desc_buf[3 + i * 2] << 8);
+        uint16_t c = desc_buf[2 + i * 2] | (desc_buf[3 + i * 2] << 8);
         out[n++] = (c >= 0x20 && c < 0x7F) ? (char)c : '?';
     }
     out[n] = 0;
 }
 
 struct iface {
-    u8 number, cls, sub, proto, in, out;
+    uint8_t number, cls, sub, proto, in, out;
 };
 
-static void consider(struct usb_device *dev, int *best, struct iface *f)
+static void consider(struct usb_device *dev,
+                     int *best,
+                     struct iface *f)
 {
     int score = (f->cls == 0x08 && f->sub == 0x06 && f->proto == 0x50 && f->in && f->out) ? 2 : 1;
     if(score > *best)
@@ -173,14 +198,16 @@ static void consider(struct usb_device *dev, int *best, struct iface *f)
     }
 }
 
-static void parse_config(struct usb_device *dev, u8 *cfg, u64 len)
+static void parse_config(struct usb_device *dev,
+                         uint8_t *cfg,
+                         uint64_t len)
 {
     struct iface cur;
     int have = 0, best = 0;
 
-    for(u64 off = 0; off + 2 <= len; off += cfg[off])
+    for(uint64_t off = 0; off + 2 <= len; off += cfg[off])
     {
-        u8 *d = cfg + off;
+        uint8_t *d = cfg + off;
         if(d[0] < 2 || off + d[0] > len)
         {
             break;
@@ -216,10 +243,11 @@ static void parse_config(struct usb_device *dev, u8 *cfg, u64 len)
     }
 }
 
-static void enumerate_port(struct usb_hc *hc, int p)
+static void enumerate_port(struct usb_hc *hc,
+                           int p)
 {
-    u64 portsc_reg = USB_PORT_BASE(p) + USB_PORTSC;
-    u64 got = 0;
+    uint64_t portsc_reg = USB_PORT_BASE(p) + USB_PORTSC;
+    uint64_t got = 0;
     int err;
 
     if(!(pcie_bar_read(hc->pci, 0, portsc_reg) & USB_PORTSC_CONNECTED))
@@ -233,7 +261,7 @@ static void enumerate_port(struct usb_hc *hc, int p)
     }
 
     pcie_bar_write(hc->pci, 0, USB_PORT_BASE(p) + USB_PORTCTL, USB_PORTCTL_RESET | USB_PORTCTL_CLEAR_CHANGE);
-    u64 portsc = pcie_bar_read(hc->pci, 0, portsc_reg);
+    uint64_t portsc = pcie_bar_read(hc->pci, 0, portsc_reg);
     if(!(portsc & USB_PORTSC_ENABLED))
     {
         fw_printf("[USB] port %d: reset failed\n", p);
@@ -244,7 +272,7 @@ static void enumerate_port(struct usb_hc *hc, int p)
     fw_memset(dev, 0, sizeof(*dev));
     dev->hc = hc;
     dev->port = p;
-    dev->speed = (u8)((portsc >> 8) & 0xF);
+    dev->speed = (uint8_t)((portsc >> 8) & 0xF);
 
     err = usb_control(dev, USB_DIR_IN, USB_REQ_GET_DESCRIPTOR, USB_DT_DEVICE << 8, 0, 8, desc_buf, &got);
     if(err == USB_OK && got < 8)
@@ -271,8 +299,8 @@ static void enumerate_port(struct usb_hc *hc, int p)
     }
     dev->vendor = desc_buf[8] | (desc_buf[9] << 8);
     dev->product = desc_buf[10] | (desc_buf[11] << 8);
-    u8 i_product = desc_buf[15];
-    u8 class_code = desc_buf[4];
+    uint8_t i_product = desc_buf[15];
+    uint8_t class_code = desc_buf[4];
 
     err = usb_control(dev, USB_DIR_IN, USB_REQ_GET_DESCRIPTOR, USB_DT_CONFIG << 8, 0, 9, desc_buf, &got);
     if(err != USB_OK || got < 9)
@@ -280,7 +308,7 @@ static void enumerate_port(struct usb_hc *hc, int p)
         fw_printf("[USB] port %d: no configuration descriptor (%s)\n", p, usb_strerror(err));
         return;
     }
-    u16 total = desc_buf[2] | (desc_buf[3] << 8);
+    uint16_t total = desc_buf[2] | (desc_buf[3] << 8);
     if(total > sizeof(desc_buf))
     {
         total = sizeof(desc_buf);
@@ -333,17 +361,17 @@ static void init_controller(struct pcie_dev *pci)
     }
 
     struct usb_hc *hc = &controllers[controller_count];
-    u8 *lists = (u8 *)(((u64)td_lists + 63) & ~63UL);
+    uint8_t *lists = (uint8_t *)(((uint64_t)td_lists + 63) & ~63UL);
     hc->pci = pci;
-    hc->tds = (struct usb_td *)(lists + (u64)controller_count * 32 * sizeof(struct usb_td));
+    hc->tds = (struct usb_td *)(lists + (uint64_t)controller_count * 32 * sizeof(struct usb_td));
     controller_count++;
 
     pcie_enable(pci, PCIE_CONTROL_MEM | PCIE_CONTROL_MASTER);
     pcie_bar_write(pci, 0, USB_REG_CMD, USB_CMD_RESET);
-    pcie_bar_write(pci, 0, USB_REG_TDLIST, (u64)hc->tds);
+    pcie_bar_write(pci, 0, USB_REG_TDLIST, (uint64_t)hc->tds);
     pcie_bar_write(pci, 0, USB_REG_CMD, USB_CMD_RUN);
 
-    u64 cap = pcie_bar_read(pci, 0, USB_REG_CAP);
+    uint64_t cap = pcie_bar_read(pci, 0, USB_REG_CAP);
     hc->ports = (int)(cap & 0xFF);
     fw_printf("[USB] controller at 00:%02x.%u, %d ports, v%lu\n", pci->dev, pci->fn, hc->ports, cap >> 32);
 

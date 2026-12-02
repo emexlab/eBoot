@@ -36,7 +36,7 @@ static const char *exception_names[] = {
     "pointer authentication",
 };
 
-static const char *exception_str_for_code(u64 code)
+static const char *exception_str_for_code(uint64_t code)
 {
     if(exception_str != NULL)
     {
@@ -50,14 +50,14 @@ static const char *exception_str_for_code(u64 code)
 }
 
 static void exception_putreg(const char *name,
-                             u64 value)
+                             uint64_t value)
 {
     fw_printf("%s: 0x%lx (%lu)\n", name, value, value);
 }
 
 void exception_handler(struct fw_frame *frame)
 {
-    u64 code = fw_cr_read(FW_CR_CREXC);
+    uint64_t code = fw_cr_read(FW_CR_CREXC);
 
     fw_printf("\n-- panic --\nexception code: 0x%lx\n", code);
     fw_printf("reason: %s\n\n", exception_str_for_code(code));
@@ -83,14 +83,14 @@ void exception_handler(struct fw_frame *frame)
 
     interrupt_unregister_all();
 
-    frame->pc = (u64)fw_hang;
+    frame->pc = (uint64_t)fw_hang;
     fw_cr_write(FW_CR_CREXC, 0);
 }
 
 void panic(const char *why)
 {
     exception_str = why;
-    u64 zero = 0;
+    uint64_t zero = 0;
     __asm__ __volatile__("div %0, %0" : "+r"(zero) : : "memory");
     fw_hang();
 }
