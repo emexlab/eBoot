@@ -23,6 +23,8 @@
 #ifndef EBOOT_LOADER_IMG4_H
 #define EBOOT_LOADER_IMG4_H
 
+#include <config.h>
+#include <export.h>
 #include <loader/x509.h>
 
 #define IMG4_DIGEST_SIZE        64
@@ -87,6 +89,10 @@ struct img4_image {
     struct img4_kbag kbags[IMG4_MAX_KBAGS];
     int kbag_count;
 };
+
+#if __eBootSource__
+EBOOT_EXPORT extern struct img4_root img4_root_master;
+#endif /* __eBootSource__ */
 
 int img4_verify(const uint8_t *file, size_t size, const char *type, const struct img4_root *root, const struct img4_device *device, struct img4_image *image);
 const char *img4_error(int error);

@@ -487,12 +487,7 @@ EBOOT_EXPORT bool eboot_load_img4(const struct e64_boot_info *info,
         return false;
     }
 
-    struct img4_root root = {
-        .public_key = img4_root_public_key,
-        .subject = img4_root_subject,
-        .subject_size = sizeof(img4_root_subject),
-    };
-    err = img4_verify((const uint8_t *)at, size, type, &root, &img4_this_device, image);
+    err = img4_verify((const uint8_t *)at, size, type, &img4_root_master, &img4_this_device, image);
     if(err != IMG4_OK)
     {
         fw_printf("[%T] '%s' %s, not showing it\n", img4_error(err));
@@ -559,13 +554,8 @@ static int recovery_command(const char *command,
             return -1;
         }
 
-        struct img4_root root = {
-            .public_key = img4_root_public_key,
-            .subject = img4_root_subject,
-            .subject_size = sizeof(img4_root_subject),
-        };
         struct img4_image image;
-        int err = img4_verify(upload, size, "logo", &root, &img4_this_device, &image);
+        int err = img4_verify(upload, size, "logo", &img4_root_master, &img4_this_device, &image);
 
         if(err != IMG4_OK)
         {
@@ -596,13 +586,8 @@ static int recovery_command(const char *command,
             return -1;
         }
 
-        struct img4_root root = {
-            .public_key = img4_root_public_key,
-            .subject = img4_root_subject,
-            .subject_size = sizeof(img4_root_subject),
-        };
         struct img4_image image;
-        int err = img4_verify(upload, size, EBOOT_LOADER_IMAGE_KCACHE_TYPE, &root, &img4_this_device, &image);
+        int err = img4_verify(upload, size, EBOOT_LOADER_IMAGE_KCACHE_TYPE, &img4_root_master, &img4_this_device, &image);
         if(err != IMG4_OK)
         {
             fw_printf("[%T] kernelcache rejected: %s\n", img4_error(err));
@@ -656,13 +641,8 @@ static int recovery_command(const char *command,
             return -1;
         }
 
-        struct img4_root root = {
-            .public_key = img4_root_public_key,
-            .subject = img4_root_subject,
-            .subject_size = sizeof(img4_root_subject),
-        };
         struct img4_image image;
-        int err = img4_verify(upload, size, "rdsk", &root, &img4_this_device, &image);
+        int err = img4_verify(upload, size, "rdsk", &img4_root_master, &img4_this_device, &image);
         if(err != IMG4_OK)
         {
             fw_printf("[%T] ramdisk rejected: %s\n", img4_error(err));
@@ -1048,13 +1028,8 @@ void llb_main(struct e64_boot_info *info)
             continue;
         }
 
-        struct img4_root root = {
-            .public_key = img4_root_public_key,
-            .subject = img4_root_subject,
-            .subject_size = sizeof(img4_root_subject),
-        };
         struct img4_image ebec_image;
-        int err = img4_verify((const uint8_t *)dfu_load, dfu_size, "ebec", &root, &img4_this_device, &ebec_image);
+        int err = img4_verify((const uint8_t *)dfu_load, dfu_size, "ebec", &img4_root_master, &img4_this_device, &ebec_image);
         if(err != IMG4_OK)
         {
             fw_printf("[%T] DFU eBEC signature invalid: %s\n", img4_error(err));
@@ -1136,13 +1111,8 @@ void securerom_main(void)
             continue;
         }
 
-        struct img4_root root = {
-            .public_key = img4_root_public_key,
-            .subject = img4_root_subject,
-            .subject_size = sizeof(img4_root_subject),
-        };
         struct img4_image ebss_image;
-        int err = img4_verify((const uint8_t *)dfu_load, dfu_size, "ebss", &root, &img4_this_device, &ebss_image);
+        int err = img4_verify((const uint8_t *)dfu_load, dfu_size, "ebss", &img4_root_master, &img4_this_device, &ebss_image);
         if(err != IMG4_OK)
         {
             fw_printf("[%T] DFU eBSS signature invalid: %s\n", img4_error(err));

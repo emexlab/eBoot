@@ -20,8 +20,20 @@
  * See LICENSE for the full license terms.
  */
 
+#include <config.h>
 #include <loader/img4.h>
 #include <loader/monocypher-ed25519.h>
+#if __eBootSource__
+#include <loader/img4_root.h>
+#endif /* __eBootSource__ */
+
+#if __eBootSource__
+struct img4_root img4_root_master = {
+    .public_key = img4_root_public_key,
+    .subject = img4_root_subject,
+    .subject_size = sizeof(img4_root_subject),
+};
+#endif /* __eBootSource__ */
 
 struct img4_device img4_this_device = {
     .chip = IMG4_CHIP,
