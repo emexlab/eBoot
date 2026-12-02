@@ -1,0 +1,151 @@
+/*
+ * SPDX-License-Identifier: LicenseRef-EPSL-1.2
+ *
+ * Copyright (C) 2026 emexlab
+ *
+ * This file is part of emexOS.
+ *
+ * Licensed under the emexLabs Public Source License, version 1.2
+ * (EPSL 1.2).
+ *
+ * Private use and modification are permitted under the license.
+ * Redistribution of source or binaries, modified or unmodified,
+ * requires prior written permission from emexLabs.
+ *
+ * External deployment is subject to the source-availability
+ * requirements and other conditions of the license.
+ *
+ * Provided "AS IS", without warranty, to the extent permitted by law.
+ *
+ * See LICENSE for the full license terms.
+ */
+
+#include <loader/loader.h>
+#include <io/disk.h>
+#include <display.h>
+
+extern int verbose;
+
+extern const uint64_t __eboot_end[] __attribute__((visibility("hidden")));
+
+static uint64_t img4_load_cursor = 0;
+
+bool loader_open_disk(uint64_t boot_device,
+                      uint64_t boot_port,
+                      struct disk *disk)
+{
+    if(disk == NULL)
+    {
+        /* we are on a secure bootloader, we gotta fail */
+        return false;
+    }
+    memset(disk, 0, sizeof(struct disk));
+
+    int err;
+    err = disk_open(disk, boot_device, boot_port);
+    if(err != DISK_OK)
+    {
+        if(verbose)
+        {
+            fw_printf(err == DISK_ERR_KIND ? "[%T] eBoot reads SATA disks only\n" : "[eBoot] the boot disk is not there\n");
+        }
+        return false;
+    }
+
+    return true;
+}
+
+bool loader_open_volume(struct disk *disk,
+                        uint64_t partition_lba,
+                        struct fat_volume *boot_volume)
+{
+    if(disk == NULL || boot_volume == NULL)
+    {
+        /* we are on a secure bootloader, we gotta fail */
+        return false;
+    }
+    memset(boot_volume, 0, sizeof(struct fat_volume));
+
+    int err;
+    err = fat_mount_at(boot_volume, disk_read, disk, partition_lba);
+    if(err != FAT_OK)
+    {
+        if(verbose)
+        {
+            fw_printf("[%T] the ESP has no FAT file system\n");
+        }
+        return false;
+    }
+
+    return true;
+}
+
+int loader_load_img4(struct fat_volume *boot_volume,
+                     const char *path,
+                     const char *type,
+                     struct img4_image *image)
+{
+    if(boot_volume == NULL)
+    {
+        return IMG4_ERR_FORMAT;
+    }
+
+    /* dynaically setting img4 start bound */
+    if(img4_load_cursor == 0)
+    {
+        img4_load_cursor = ((uint64_t)__eboot_end + 0x1FFF) & ~0x1FFFUL;
+    }
+
+    /*
+     * since we don't use info, we need to get the
+     * fb DMA bounds directly from MMIO from the GPU.
+     */
+    uint64_t fb_base = 0;
+    display_get_fb(&fb_base, NULL);
+    uint64_t at = img4_load_cursor;
+    uint64_t end = fb_base > at ? fb_base : fw_ram_end();
+    if(end <= at)
+    {
+        fw_printf("[%T] there is no memory to load img4 at '%s'\n", path);
+        return IMG4_ERR_FORMAT;
+    }
+
+    uint64_t size;
+    int err;
+    err = fat_load(boot_volume, path, (void *)at, end - at, &size);
+    if(err != FAT_OK)
+    {
+        if(err != FAT_ERR_NOT_FOUND || verbose)
+        {
+            if(err == FAT_ERR_NOT_FOUND)
+            {
+                fw_printf("[%T] no '%s' on the ESP\n");
+            }
+            else
+            {
+                fw_printf("[%T] '%s' could not be read\n");
+            }
+        }
+        return IMG4_ERR_FORMAT;
+    }
+
+    err = img4_verify((const uint8_t *)at, size, type, &img4_root_master, &img4_this_device, image);
+    if(err != IMG4_OK)
+    {
+        fw_printf("[%T] '%s' %s, not showing it\n", img4_error(err));
+        return IMG4_ERR_FORMAT;
+    }
+
+    img4_load_cursor = (at + size + 0x1FFF) & ~0x1FFFUL;
+    if(verbose)
+    {
+        fw_printf("[%T] loaded '%s' (codesignature valid) at %p - %p\n", path, at, at + size);
+    }
+
+    return err;
+}
+
+uint64_t *loader_get_cursor_ptr(void)
+{
+    return &img4_load_cursor;
+}

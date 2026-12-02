@@ -55,5 +55,6 @@ extern unsigned char iso_font[256 * 16];
 extern const uint8_t la_logo[440], emex_logo[440];
 
 int display_init(void);
+void display_get_fb(uint64_t *fb_base, uint64_t *fb_size);
 
 #endif /* EBOOT_DISPLAY_H */

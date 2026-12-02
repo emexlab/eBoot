@@ -170,10 +170,6 @@ static void try_disk(struct blkdev *d,
                 return;
             }
 
-            fw_printf("[%T] loaded %s: ", path);
-            fw_put_size(size);
-            fw_printf(" to 0x%lx\n", load);
-
             /* lets hope that it is valid */
             struct img4_image image;
             err = img4_verify((const uint8_t *)load, size, type, &img4_root_master, &img4_this_device, &image);
@@ -190,7 +186,7 @@ static void try_disk(struct blkdev *d,
             name[name_size] = 0;
             memmove((void *)load, image.data, image.size);
             size = image.size;
-            fw_printf("[%T] '%s' is validly signed by vendor\n", name);
+            fw_printf("[%T] loaded '%s' (codesignature valid) at %p - %p\n", path, load, load + image.size);
 
             fw_memset(&boot_info, 0, sizeof(boot_info));
             boot_info.magic = E64BOOT_INFO_MAGIC;
@@ -288,7 +284,6 @@ void fw_boot_main(uint64_t load,
 #if __SecureROM__
         try_disk(blk_get(i), EBOOT_LOADER_IMAGE_LLB_PATH, EBOOT_LOADER_IMAGE_LLB_TYPE, load, end);
 #elif __LLB__
-        fw_printf("[%T] am trying bro\n");
         try_disk(blk_get(i), EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE, load, end);
 #endif /* __SecureROM__ */
     }

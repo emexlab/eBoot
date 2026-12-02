@@ -27,6 +27,7 @@
 #include <fw.h>
 #include <config.h>
 #include <logo.h>
+#include <loader/loader.h>
 #include <loader/image.h>
 #include <loader/img4.h>
 #include <loader/img4_root.h>
@@ -413,94 +414,12 @@ static void relocate_self(void)
     uint64_t base = (uint64_t)(uintptr_t)_start;
     for(const uint64_t *r = __rela_dyn_start; r + 3 <= __rela_dyn_end; r += 3)
     {
-        if((r[1] & 0xFFFFFFFF) == 10) /* R_EMEX64_RELATIVE */
+        if((r[1] & 0xFFFFFFFF) == 10)   /* R_EMEX64_RELATIVE */
         {
             *(volatile uint64_t *)(base + r[0]) = base + r[2];
         }
     }
 }
-
-#if !__eBSS__ && !__eBEC__
-
-static struct disk disk = { 0 };
-static struct fat_volume esp = { 0 };
-
-static bool eboot_open_disk(const struct e64_boot_info *info)
-{
-    int err;
-    err = disk_open(&disk, info->boot_device, info->boot_port);
-    if(err != DISK_OK)
-    {
-        if(verbose)
-        {
-            fw_printf(err == DISK_ERR_KIND ? "[%T] eBoot reads SATA disks only\n" : "[eBoot] the boot disk is not there\n");
-        }
-        return false;
-    }
-    err = fat_mount_at(&esp, disk_read, &disk, info->partition_lba);
-    if(err != FAT_OK)
-    {
-        fw_printf("[%T] the ESP has no FAT file system\n");
-        return false;
-    }
-
-    return true;
-}
-
-static uint64_t img4_load_cursor;
-
-EBOOT_EXPORT bool eboot_load_img4(const struct e64_boot_info *info,
-                                  struct img4_image *image,
-                                  const char *path,
-                                  const char *type)
-{
-    int err;
-    uint64_t size;
-    if(img4_load_cursor == 0)
-    {
-        img4_load_cursor = ((uint64_t)__eboot_end + 0x1FFF) & ~0x1FFFUL;
-    }
-    uint64_t at = img4_load_cursor;
-    uint64_t end = info->fb_base > at ? info->fb_base : info->memory_size;
-    if(end <= at)
-    {
-        fw_printf("[%T] there is no memory to load img4 at '%s'\n", path);
-        return false;
-    }
-    err = fat_load(&esp, path, (void *)at, end - at, &size);
-    if(err != FAT_OK)
-    {
-        if(err != FAT_ERR_NOT_FOUND || verbose)
-        {
-            if(err == FAT_ERR_NOT_FOUND)
-            {
-                fw_printf("[%T] no '%s' on the ESP\n");
-            }
-            else
-            {
-                fw_printf("[%T] '%s' could not be read\n");
-            }
-        }
-        return false;
-    }
-
-    err = img4_verify((const uint8_t *)at, size, type, &img4_root_master, &img4_this_device, image);
-    if(err != IMG4_OK)
-    {
-        fw_printf("[%T] '%s' %s, not showing it\n", img4_error(err));
-        return false;
-    }
-
-    img4_load_cursor = (at + size + 0x1FFF) & ~0x1FFFUL;
-    if(verbose)
-    {
-        fw_printf("[%T] loaded '%s' (codesignature valid) at %p - %p\n", path, at, at + size);
-    }
-
-    return true;
-}
-
-#endif /* !__eBSS__ && !__eBEC__ */
 
 #endif /* !__SecureROM__ */
 
@@ -731,8 +650,15 @@ void eboot_main(struct e64_boot_info *info)
     elf_symtab_add_image(&symtab, &eboot_img);
 
 #if __eBoot__
-    /* first open the boot disk*/
-    if(!eboot_open_disk(info))
+    /* first open the boot disk */
+    static struct disk boot_disk;
+    if(!loader_open_disk(info->boot_device, info->boot_port, &boot_disk))
+    {
+        goto fail;
+    }
+
+    static struct fat_volume boot_volume;
+    if(!loader_open_volume(&boot_disk, info->partition_lba, &boot_volume))
     {
         goto fail;
     }
@@ -745,8 +671,8 @@ void eboot_main(struct e64_boot_info *info)
     {
         fw_printf("[%T] loading img4 payloads\n");
     }
-    if(!eboot_load_img4(info, &logo_image, EBOOT_LOADER_IMAGE_LOGO_PATH, EBOOT_LOADER_IMAGE_LOGO_TYPE) ||
-       !eboot_load_img4(info, &kernelcache_image, EBOOT_LOADER_IMAGE_KCACHE_PATH, EBOOT_LOADER_IMAGE_KCACHE_TYPE))
+    if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_LOGO_PATH, EBOOT_LOADER_IMAGE_LOGO_TYPE, &logo_image) != IMG4_OK ||
+       loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_KCACHE_PATH, EBOOT_LOADER_IMAGE_KCACHE_TYPE, &kernelcache_image) != IMG4_OK)
     {
         goto fail;
     }
@@ -775,10 +701,11 @@ void eboot_main(struct e64_boot_info *info)
         fw_printf("[%T] relocating kernelcache\n");
     }
 
-    uint64_t mem_limit = info->fb_base > img4_load_cursor ? info->fb_base : info->memory_size;
+    uint64_t *loader_img4_cursor = loader_get_cursor_ptr();
+    uint64_t mem_limit = info->fb_base > *loader_img4_cursor ? info->fb_base : info->memory_size;
     elf_image_t kernel_img;
     const char *missing_sym = 0;
-    const char *reloc_err = elfreloc_load_ex(kernelcache_image.data, kernelcache_image.size, &img4_load_cursor, mem_limit, &symtab, &kernel_img, &missing_sym);
+    const char *reloc_err = elfreloc_load_ex(kernelcache_image.data, kernelcache_image.size, loader_img4_cursor, mem_limit, &symtab, &kernel_img, &missing_sym);
     if(reloc_err != 0)
     {
         fw_printf("[%T] failed to relocate kernelcache: %s (%s)\n", reloc_err, missing_sym);
@@ -975,8 +902,18 @@ void llb_main(struct e64_boot_info *info)
     }
 
 #if __LLB__
-    /* first open the boot disk*/
-    if(!eboot_open_disk(info))
+    /* first override the base with dram_base */
+    *loader_get_cursor_ptr() = dram_base;
+
+    /* first open the boot disk */
+    static struct disk boot_disk;
+    if(!loader_open_disk(info->boot_device, info->boot_port, &boot_disk))
+    {
+        goto fail;
+    }
+
+    static struct fat_volume boot_volume;
+    if(!loader_open_volume(&boot_disk, info->partition_lba, &boot_volume))
     {
         goto fail;
     }
@@ -987,7 +924,7 @@ void llb_main(struct e64_boot_info *info)
     }
 
     struct img4_image eboot_image;
-    if(!eboot_load_img4(info, &eboot_image, EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE))
+    if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE,  &eboot_image) != IMG4_OK)
     {
         goto fail;
     }

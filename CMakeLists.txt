@@ -273,7 +273,7 @@ set(COMMON_BOOT_SOURCES
     "${IMG4_ROOT_HEADER}"
 )
 
-add_executable(llb.elf ${COMMON_BOOT_SOURCES})
+add_executable(llb.elf ${COMMON_BOOT_SOURCES} src/loader/loader.c)
 add_dependencies(llb.elf version_header)
 set_target_properties(llb.elf PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
@@ -321,7 +321,7 @@ add_custom_command(
 )
 
 # eBoot
-add_executable(eboot.elf ${COMMON_BOOT_SOURCES} src/elfreloc.c)
+add_executable(eboot.elf ${COMMON_BOOT_SOURCES} src/elfreloc.c src/loader/loader.c)
 add_dependencies(eboot.elf version_header)
 set_target_properties(eboot.elf PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"

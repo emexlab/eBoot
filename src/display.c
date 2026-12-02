@@ -27,6 +27,51 @@
 #include <display.h>
 #include <build_version.h>
 
+static uint64_t __display_cfg = 0;
+uint64_t display_get_cfg(void)
+{
+    if(__display_cfg != 0)
+    {
+        return __display_cfg;
+    }
+
+    if((mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_ID) & 0xFFFFFFFF) != PCIE_RC_ID_MAGIC)
+    {
+        return 0;
+    }
+
+    uint64_t ecam = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_ECAM_BASE);
+    for(uint64_t dev = 0; dev < 32; dev++)
+    {
+        uint64_t cfg = ecam + (dev << 16);
+        if((mmio_read64(cfg + PCIE_CFG_ID) & 0xFFFFFFFF) == GPU_PCI_ID)
+        {
+            __display_cfg = cfg;
+            return cfg;
+        }
+    }
+
+    return 0;
+}
+
+static uint64_t __display_bar = 0;
+uint64_t display_get_bar(void)
+{
+    if(__display_bar != 0)
+    {
+        return __display_bar;
+    }
+
+    uint64_t cfg = display_get_cfg();
+    if(!cfg)
+    {
+        return 0;
+    }
+
+    __display_bar = mmio_read64(cfg + PCIE_CFG_BAR(0));
+    return __display_bar;
+}
+
 int display_init(void)
 {
     /* are we looking at PCIe Root Complex? >~< */
@@ -36,22 +81,13 @@ int display_init(void)
         return 0;
     }
 
-    uint64_t ecam = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_ECAM_BASE);
-    uint64_t cfg = 0;
-    for(uint64_t dev = 0; dev < 32; dev++)
-    {
-        if((mmio_read64(ecam + (dev << 16) + PCIE_CFG_ID) & 0xFFFFFFFF) == GPU_PCI_ID)
-        {
-            cfg = ecam + (dev << 16);
-            break;
-        }
-    }
+    uint64_t cfg = display_get_cfg();
     if(cfg == 0)
     {
         return 0;
     }
 
-    uint64_t bar = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_MMIO_BASE) + mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_MMIO_SIZE) - mmio_read64(cfg + PCIE_CFG_BAR_SIZE(0));
+    uint64_t bar = display_get_bar();
     mmio_write64(cfg + PCIE_CFG_BAR(0), bar);
     mmio_write64(cfg + PCIE_CFG_CONTROL, PCIE_CONTROL_MEM | PCIE_CONTROL_MASTER);
     display_bar = bar;
@@ -88,4 +124,23 @@ int display_init(void)
     gui_width = (uint16_t)width;
     gui_height = (uint16_t)height;
     return 1;
+}
+
+void display_get_fb(uint64_t *fb_base,
+                    uint64_t *fb_size)
+{
+    uint64_t display_bar = display_get_bar();
+    if(display_bar == 0)
+    {
+        return;
+    }
+
+    if(fb_base)
+    {
+        *fb_base = display_bar ? mmio_read64(display_bar + GPU_SCAN_BASE) : 0;
+    }
+    if(fb_size)
+    {
+        *fb_size = display_bar ? mmio_read64(display_bar + GPU_SCAN_STRIDE) * mmio_read64(display_bar + GPU_SCAN_HEIGHT) : 0;
+    }
 }
