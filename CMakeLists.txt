@@ -110,6 +110,8 @@ set(FIRMWARE_VERSION_INPUTS
     src/io/uart.c
     src/io/sata.c
     src/fs/fat.c
+    src/fs/ext4.c
+    src/fs/universal.c
     src/boot.c
     src/display.c
     src/elfreloc.c
@@ -206,6 +208,8 @@ set(SECUREROM_SOURCES
     src/io/usbms.c
     src/io/udc.c
     src/fs/fat.c
+    src/fs/ext4.c
+    src/fs/universal.c
     src/boot.c
     src/exc.c
     src/fwlib.c
@@ -256,6 +260,8 @@ set(COMMON_BOOT_SOURCES
     src/io/usb.c
     src/io/usbms.c
     src/fs/fat.c
+    src/fs/ext4.c
+    src/fs/universal.c
     src/display.c
     src/exc.c
     src/fwlib.c

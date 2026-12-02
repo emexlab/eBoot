@@ -20,8 +20,8 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef FAT_H
-#define FAT_H
+#ifndef FS_FAT_H
+#define FS_FAT_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -58,4 +58,4 @@ int fat_mount_at(struct fat_volume *volume, fat_read_fn read, void *context, uin
 int fat_size(struct fat_volume *volume, const char *path, uint64_t *size);
 int fat_load(struct fat_volume *volume, const char *path, void *buffer, uint64_t room, uint64_t *size);
 
-#endif /* FAT_H */
+#endif /* FS_FAT_H */
