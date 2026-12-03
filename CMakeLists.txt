@@ -113,7 +113,6 @@ set(FIRMWARE_VERSION_INPUTS
     src/fs/fat.c
     src/fs/ext4.c
     src/fs/universal.c
-    src/boot.c
     src/display.c
     src/exc.c
     src/fwlib.c
@@ -212,7 +211,6 @@ set(SECUREROM_SOURCES
     src/fs/fat.c
     src/fs/ext4.c
     src/fs/universal.c
-    src/boot.c
     src/exc.c
     src/fwlib.c
     src/interrupt.c

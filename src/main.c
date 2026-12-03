@@ -35,6 +35,10 @@
 #include <io/disk.h>
 #include <io/uart.h>
 #include <io/pcie.h>
+#include <io/blk.h>
+#include <io/nvme.h>
+#include <io/sata.h>
+#include <io/usb.h>
 #include <fs/fat.h>
 #include <export.h>
 #include <build_version.h>
@@ -1026,9 +1030,97 @@ void securerom_main(void)
         return;
     }
 
-    /* lets boot baby */
-    void securerom_boot_main(void);
-    securerom_boot_main();
+    /* bring PCIe controller to life */
+    if(pcie_init() <= 0)
+    {
+        return;
+    }
+
+    /* each driver registers their block device */
+    nvme_init();
+    sata_init();
+    usb_init();
+
+    /*
+     * calculating load address of the LLB image
+     * and __bss_end is perfect for this purpose
+     * since the bss section of the SecureROM
+     * lives in SRAM.
+     */
+    uintptr_t load = ((uint64_t)__bss_end + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
+
+    /* before doing anything we place the loader at our beloved address */
+    *loader_get_cursor_ptr() = load;
+
+    /* trying to boot from each block device */
+    uint64_t blkc = blk_count();
+    for(uint64_t i = 0; i < blkc; i++)
+    {
+        struct blkdev *d = blk_get(i);
+        if(d == NULL)
+        {
+            continue;
+        }
+
+        /* finally the modern loader */
+        struct disk disk;
+        if(!loader_open_disk(d->target.device, d->target.port, &disk))
+        {
+            return;
+        }
+
+        /* trying to boot from each partition of the block device */
+        for(uint32_t i = 0; i < BLK_MAX_PARTITIONS && d->target.partitions[i].sectors > 0; i++)
+        {
+            uint64_t part_lba = d->target.partitions[i].lba;
+            uint64_t part_sectors = d->target.partitions[i].sectors;
+
+            /* the part where we mount the boot volume */
+            struct universal_fs_volume boot_volume;
+            if(!loader_open_volume(&disk, part_lba, &boot_volume))
+            {
+                continue;
+            }
+
+            /* we gotta get the LLB (LowLevelBootloader) */
+            struct img4_image llb_image;
+            if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_LLB_PATH, EBOOT_LOADER_IMAGE_LLB_TYPE, &llb_image) != IMG4_OK)
+            {
+                return;
+            }
+
+            /* booting into LLB */
+            struct e64_boot_info boot_info;
+            char name[sizeof(boot_info.name)];
+            uint64_t name_size = llb_image.description_size < sizeof(name) - 1 ? llb_image.description_size : sizeof(name) - 1;
+            memcpy(name, llb_image.description, name_size);
+            name[name_size] = 0;
+
+            /* moving LLB back to load (forget the img4 container) */
+            memmove((void *)load, llb_image.data, llb_image.size);
+
+            memset(&boot_info, 0, sizeof(boot_info));
+            boot_info.magic = E64BOOT_INFO_MAGIC;
+            boot_info.version = E64BOOT_INFO_VERSION;
+            boot_info.memory_size = mmio_read64(EMEX64_MC_REG_SIZE);
+            boot_info.cores = (mmio_read64(EMEX64_APIC_REG_VERSION) >> 8) & 0xFF;
+            boot_info.firmware_end = (uint64_t)__bss_end;
+            boot_info.image_start = load;
+            boot_info.image_end = load + llb_image.size;
+            boot_info.boot_device = d->target.device;
+            boot_info.boot_port = d->target.port;
+            boot_info.partition_lba = part_lba;
+            boot_info.partition_sectors = part_sectors;
+            memcpy(boot_info.name, name, sizeof(name));
+            nvram_read_boot_args(boot_info.cmdline, sizeof(boot_info.cmdline));
+
+            fw_printf("[%T] jumping to 0x%lx\n", load);
+            fw_jump(load, &boot_info);
+        }
+    }
+
+    /* ouweeeeee */
+    fw_printf("[%T] no bootable disk found, fallback into DFU download mode\n");
 
     /* DFU download mode */
     for(;;)
