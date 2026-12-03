@@ -160,11 +160,7 @@ void fw_boot_main(uint64_t load,
     /* trying to boot from each block device */
     for(int i = 0; i < blk_count(); i++)
     {
-#if __SecureROM__
         try_disk(blk_get(i), EBOOT_LOADER_IMAGE_LLB_PATH, EBOOT_LOADER_IMAGE_LLB_TYPE, load, end);
-#elif __LLB__
-        try_disk(blk_get(i), EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE, load, end);
-#endif /* __SecureROM__ */
     }
 
     /* ouweeeeee */
