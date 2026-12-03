@@ -35,7 +35,7 @@ uint64_t display_bar;
 
 static put_fn putc_fn = uart_putc;
 
-void fw_putc(int c)
+void putc(int c)
 {
     if(putc_fn == NULL)
     {
@@ -44,11 +44,11 @@ void fw_putc(int c)
     putc_fn(c);
 }
 
-void fw_puts(const char *s)
+void puts(const char *s)
 {
     while(*s)
     {
-        fw_putc(*s++);
+        putc(*s++);
     }
 }
 

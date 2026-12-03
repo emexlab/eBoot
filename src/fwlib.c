@@ -37,16 +37,16 @@ static void out_str(const char *s,
     {
         for(; width > len; width--)
         {
-            fw_putc(' ');
+            putc(' ');
         }
     }
     while(*s)
     {
-        fw_putc(*s++);
+        putc(*s++);
     }
     for(; left && width > len; width--)
     {
-        fw_putc(' ');
+        putc(' ');
     }
 }
 
@@ -95,7 +95,7 @@ void fw_vprintf(const char *fmt,
 
         if(*fmt != '%')
         {
-            fw_putc(*fmt);
+            putc(*fmt);
             continue;
         }
         fmt++;
@@ -131,12 +131,12 @@ void fw_vprintf(const char *fmt,
                 out_num(lng ? va_arg(ap, unsigned long) : va_arg(ap, unsigned int), 16, 0, width, zero, left);
                 break;
             case 'p':
-                fw_putc('0');
-                fw_putc('x');
+                putc('0');
+                putc('x');
                 out_num((uint64_t)va_arg(ap, void *), 16, 0, width, zero, left);
                 break;
             case 'c':
-                fw_putc(va_arg(ap, int));
+                putc(va_arg(ap, int));
                 break;
             case 's':
             {
@@ -160,11 +160,11 @@ void fw_vprintf(const char *fmt,
                 #endif /* __SecureROM__ */
                 break;
             case '%':
-                fw_putc('%');
+                putc('%');
                 break;
             default:
-                fw_putc('%');
-                fw_putc(*fmt);
+                putc('%');
+                putc(*fmt);
                 break;
         }
     }
@@ -189,21 +189,6 @@ void fw_put_size(uint64_t bytes)
         u++;
     }
     fw_printf("%lu %s", bytes, units[u]);
-}
-
-int fw_memcmp(const void *a,
-              const void *b,
-              uint64_t len)
-{
-    const uint8_t *p = a, *q = b;
-    for(; len; len--, p++, q++)
-    {
-        if(*p != *q)
-        {
-            return *p - *q;
-        }
-    }
-    return 0;
 }
 
 static uint32_t crc_table[256];

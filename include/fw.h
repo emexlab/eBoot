@@ -129,8 +129,8 @@ EBOOT_EXPORT int memcmp(const void *a, const void *b, uint64_t len);
 EBOOT_EXPORT int strncmp(const char *s1, const char *s2, size_t n);
 
 /* put.c */
-EBOOT_EXPORT void fw_putc(int c);
-EBOOT_EXPORT void fw_puts(const char *s);
+EBOOT_EXPORT void putc(int c);
+EBOOT_EXPORT void puts(const char *s);
 
 /* fwlib.c */
 EBOOT_EXPORT void fw_printf(const char *fmt, ...);
