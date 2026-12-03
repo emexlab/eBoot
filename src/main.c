@@ -1030,8 +1030,8 @@ void securerom_main(void)
     }
 
     /* lets boot baby */
-    void fw_boot_main(uint64_t load, uint64_t end);
-    fw_boot_main((uint64_t)__bss_end, fw_ram_end());
+    void securerom_boot_main(void);
+    securerom_boot_main();
 
     /* DFU download mode */
     for(;;)
