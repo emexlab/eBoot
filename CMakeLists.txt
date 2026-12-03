@@ -285,12 +285,12 @@ add_executable(llb.elf ${COMMON_BOOT_SOURCES} src/loader/loader.c)
 add_dependencies(llb.elf version_header)
 set_target_properties(llb.elf PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
-    LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
+    LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/ld/llb.ld"
 )
 target_include_directories(llb.elf PRIVATE ${COMMON_INCLUDE_DIRS})
 target_compile_definitions(llb.elf PRIVATE __LLB__ ${STYLE_DEFINES})
 target_compile_options(llb.elf PRIVATE ${EMEX64_PIE_CFLAGS})
-target_link_options(llb.elf PRIVATE -pie -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld")
+target_link_options(llb.elf PRIVATE -pie -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/llb.ld")
 target_link_libraries(llb.elf PRIVATE "${EMEX64_RT_LIB}")
 
 set(LLB_BIN  "${BIN_DIR}/llb.bin")
@@ -309,12 +309,12 @@ add_executable(ebss.elf ${COMMON_BOOT_SOURCES} src/io/udc.c src/nvram.c)
 add_dependencies(ebss.elf version_header)
 set_target_properties(ebss.elf PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
-    LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
+    LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/ld/llb.ld"
 )
 target_include_directories(ebss.elf PRIVATE ${COMMON_INCLUDE_DIRS})
 target_compile_definitions(ebss.elf PRIVATE __eBSS__ ${STYLE_DEFINES})
 target_compile_options(ebss.elf PRIVATE ${EMEX64_PIE_CFLAGS})
-target_link_options(ebss.elf PRIVATE -pie -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld")
+target_link_options(ebss.elf PRIVATE -pie -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/llb.ld")
 target_link_libraries(ebss.elf PRIVATE "${EMEX64_RT_LIB}")
 
 set(EBSS_BIN  "${BIN_DIR}/ebss.bin")
