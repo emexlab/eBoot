@@ -225,6 +225,7 @@ set(SECUREROM_SOURCES
     src/loader/monocypher-ed25519.c
     src/loader/monocypher.c
     src/loader/x509.c
+    src/loader/loader.c
     "${IMG4_ROOT_HEADER}"
 )
 

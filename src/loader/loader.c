@@ -22,7 +22,10 @@
 
 #include <loader/loader.h>
 #include <io/disk.h>
+#include <config.h>
+#if !__SecureROM__
 #include <display.h>
+#endif /* !__SecureROM__ */
 
 extern int verbose;
 
@@ -101,7 +104,9 @@ int loader_load_img4(struct universal_fs_volume *boot_volume,
      * fb DMA bounds directly from MMIO from the GPU.
      */
     uint64_t fb_base = 0;
+#if !__SecureROM__
     display_get_fb(&fb_base, NULL);
+#endif /* !__SecureROM__ */
     uint64_t at = img4_load_cursor;
     uint64_t end = fb_base > at ? fb_base : fw_ram_end();
     if(end <= at)

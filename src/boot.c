@@ -23,6 +23,7 @@
 #include <EmexToolchain/Boot/e64boot.h>
 #include <fw.h>
 #include <config.h>
+#include <loader/loader.h>
 #include <loader/image.h>
 #include <loader/img4.h>
 #include <io/pcie.h>
@@ -32,111 +33,6 @@
 #include <io/usb.h>
 #include <fs/universal.h>
 #include <nvram.h>
-
-static const uint8_t part_type_guid[kUniversalFSTypeCount][16] = {
-    [kUniversalFSTypeEXT4] = {
-        0xAF, 0x3D, 0xC6, 0x0F, 0x83, 0x84, 0x72, 0x47,
-        0x8E, 0x79, 0x3D, 0x69, 0xD8, 0x47, 0x7D, 0xE4,
-    },
-    [kUniversalFSTypeFAT] = {
-        0x28, 0x73, 0x2A, 0xC1, 0x1F, 0xF8, 0xD2, 0x11,
-        0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B,
-    }
-};
-
-#define SECTOR              E64BOOT_SECTOR_SIZE
-#define MAX_ENTRY_BYTES     (64 * 1024)
-
-#define GUI_LINE_HEIGHT     16
-#define GUI_MARGIN          2
-
-#define NVRAM_BASE          (EMEX64_MMIO_BASE + EMEX64_PAGE_SIZE * 11)
-#define NVRAM_BYTES         0x10000UL
-
-static uint8_t sector_buf[SECTOR];
-static uint8_t entry_buf[MAX_ENTRY_BYTES];
-
-extern unsigned short gui_line, gui_column;
-
-static int read_gpt_header(struct blkdev *d,
-                           uint64_t lba,
-                           struct gpt_header *h)
-{
-    int err = d->read(d, lba, 1, sector_buf);
-    if(err)
-    {
-        fw_printf("[%T] %s: reading LBA %lu failed (%s)\n", d->name, lba, d->strerror(d, err));
-        return -1;
-    }
-
-    memcpy(h, sector_buf, sizeof(*h));
-    if((memcmp(h->signature, GPT_SIGNATURE, 8) != 0) &&
-       (h->header_size < GPT_HEADER_SIZE || h->header_size > SECTOR))
-    {
-        return -1;
-    }
-
-    uint32_t want = h->header_crc32;
-    ((struct gpt_header *)sector_buf)->header_crc32 = 0;
-    if(fw_crc32_update(0, sector_buf, h->header_size) != want)
-    {
-        fw_printf("[%T] %s: GPT header at LBA %lu has a bad checksum\n", d->name, lba);
-        return -1;
-    }
-
-    if(h->entry_size < sizeof(struct gpt_entry) ||
-       h->entry_count == 0 ||
-       (uint64_t)h->entry_count * h->entry_size > MAX_ENTRY_BYTES)
-    {
-        fw_printf("[%T] %s: unsupported GPT entry layout\n", d->name);
-        return -1;
-    }
-
-    return 0;
-}
-
-static int read_gpt(struct blkdev *d,
-                    struct gpt_header *h)
-{
-    if(read_gpt_header(d, 1, h) != 0)
-    {
-        if(d->sectors < 2 || read_gpt_header(d, d->sectors - 1, h) != 0)
-        {
-            return -1;
-        }
-        fw_printf("[%T] %s: using the backup GPT\n", d->name);
-    }
-
-    uint64_t bytes = (uint64_t)h->entry_count * h->entry_size;
-    uint64_t sectors = (bytes + SECTOR - 1) / SECTOR;
-    int err = d->read(d, h->entries_lba, sectors, entry_buf);
-    if(err)
-    {
-        fw_printf("[%T] %s: reading the partition table failed (%s)\n", d->name, d->strerror(d, err));
-        return -1;
-    }
-
-    if(fw_crc32_update(0, entry_buf, bytes) != h->entries_crc32)
-    {
-        fw_printf("[%T] %s: partition table has a bad checksum\n", d->name);
-        return -1;
-    }
-
-    return 0;
-}
-
-static int boot_read(void *context,
-                     uint64_t lba,
-                     uint32_t count,
-                     void *buffer)
-{
-    struct blkdev *d = context;
-    if(lba >= d->sectors || count > d->sectors - lba)
-    {
-        return -1;
-    }
-    return d->read(d, lba, count, buffer);
-}
 
 static void try_disk(struct blkdev *d,
                      const char *path,
@@ -149,96 +45,64 @@ static void try_disk(struct blkdev *d,
         return;
     }
 
-    /*
-     * we live in modern times, igaf
-     * about MBR nerds from the 90s
-     * swallow my love for GPT (no
-     * not the chatbot), I bet Skylo
-     * is string searching for GPT
-     * and found this lol, hello
-     * Skylo!
-     */
-    struct gpt_header h;
-    if(read_gpt(d, &h) != 0)
+    /* finally the modern loader */
+    struct disk disk;
+    if(!loader_open_disk(d->target.device, d->target.port, &disk))
     {
-        fw_printf("[%T] %s: no valid GPT\n", d->name);
         return;
     }
 
-    /* now lets try each partition */
-    /* TODO: use modern eBoot disk API */
-    for(uint32_t i = 0; i < h.entry_count; i++)
+    /*
+     * now lets try to boot from each partition,
+     * NVMe coming first since I trust a NVMe NAND
+     * more over some replaceable SATA drive.
+     */
+    for(uint32_t i = 0; i < BLK_MAX_PARTITIONS && d->target.partitions[i].sectors > 0; i++)
     {
-        struct gpt_entry *e = (struct gpt_entry *)(entry_buf + (uint64_t)i * h.entry_size);
-        if(memcmp(e->type_guid, part_type_guid[kUniversalFSTypeEXT4], 16) == 0 ||
-           memcmp(e->type_guid, part_type_guid[kUniversalFSTypeFAT], 16) == 0)
+        uint64_t part_lba = d->target.partitions[i].lba;
+        uint64_t part_sectors = d->target.partitions[i].sectors;
+
+        /* the part where we mount the boot volume */
+        struct universal_fs_volume boot_volume;
+        if(!loader_open_volume(&disk, part_lba, &boot_volume))
         {
-            struct universal_fs_volume boot_volume;
-            uint64_t size;
-            int err;
-
-            if(e->last_lba < e->first_lba ||
-               e->last_lba >= d->sectors ||
-               e->first_lba < h.first_usable_lba ||
-               e->last_lba > h.last_usable_lba)
-            {
-                continue;
-            }
-
-            /* the part where we mount the boot volume */
-            err = universal_fs_mount_at(&boot_volume, boot_read, d, e->first_lba);
-            if(err != UNIVERSAL_FS_OK)
-            {
-                fw_printf("[%T] %s: partition %u mount failed (%d)\n", d->name, i + 1, err);
-                continue;
-            }
-
-            err = universal_fs_load(&boot_volume, path, (void *)load, end - load, &size);
-            if(err != FAT_OK)
-            {
-                fw_printf("[%T] %s: %s not loaded (error %u)\n", d->name, path, (uint32_t)-err);
-                return;
-            }
-
-            /* lets hope that it is valid */
-            struct img4_image image;
-            err = img4_verify((const uint8_t *)load, size, type, &img4_root_master, &img4_this_device, &image);
-            if(err != IMG4_OK)
-            {
-                fw_printf("[%T] %s: %s %s, not booting it\n", d->name, path, img4_error(err));
-                return;
-            }
-
-            struct e64_boot_info boot_info;
-            char name[sizeof(boot_info.name)];
-            uint64_t name_size = image.description_size < sizeof(name) - 1 ? image.description_size : sizeof(name) - 1;
-            memcpy(name, image.description, name_size);
-            name[name_size] = 0;
-            memmove((void *)load, image.data, image.size);
-            size = image.size;
-            fw_printf("[%T] loaded '%s' (codesignature valid) at %p - %p\n", path, load, load + image.size);
-
-            memset(&boot_info, 0, sizeof(boot_info));
-            boot_info.magic = E64BOOT_INFO_MAGIC;
-            boot_info.version = E64BOOT_INFO_VERSION;
-            boot_info.memory_size = mmio_read64(EMEX64_MC_REG_SIZE);
-            boot_info.cores = (mmio_read64(EMEX64_APIC_REG_VERSION) >> 8) & 0xFF;
-            boot_info.firmware_end = (uint64_t)__bss_end;
-            boot_info.image_start = load;
-            boot_info.image_end = load + size;
-            boot_info.boot_device = ((uint64_t)d->kind << 32) | ((uint64_t)d->ctrl->bus << 16) | ((uint64_t)d->ctrl->dev << 8) | d->ctrl->fn;
-            boot_info.boot_port = (uint64_t)d->port;
-            boot_info.partition_lba = e->first_lba;
-            boot_info.partition_sectors = e->last_lba - e->first_lba + 1;
-            memcpy(boot_info.name, name, sizeof(name));
-            nvram_read_boot_args(boot_info.cmdline, sizeof(boot_info.cmdline));
-
-            fw_printf("[%T] jumping to 0x%lx\n", load);
-
-            fw_jump(load, &boot_info);
-
             continue;
         }
+
+        /* lets hope that it is valid */
+        *loader_get_cursor_ptr() = load;
+        struct img4_image image;
+        if(loader_load_img4(&boot_volume, path, type, &image) != IMG4_OK)
+        {
+            return;
+        }
+
+        /* booting into LLB */
+        struct e64_boot_info boot_info;
+        char name[sizeof(boot_info.name)];
+        uint64_t name_size = image.description_size < sizeof(name) - 1 ? image.description_size : sizeof(name) - 1;
+        memcpy(name, image.description, name_size);
+        name[name_size] = 0;
+
+        memmove((void *)load, image.data, image.size);
+
+        memset(&boot_info, 0, sizeof(boot_info));
+        boot_info.magic = E64BOOT_INFO_MAGIC;
+        boot_info.version = E64BOOT_INFO_VERSION;
+        boot_info.memory_size = mmio_read64(EMEX64_MC_REG_SIZE);
+        boot_info.cores = (mmio_read64(EMEX64_APIC_REG_VERSION) >> 8) & 0xFF;
+        boot_info.firmware_end = (uint64_t)__bss_end;
+        boot_info.image_start = load;
+        boot_info.image_end = load + image.size;
+        boot_info.boot_device = d->target.device;
+        boot_info.boot_port = d->target.port;
+        boot_info.partition_lba = part_lba;
+        boot_info.partition_sectors = part_sectors;
+        memcpy(boot_info.name, name, sizeof(name));
+        nvram_read_boot_args(boot_info.cmdline, sizeof(boot_info.cmdline));
+
+        fw_printf("[%T] jumping to 0x%lx\n", load);
+        fw_jump(load, &boot_info);
     }
 
     fw_printf("[%T] %s: nothing bootable\n", d->name);

@@ -26,12 +26,23 @@
 #include <fw.h>
 #include <io/pcie.h>
 
-#define BLK_MAX_DEVICES     16
+#define BLK_MAX_DEVICES     32
+#define BLK_MAX_PARTITIONS  16
 #define BLK_SECTOR_SIZE     512
 
 #define BLK_KIND_SATA       0
 #define BLK_KIND_USB        1
 #define BLK_KIND_NVME       2
+
+struct boot_target {
+    bool is_target;
+    uint64_t device;
+    uint64_t port;
+    struct {
+        uint64_t lba;
+        uint64_t sectors;
+    } partitions[BLK_MAX_PARTITIONS];
+};
 
 struct blkdev {
     char name[8];
@@ -44,6 +55,8 @@ struct blkdev {
     int (*read)(struct blkdev *b, uint64_t lba, uint64_t count, void *buffer);
     int (*write)(struct blkdev *b, uint64_t lba, uint64_t count, const void *buffer);
     const char *(*strerror)(struct blkdev *b, int err);
+
+    struct boot_target target;
 };
 
 void blk_register(struct blkdev *b);
