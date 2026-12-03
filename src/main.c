@@ -925,30 +925,13 @@ void llb_main(struct e64_boot_info *info)
         goto fail;
     }
 
-    info->screen_y = (uint64_t)(gui_line + (gui_column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
     memmove((void *)dram_base, eboot_image.data, eboot_image.size);
     if(verbose)
     {
         fw_printf("[%T] jumping to eBoot entry\n");
     }
 
-    /* repopulate the boot info */
-    info->memory_size = dram_size;
-    info->image_start = dram_base;
     info->image_end = dram_base + eboot_image.size;
-    info->firmware_end = (uint64_t)__bss_end;
-    if(gui_fb)
-    {
-        info->screen_y = (uint64_t)(gui_line + (gui_column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
-        info->fb_base = gui_fb;
-        info->fb_width = gui_width;
-        info->fb_height = gui_height;
-        info->fb_stride = gui_width;
-        info->fb_format = 1;
-        info->gpu_regs = display_bar;
-    }
-
-    fw_jump(dram_base, info);
 #elif __eBSS__
     if(verbose)
     {
@@ -975,30 +958,34 @@ void llb_main(struct e64_boot_info *info)
             continue;
         }
 
-        uint64_t ebec_entry = (uint64_t)(uintptr_t)ebec_image.data;
+        memmove((void *)dram_base, ebec_image.data, ebec_image.size);
         if(verbose)
         {
-            fw_printf("[%T] eBEC verified! Jumping to 0x%llx\n", (unsigned long long)ebec_entry);
+            fw_printf("[%T] jumping to eBEC entry\n", (unsigned long long)dram_base);
         }
 
-        info->memory_size = dram_size;
-        info->image_start = dram_base;
         info->image_end = dram_base + ebec_image.size;
-        info->firmware_end = (uint64_t)__bss_end;
-        if(gui_fb)
-        {
-            info->screen_y = (uint64_t)(gui_line + (gui_column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
-            info->fb_base = gui_fb;
-            info->fb_width = gui_width;
-            info->fb_height = gui_height;
-            info->fb_stride = gui_width;
-            info->fb_format = 1;
-            info->gpu_regs = display_bar;
-        }
-
-        fw_jump(ebec_entry, info);
+        break;
     }
 #endif /* __LLB__ */
+
+    /* repopulate the boot info */
+    info->memory_size = dram_size;
+    info->image_start = dram_base;
+    info->firmware_end = (uint64_t)__bss_end;
+    if(gui_fb)
+    {
+        info->screen_y = (uint64_t)(gui_line + (gui_column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
+        info->fb_base = gui_fb;
+        info->fb_width = gui_width;
+        info->fb_height = gui_height;
+        info->fb_stride = gui_width;
+        info->fb_format = 1;
+        info->gpu_regs = display_bar;
+    }
+
+    /* boot's into next stage hopefully */
+    fw_jump(dram_base, info);
 
 fail:
     for(;;)
