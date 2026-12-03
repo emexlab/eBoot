@@ -897,6 +897,9 @@ void llb_main(struct e64_boot_info *info)
         fw_printf("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
     }
 
+    /* for the eBoot stage */
+    struct img4_image eboot_image;
+
 #if __LLB__
     /* first override the base with dram_base */
     *loader_get_cursor_ptr() = dram_base;
@@ -919,19 +922,16 @@ void llb_main(struct e64_boot_info *info)
         fw_printf("[%T] loading eBoot img4 payload\n");
     }
 
-    struct img4_image eboot_image;
     if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE,  &eboot_image) != IMG4_OK)
     {
         goto fail;
     }
 
-    memmove((void *)dram_base, eboot_image.data, eboot_image.size);
     if(verbose)
     {
         fw_printf("[%T] jumping to eBoot entry\n");
     }
 
-    info->image_end = dram_base + eboot_image.size;
 #elif __eBSS__
     if(verbose)
     {
@@ -950,29 +950,30 @@ void llb_main(struct e64_boot_info *info)
             continue;
         }
 
-        struct img4_image ebec_image;
-        int err = img4_verify((const uint8_t *)dfu_load, dfu_size, "ebec", &img4_root_master, &img4_this_device, &ebec_image);
+        int err = img4_verify((const uint8_t *)dfu_load, dfu_size, "ebec", &img4_root_master, &img4_this_device, &eboot_image);
         if(err != IMG4_OK)
         {
             fw_printf("[%T] DFU eBEC signature invalid: %s\n", img4_error(err));
             continue;
         }
 
-        memmove((void *)dram_base, ebec_image.data, ebec_image.size);
         if(verbose)
         {
-            fw_printf("[%T] jumping to eBEC entry\n", (unsigned long long)dram_base);
+            fw_printf("[%T] jumping to eBEC entry\n");
         }
 
-        info->image_end = dram_base + ebec_image.size;
         break;
     }
 #endif /* __LLB__ */
+
+    /* relocating eBoot to DRAM base */
+    memmove((void *)dram_base, eboot_image.data, eboot_image.size);
 
     /* repopulate the boot info */
     info->memory_size = dram_size;
     info->image_start = dram_base;
     info->firmware_end = (uint64_t)__bss_end;
+    info->image_end = dram_base + eboot_image.size;
     if(gui_fb)
     {
         info->screen_y = (uint64_t)(gui_line + (gui_column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
