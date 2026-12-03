@@ -152,22 +152,51 @@ static int is_text(uint8_t pixel,
 
 static void screen_scroll(void)
 {
+    uint8_t *fb = (uint8_t *)screen.fb;
     uint64_t rows = screen.height - LINE_HEIGHT;
+    uint64_t stride = screen.stride;
+
+    if(logo.pixels == NULL)
+    {
+        memmove(fb, fb + LINE_HEIGHT * stride, rows * stride);
+        memset(fb + rows * stride, COLOR_BACK, LINE_HEIGHT * stride);
+        return;
+    }
 
     for(uint64_t y = 0; y < screen.height; y++)
     {
-        volatile uint8_t *to = screen.fb + y * screen.stride;
-        volatile uint8_t *from = to + LINE_HEIGHT * screen.stride;
-        int has_from = y < rows;
-        int near_logo = logo.pixels != 0 && ((y >= logo.y0 && y < logo.y1) || (y + LINE_HEIGHT >= logo.y0 && y + LINE_HEIGHT < logo.y1));
+        uint8_t *to = fb + y * stride;
+        bool has_from = y < rows;
+        uint8_t *from = has_from ? to + LINE_HEIGHT * stride : NULL;
 
-        for(uint64_t x = 0; x < screen.width; x++)
+        bool near_logo = (y >= logo.y0 && y < logo.y1) || (y + LINE_HEIGHT >= logo.y0 && y + LINE_HEIGHT < logo.y1);
+        if(!near_logo)
         {
-            if(!near_logo || x < logo.x0 || x >= logo.x1)
+            if(has_from)
             {
-                to[x] = has_from ? from[x] : COLOR_BACK;
-                continue;
+                memmove(to, from, screen.width);
             }
+            else
+            {
+                memset(to, COLOR_BACK, screen.width);
+            }
+
+            continue;
+        }
+
+        if(has_from)
+        {
+            memmove(to, from, logo.x0);
+            memmove(to + logo.x1, from + logo.x1, screen.width - logo.x1);
+        }
+        else
+        {
+            memset(to, COLOR_BACK, logo.x0);
+            memset(to + logo.x1, COLOR_BACK, screen.width - logo.x1);
+        }
+
+        for(uint64_t x = logo.x0; x < logo.x1; x++)
+        {
             int text = has_from ? is_text(from[x], logo_at(x, y + LINE_HEIGHT)) : 0;
             to[x] = compose(text, logo_at(x, y));
         }
