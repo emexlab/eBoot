@@ -29,7 +29,7 @@
 
 typedef enum: uint8_t {
     kUniversalFSTypeEXT4,       /* standard */
-    kUniversalFSTypeFAT,        /* legacy from eBoot 132.x.x.x and below */
+    kUniversalFSTypeFAT,        /* legacy from eBoot 132.x.x.x.x and below */
     kUniversalFSTypeCount,
     kUniversalFSTypeUnknown,
 } universal_fs_type_t;
