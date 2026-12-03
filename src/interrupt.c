@@ -83,9 +83,6 @@ void interrupt_init(void)
     mmio_write64(EMEX64_IC_REG_VECTOR, (uint64_t)ivec);
     mmio_write64(EMEX64_IC_REG_ENABLED, 0);
     mmio_write64(EMEX64_IC_REG_CTRL, EMEX64_IC_CTRL_ENABLE);
-
-    #ifndef __SecureROM__
-    #endif /* __SecureROM__ */
 }
 
 void interrupt_register_handler(uint64_t irq,
