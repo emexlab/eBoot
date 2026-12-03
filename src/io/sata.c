@@ -221,8 +221,8 @@ static void init_controller(struct pcie_dev *ctrl)
             continue;
         }
 
-        fw_memcpy(d->model, identify_buf + 0x00, 40);
-        fw_memcpy(d->serial, identify_buf + 0x28, 20);
+        memcpy(d->model, identify_buf + 0x00, 40);
+        memcpy(d->serial, identify_buf + 0x28, 20);
         trim(d->model, 40);
         trim(d->serial, 20);
         d->sectors = *(uint64_t *)(identify_buf + 0x40);

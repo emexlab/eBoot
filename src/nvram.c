@@ -138,7 +138,7 @@ void nvram_read_boot_args(char *out,
     {
         value_size = size - 1;
     }
-    fw_memcpy(out, value, value_size);
+    memcpy(out, value, value_size);
     out[value_size] = 0;
 }
 #endif /* __eBootSource__ */

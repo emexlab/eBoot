@@ -1052,7 +1052,7 @@ void securerom_main(void)
         }
 
         struct e64_boot_info boot_info;
-        fw_memset(&boot_info, 0, sizeof(boot_info));
+        memset(&boot_info, 0, sizeof(boot_info));
         boot_info.magic = E64BOOT_INFO_MAGIC;
         boot_info.version = E64BOOT_INFO_VERSION;
         boot_info.memory_size = mmio_read64(EMEX64_MC_REG_SIZE);

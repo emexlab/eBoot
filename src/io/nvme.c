@@ -107,8 +107,8 @@ static void queue_init(struct nvme_queue *q,
                        struct nvme_command *sq,
                        struct nvme_completion *cq)
 {
-    fw_memset(sq, 0, NVME_DEPTH * sizeof(*sq));
-    fw_memset(cq, 0, NVME_DEPTH * sizeof(*cq));
+    memset(sq, 0, NVME_DEPTH * sizeof(*sq));
+    memset(cq, 0, NVME_DEPTH * sizeof(*cq));
     *q = (struct nvme_queue){ .sq = sq, .cq = cq, .qid = id, .depth = depth, .phase = 1 };
 }
 
@@ -152,7 +152,7 @@ static int submit(struct nvme_queue *q,
 static int identify(uint32_t nsid, uint32_t cns)
 {
     struct nvme_command cmd = { .opcode = NVME_ADM_IDENTIFY, .nsid = nsid, .prp1 = (uint64_t)dma_buf, .cdw10 = cns };
-    fw_memset(dma_buf, 0, sizeof(dma_buf));
+    memset(dma_buf, 0, sizeof(dma_buf));
     return submit(&admin, &cmd);
 }
 
@@ -200,7 +200,7 @@ static int start(const struct pcie_dev *ctrl)
     page_size = 4096U << mps;
     queue_init(&admin, 0, depth, admin_sq, admin_cq);
     queue_init(&io, 1, depth, io_sq, io_cq);
-    fw_memset(ns_size, 0, sizeof(ns_size));
+    memset(ns_size, 0, sizeof(ns_size));
 
     reg_write(NVME_REG_INTMS, 0xffffffffU);
     reg_write(NVME_REG_AQA, ((uint64_t)(depth - 1) << 16) | (depth - 1));
@@ -324,7 +324,7 @@ int nvme_read(uint64_t cfg,
         {
             return err;
         }
-        fw_memcpy(out, dma_buf, n * NVME_LBA_SIZE);
+        memcpy(out, dma_buf, n * NVME_LBA_SIZE);
         out += n * NVME_LBA_SIZE;
         lba += n;
         count -= n;
@@ -405,7 +405,7 @@ int nvme_init(void)
         }
         struct nvme_namespace *d = &disks[disk_count];
         d->nsid = id;
-        fw_memcpy(d->blk.name, "nvme0", 6);
+        memcpy(d->blk.name, "nvme0", 6);
         d->blk.name[4] = '0' + disk_count;
         d->blk.kind = BLK_KIND_NVME;
         d->blk.ctrl = &controller;

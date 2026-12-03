@@ -71,14 +71,14 @@ static int bot(struct usbms_disk *d,
     uint64_t got = 0;
     int err;
 
-    fw_memset(cbw, 0, sizeof(cbw));
+    memset(cbw, 0, sizeof(cbw));
     put_le32(cbw, CBW_SIGNATURE);
     put_le32(cbw + 4, ++d->tag);
     put_le32(cbw + 8, length);
     cbw[12] = in ? 0x80 : 0x00;
     cbw[13] = 0;
     cbw[14] = (uint8_t)cdb_len;
-    fw_memcpy(cbw + 15, cdb, cdb_len);
+    memcpy(cbw + 15, cdb, cdb_len);
 
     err = usb_bulk(dev, dev->ep_out, 0, cbw, sizeof(cbw), NULL);
     if(err != USB_OK)
@@ -129,7 +129,7 @@ static int bot(struct usbms_disk *d,
 static void request_sense(struct usbms_disk *d)
 {
     uint8_t cdb[6] = { 0x03, 0, 0, 0, 18, 0 };
-    fw_memset(data_buf, 0, 18);
+    memset(data_buf, 0, 18);
     if(bot(d, cdb, 6, 1, data_buf, 18) == 0)
     {
         d->sense_key = data_buf[2] & 0x0F;
@@ -165,7 +165,7 @@ static int transfer(struct usbms_disk *d,
         uint8_t cdb[16];
         int len;
 
-        fw_memset(cdb, 0, sizeof(cdb));
+        memset(cdb, 0, sizeof(cdb));
         if(lba + n <= 0xFFFFFFFFUL)
         {
             cdb[0] = write ? 0x2A : 0x28;       /* WRITE(10) / READ(10) */
@@ -215,12 +215,18 @@ static const char *sense_name(struct usbms_disk *d)
 {
     switch(d->sense_key)
     {
-        case 0x2: return "not ready";
-        case 0x3: return "medium error";
-        case 0x4: return "hardware error";
-        case 0x5: return d->asc == 0x21 ? "LBA out of range" : "illegal request";
-        case 0x6: return "unit attention";
-        case 0x7: return "write protected";
+        case 0x2:
+            return "not ready";
+        case 0x3:
+            return "medium error";
+        case 0x4:
+            return "hardware error";
+        case 0x5:
+            return d->asc == 0x21 ? "LBA out of range" : "illegal request";
+        case 0x6:
+            return "unit attention";
+        case 0x7:
+            return "write protected";
     }
     return "check condition";
 }
@@ -230,10 +236,14 @@ static const char *blk_strerror(struct blkdev *b,
 {
     switch(err)
     {
-        case 0: return "ok";
-        case USBMS_ERR_FAILED: return sense_name((struct usbms_disk *)b);
-        case USBMS_ERR_PHASE: return "phase error";
-        case USBMS_ERR_CSW: return "bad status wrapper";
+        case 0:
+            return "ok";
+        case USBMS_ERR_FAILED:
+            return sense_name((struct usbms_disk *)b);
+        case USBMS_ERR_PHASE:
+            return "phase error";
+        case USBMS_ERR_CSW:
+            return "bad status wrapper";
     }
     return usb_strerror(err);
 }
@@ -242,7 +252,7 @@ static void copy_trimmed(char *dst,
                          const uint8_t *src,
                          int len)
 {
-    fw_memcpy(dst, src, len);
+    memcpy(dst, src, len);
     dst[len] = 0;
     while(len > 0 && (dst[len - 1] == ' ' || dst[len - 1] == 0))
     {
@@ -258,7 +268,7 @@ int usbms_probe(struct usb_device *dev)
     }
 
     struct usbms_disk *d = &disks[disk_count];
-    fw_memset(d, 0, sizeof(*d));
+    memset(d, 0, sizeof(*d));
     d->dev = dev;
     d->tag = 0xE6400000u;
 
@@ -331,7 +341,7 @@ int usbms_probe(struct usb_device *dev)
         return -1;
     }
 
-    fw_memcpy(d->blk.name, name, sizeof(name));
+    memcpy(d->blk.name, name, sizeof(name));
     d->blk.kind = BLK_KIND_USB;
     d->blk.ctrl = dev->hc->pci;
     d->blk.port = dev->port;

@@ -125,9 +125,7 @@ static inline void fw_hlt(void)
 EBOOT_EXPORT void *memset(void *dst, int value, size_t len);
 EBOOT_EXPORT void *memcpy(void *dst, const void *src, size_t len);
 EBOOT_EXPORT void *memmove(void *dst, const void *src, size_t len);
-
-#define fw_memset memset
-#define fw_memcpy memcpy
+EBOOT_EXPORT int memcmp(const void *a, const void *b, uint64_t len);
 
 /* put.c */
 EBOOT_EXPORT void fw_putc(int c);
@@ -136,7 +134,6 @@ EBOOT_EXPORT void fw_puts(const char *s);
 /* fwlib.c */
 EBOOT_EXPORT void fw_printf(const char *fmt, ...);
 EBOOT_EXPORT void fw_vprintf(const char *fmt, va_list ap);
-EBOOT_EXPORT int fw_memcmp(const void *a, const void *b, uint64_t len);
 EBOOT_EXPORT uint32_t fw_crc32_update(uint32_t crc, const void *data, uint64_t len);
 EBOOT_EXPORT void fw_put_size(uint64_t bytes);
 EBOOT_EXPORT void fw_jump(uint64_t entry, void *arg) __attribute__((noreturn));

@@ -68,8 +68,8 @@ static int read_gpt_header(struct blkdev *d,
         return -1;
     }
 
-    fw_memcpy(h, sector_buf, sizeof(*h));
-    if((fw_memcmp(h->signature, GPT_SIGNATURE, 8) != 0) &&
+    memcpy(h, sector_buf, sizeof(*h));
+    if((memcmp(h->signature, GPT_SIGNATURE, 8) != 0) &&
        (h->header_size < GPT_HEADER_SIZE || h->header_size > SECTOR))
     {
         return -1;
@@ -163,7 +163,7 @@ static void try_disk(struct blkdev *d,
     for(uint32_t i = 0; i < h.entry_count; i++)
     {
         struct gpt_entry *e = (struct gpt_entry *)(entry_buf + (uint64_t)i * h.entry_size);
-        if(fw_memcmp(e->type_guid, ext4_part_type_guid, 16) == 0 || fw_memcmp(e->type_guid, esp_part_type_guid, 16) == 0)
+        if(memcmp(e->type_guid, ext4_part_type_guid, 16) == 0 || memcmp(e->type_guid, esp_part_type_guid, 16) == 0)
         {
             struct universal_fs_volume volume;
             uint64_t size;
@@ -203,13 +203,13 @@ static void try_disk(struct blkdev *d,
             struct e64_boot_info boot_info;
             char name[sizeof(boot_info.name)];
             uint64_t name_size = image.description_size < sizeof(name) - 1 ? image.description_size : sizeof(name) - 1;
-            fw_memcpy(name, image.description, name_size);
+            memcpy(name, image.description, name_size);
             name[name_size] = 0;
             memmove((void *)load, image.data, image.size);
             size = image.size;
             fw_printf("[%T] loaded '%s' (codesignature valid) at %p - %p\n", path, load, load + image.size);
 
-            fw_memset(&boot_info, 0, sizeof(boot_info));
+            memset(&boot_info, 0, sizeof(boot_info));
             boot_info.magic = E64BOOT_INFO_MAGIC;
             boot_info.version = E64BOOT_INFO_VERSION;
             boot_info.memory_size = mmio_read64(EMEX64_MC_REG_SIZE);
@@ -221,7 +221,7 @@ static void try_disk(struct blkdev *d,
             boot_info.boot_port = (uint64_t)d->port;
             boot_info.partition_lba = e->first_lba;
             boot_info.partition_sectors = e->last_lba - e->first_lba + 1;
-            fw_memcpy(boot_info.name, name, sizeof(name));
+            memcpy(boot_info.name, name, sizeof(name));
             nvram_read_boot_args(boot_info.cmdline, sizeof(boot_info.cmdline));
 
             fw_printf("[%T] jumping to 0x%lx\n", load);

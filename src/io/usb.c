@@ -269,7 +269,7 @@ static void enumerate_port(struct usb_hc *hc,
     }
 
     struct usb_device *dev = &devices[device_count];
-    fw_memset(dev, 0, sizeof(*dev));
+    memset(dev, 0, sizeof(*dev));
     dev->hc = hc;
     dev->port = p;
     dev->speed = (uint8_t)((portsc >> 8) & 0xF);
@@ -325,7 +325,7 @@ static void enumerate_port(struct usb_hc *hc,
     read_string(dev, i_product, dev->name, sizeof(dev->name));
     if(dev->name[0] == 0)
     {
-        fw_memcpy(dev->name, "unnamed device", 15);
+        memcpy(dev->name, "unnamed device", 15);
     }
 
     err = usb_control(dev, 0x00, USB_REQ_SET_CONFIGURATION, dev->config_value, 0, 0, NULL, NULL);
