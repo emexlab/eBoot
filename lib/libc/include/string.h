@@ -31,6 +31,7 @@ __libc_export void *memcpy(void *dst, const void *src, size_t n);
 __libc_export void *memmove(void *dst, const void *src, size_t n);
 __libc_export void *memset(void *dst, int value, size_t n);
 
+__libc_export int strnlen(const char *s, size_t n);
 __libc_export int strncmp(const char *s1, const char *s2, size_t n);
 
 #endif /* __STRING_H */
