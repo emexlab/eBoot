@@ -35,7 +35,7 @@ early_stack:
     .space (EMEX64_PAGE_SIZE * 4)
 early_stack_top:
 
-/* this stays =3 */
+/* this is the SecureROM's entry point =3 */
 .section .text
 .globl _start
 _start:
