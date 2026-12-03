@@ -144,6 +144,11 @@ static void try_disk(struct blkdev *d,
                      uint64_t load,
                      uint64_t end)
 {
+    if(d == NULL || path == NULL || type == NULL || load >= end)
+    {
+        return;
+    }
+
     /*
      * we live in modern times, igaf
      * about MBR nerds from the 90s
@@ -161,13 +166,14 @@ static void try_disk(struct blkdev *d,
     }
 
     /* now lets try each partition */
+    /* TODO: use modern eBoot disk API */
     for(uint32_t i = 0; i < h.entry_count; i++)
     {
         struct gpt_entry *e = (struct gpt_entry *)(entry_buf + (uint64_t)i * h.entry_size);
         if(memcmp(e->type_guid, part_type_guid[kUniversalFSTypeEXT4], 16) == 0 ||
            memcmp(e->type_guid, part_type_guid[kUniversalFSTypeFAT], 16) == 0)
         {
-            struct universal_fs_volume volume;
+            struct universal_fs_volume boot_volume;
             uint64_t size;
             int err;
 
@@ -179,14 +185,15 @@ static void try_disk(struct blkdev *d,
                 continue;
             }
 
-            err = universal_fs_mount_at(&volume, boot_read, d, e->first_lba);
+            /* the part where we mount the boot volume */
+            err = universal_fs_mount_at(&boot_volume, boot_read, d, e->first_lba);
             if(err != UNIVERSAL_FS_OK)
             {
                 fw_printf("[%T] %s: partition %u mount failed (%d)\n", d->name, i + 1, err);
                 continue;
             }
 
-            err = universal_fs_load(&volume, path, (void *)load, end - load, &size);
+            err = universal_fs_load(&boot_volume, path, (void *)load, end - load, &size);
             if(err != FAT_OK)
             {
                 fw_printf("[%T] %s: %s not loaded (error %u)\n", d->name, path, (uint32_t)-err);
