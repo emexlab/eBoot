@@ -165,7 +165,7 @@ int disk_read(void *disk,
         return nvme_read(d->cfg, (uint32_t)d->port, lba, count, buffer) == 0 ? DISK_OK : DISK_ERR_IO;
     }
 
-    if(d->kind != E64BOOT_DEVICE_SATA)
+    if(d->kind != BLK_KIND_SATA)
     {
         return DISK_ERR_KIND;
     }
