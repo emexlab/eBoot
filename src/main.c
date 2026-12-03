@@ -34,6 +34,7 @@
 #include <io/udc.h>
 #include <io/disk.h>
 #include <io/uart.h>
+#include <io/pcie.h>
 #include <fs/fat.h>
 #include <export.h>
 #include <build_version.h>
@@ -640,14 +641,7 @@ void eboot_main(struct e64_boot_info *info)
 
     verbose = has_verbose(info);
     bool success = screen_init(info);
-    if(success)
-    {
-        put_set(screen_putc);
-    }
-    else
-    {
-        put_set(uart_putc);
-    }
+    put_set(success ? screen_putc : uart_putc);
     if(verbose)
     {
         fw_printf("%s (%s)\n", EBOOT_BUILD_TAG, EBOOT_BUILD_STYLE);
@@ -892,7 +886,6 @@ static int dram_init(uint64_t *base_out,
 void llb_main(struct e64_boot_info *info)
 {
     memset(__bss_start, 0, (uint64_t)__bss_end - (uint64_t)__bss_start);
-
     relocate_self();
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
