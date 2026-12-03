@@ -33,14 +33,15 @@
 #include <fs/universal.h>
 #include <nvram.h>
 
-static const uint8_t ext4_part_type_guid[16] = {
-    0xAF, 0x3D, 0xC6, 0x0F, 0x83, 0x84, 0x72, 0x47,
-    0x8E, 0x79, 0x3D, 0x69, 0xD8, 0x47, 0x7D, 0xE4,
-};
-
-static const uint8_t esp_part_type_guid[16] = {
-    0x28, 0x73, 0x2A, 0xC1, 0x1F, 0xF8, 0xD2, 0x11,
-    0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B,
+static const uint8_t part_type_guid[kUniversalFSTypeCount][16] = {
+    [kUniversalFSTypeEXT4] = {
+        0xAF, 0x3D, 0xC6, 0x0F, 0x83, 0x84, 0x72, 0x47,
+        0x8E, 0x79, 0x3D, 0x69, 0xD8, 0x47, 0x7D, 0xE4,
+    },
+    [kUniversalFSTypeFAT] = {
+        0x28, 0x73, 0x2A, 0xC1, 0x1F, 0xF8, 0xD2, 0x11,
+        0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B,
+    }
 };
 
 #define SECTOR              E64BOOT_SECTOR_SIZE
@@ -163,7 +164,8 @@ static void try_disk(struct blkdev *d,
     for(uint32_t i = 0; i < h.entry_count; i++)
     {
         struct gpt_entry *e = (struct gpt_entry *)(entry_buf + (uint64_t)i * h.entry_size);
-        if(memcmp(e->type_guid, ext4_part_type_guid, 16) == 0 || memcmp(e->type_guid, esp_part_type_guid, 16) == 0)
+        if(memcmp(e->type_guid, part_type_guid[kUniversalFSTypeEXT4], 16) == 0 ||
+           memcmp(e->type_guid, part_type_guid[kUniversalFSTypeFAT], 16) == 0)
         {
             struct universal_fs_volume volume;
             uint64_t size;
