@@ -20,12 +20,12 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef LOGO_H
-#define LOGO_H
+#ifndef EBOOT_LOGO_H
+#define EBOOT_LOGO_H
 
 #define LOGO_MAGIC          "emexLOGO"
 #define LOGO_HEADER_SIZE    24
 #define LOGO_MAX_COLORS     254
 #define LOGO_MAX_SIDE       4096
 
-#endif /* LOGO_H */
+#endif /* EBOOT_LOGO_H */

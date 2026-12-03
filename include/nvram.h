@@ -20,8 +20,8 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef NVRAM_H
-#define NVRAM_H
+#ifndef EBOOT_NVRAM_H
+#define EBOOT_NVRAM_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -47,4 +47,4 @@ EBOOT_EXPORT int nvram_get(const uint8_t *vars, size_t size, const char *name, c
 EBOOT_EXPORT void nvram_read_boot_args(char *out, uint64_t size);
 #endif /* __eBootSource__ */
 
-#endif /* NVRAM_H */
+#endif /* EBOOT_NVRAM_H */

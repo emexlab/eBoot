@@ -20,8 +20,8 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef FS_UNIVERSAL_H
-#define FS_UNIVERSAL_H
+#ifndef EBOOT_FS_UNIVERSAL_H
+#define EBOOT_FS_UNIVERSAL_H
 
 #include <fw.h>
 #include <fs/ext4.h>
@@ -57,4 +57,4 @@ int universal_fs_mount_at(struct universal_fs_volume *volume, universal_fs_read_
 int universal_fs_size(struct universal_fs_volume *volume, const char *path, uint64_t *size);
 int universal_fs_load(struct universal_fs_volume *volume, const char *path, void *buffer, uint64_t room, uint64_t *size);
 
-#endif /* FS_UNIVERSAL_H */
+#endif /* EBOOT_FS_UNIVERSAL_H */

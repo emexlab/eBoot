@@ -20,8 +20,8 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_UDC_H
-#define EBOOT_UDC_H
+#ifndef EBOOT_IO_UDC_H
+#define EBOOT_IO_UDC_H
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -37,4 +37,4 @@ typedef int (*udc_recovery_command_fn)(const char *command, const uint8_t *uploa
 bool udc_recovery_run(uint64_t load_addr, uint64_t max_size, udc_recovery_command_fn command, void *opaque);
 #endif /* __eBEC__ */
 
-#endif /* EBOOT_UDC_H */
+#endif /* EBOOT_IO_UDC_H */

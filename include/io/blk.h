@@ -20,8 +20,8 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef FW_BLK_H
-#define FW_BLK_H
+#ifndef EBOOT_IO_BLK_H
+#define EBOOT_IO_BLK_H
 
 #include <fw.h>
 #include <io/pcie.h>
@@ -49,4 +49,4 @@ void blk_register(struct blkdev *b);
 int blk_count(void);
 struct blkdev *blk_get(int index);
 
-#endif /* FW_BLK_H */
+#endif /* EBOOT_IO_BLK_H */

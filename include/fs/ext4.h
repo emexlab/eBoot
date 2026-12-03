@@ -20,8 +20,8 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef FS_EXT4_H
-#define FS_EXT4_H
+#ifndef EBOOT_FS_EXT4_H
+#define EBOOT_FS_EXT4_H
 
 #include <stdint.h>
 #include <stddef.h>
@@ -50,4 +50,4 @@ int ext4_mount_at(struct ext4_volume *volume, ext4_read_fn read, void *context, 
 int ext4_size(struct ext4_volume *volume, const char *path, uint64_t *size);
 int ext4_load(struct ext4_volume *volume, const char *path, void *buffer, uint64_t room, uint64_t *size);
 
-#endif /* FS_EXT4_H */
+#endif /* EBOOT_FS_EXT4_H */

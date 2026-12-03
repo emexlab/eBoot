@@ -20,10 +20,10 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef FW_UART_H
-#define FW_UART_H
+#ifndef EBOOT_IO_UART_H
+#define EBOOT_IO_UART_H
 
 void uart_putc(const int c);
 char uart_getc(void);
 
-#endif /* FW_UART_H */
+#endif /* EBOOT_IO_UART_H */

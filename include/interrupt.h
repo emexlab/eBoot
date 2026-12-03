@@ -20,8 +20,8 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef FW_INTERRUPT_H
-#define FW_INTERRUPT_H
+#ifndef EBOOT_INTERRUPT_H
+#define EBOOT_INTERRUPT_H
 
 #include <fw.h>
 
@@ -60,4 +60,4 @@ void interrupt_unregister_all(void);
 void exception_handler(struct fw_frame *frame);
 void kbd_handler(struct fw_frame *frame);
 
-#endif /* FW_INTERRUPT_H */
+#endif /* EBOOT_INTERRUPT_H */

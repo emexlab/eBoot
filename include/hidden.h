@@ -20,4 +20,9 @@
  * See LICENSE for the full license terms.
  */
 
+#ifndef EBOOT_HIDDEN_H
+#define EBOOT_HIDDEN_H
+
 #pragma GCC visibility push(hidden)
+
+#endif /* EBOOT_HIDDEN_H */

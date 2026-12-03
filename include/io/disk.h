@@ -20,8 +20,8 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_DISK_H
-#define EBOOT_DISK_H
+#ifndef EBOOT_IO_DISK_H
+#define EBOOT_IO_DISK_H
 
 #include <stdint.h>
 #include <export.h>
@@ -41,4 +41,4 @@ struct disk {
 EBOOT_EXPORT int disk_open(struct disk *disk, uint64_t boot_device, uint64_t boot_port);
 EBOOT_EXPORT int disk_read(void *disk, uint64_t lba, uint32_t count, void *buffer);
 
-#endif /* EBOOT_DISK_H */
+#endif /* EBOOT_IO_DISK_H */

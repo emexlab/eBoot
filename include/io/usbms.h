@@ -20,8 +20,8 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef FW_USBMS_H
-#define FW_USBMS_H
+#ifndef EBOOT_IO_USBMS_H
+#define EBOOT_IO_USBMS_H
 
 #include <fw.h>
 #include <io/usb.h>
@@ -45,4 +45,4 @@ struct usbms_disk {
 
 int usbms_probe(struct usb_device *dev);
 
-#endif /* FW_USBMS_H */
+#endif /* EBOOT_IO_USBMS_H */

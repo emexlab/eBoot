@@ -20,8 +20,8 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef FW_SATA_H
-#define FW_SATA_H
+#ifndef EBOOT_IO_SATA_H
+#define EBOOT_IO_SATA_H
 
 #include <fw.h>
 #include <io/pcie.h>
@@ -92,4 +92,4 @@ int sata_read(struct sata_disk *disk, uint64_t lba, uint64_t count, void *buffer
 int sata_write(struct sata_disk *disk, uint64_t lba, uint64_t count, const void *buffer);
 const char *sata_strerror(int err);
 
-#endif /* FW_SATA_H */
+#endif /* EBOOT_IO_SATA_H */

@@ -20,8 +20,8 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef FW_H
-#define FW_H
+#ifndef EBOOT_FW_H
+#define EBOOT_FW_H
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -150,4 +150,4 @@ extern char __data_start[];
 extern char __bss_start[];
 extern char __bss_end[];
 
-#endif /* FW_H */
+#endif /* EBOOT_FW_H */

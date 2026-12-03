@@ -20,8 +20,8 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_ELFRELOC_H
-#define EBOOT_ELFRELOC_H
+#ifndef EBOOT_LOADER_ELFRELOC_H
+#define EBOOT_LOADER_ELFRELOC_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -61,4 +61,4 @@ EBOOT_EXPORT int elf_symtab_lookup(const elf_symtab_t *tab, const char *name, ui
 EBOOT_EXPORT const char *elfreloc_load_ex(const uint8_t *elf, size_t size, uint64_t *cursor, uint64_t limit, const elf_symtab_t *imports, elf_image_t *image_out, const char **missing_sym_out);
 EBOOT_EXPORT const char *elfreloc_load(const uint8_t *elf, size_t size, uint64_t *cursor, uint64_t limit, uint64_t *entry_out);
 
-#endif /* EBOOT_ELFRELOC_H */
+#endif /* EBOOT_LOADER_ELFRELOC_H */
