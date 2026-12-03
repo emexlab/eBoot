@@ -936,6 +936,7 @@ void llb_main(struct e64_boot_info *info)
     info->memory_size = dram_size;
     info->image_start = dram_base;
     info->image_end = dram_base + eboot_image.size;
+    info->firmware_end = (uint64_t)__bss_end;
     if(gui_fb)
     {
         info->screen_y = (uint64_t)(gui_line + (gui_column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
@@ -983,6 +984,7 @@ void llb_main(struct e64_boot_info *info)
         info->memory_size = dram_size;
         info->image_start = dram_base;
         info->image_end = dram_base + ebec_image.size;
+        info->firmware_end = (uint64_t)__bss_end;
         if(gui_fb)
         {
             info->screen_y = (uint64_t)(gui_line + (gui_column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
