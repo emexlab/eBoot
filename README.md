@@ -1,7 +1,13 @@
 # ToDo
 
+## Introduction
+eBoot is a bootloader inspired by Apple's iBoot using the same images and conventions iBoot does, just that this is completely open source and accessible and transparent unlike iBoot. eBoot is specifically made to run on emex64 as of now, since this is the CPU architecture we obviously are pushing, because we made that one.
+
+## ToDo
+- [ ] heap allocation API in eBoot's libc
+
 ### SecureROM (Stage 1) (truely read-only through Mask ROM)
-- [x] Asymetric code signing + validation without OpenSSL.
+- [x] Asymetric code signing + validation without OpenSSL
 - [x] FAT/EXT4 driver for disks. (for early development)
 - [x] img4 loader and verifier
 - [x] load a cryptographically signed file called `/llb.img4` into SRAM
