@@ -56,9 +56,6 @@
 
 extern unsigned short gui_line, gui_column;
 
-extern char __bss_start[] __attribute__((visibility("hidden")));
-extern char __bss_end[] __attribute__((visibility("hidden")));
-
 #if !__SecureROM__
 void gui_putc(int c);
 #endif /* !__SecureROM__ */

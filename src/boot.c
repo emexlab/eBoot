@@ -34,8 +34,6 @@
 #include <fs/universal.h>
 #include <nvram.h>
 
-extern char __bss_end[] __attribute__((visibility("hidden")));
-
 void securerom_boot_main(void)
 {
     /* bring PCIe controller to life */

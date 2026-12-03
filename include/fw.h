@@ -144,8 +144,8 @@ EBOOT_EXPORT void fw_hang(void) __attribute__((noreturn));
 EBOOT_EXPORT void panic(const char *why) __attribute__((noreturn));
 
 /* the linker script exposes those */
-extern char __data_start[];
-extern char __bss_start[];
-extern char __bss_end[];
+extern char __data_start[] __attribute__((visibility("hidden")));
+extern char __bss_start[] __attribute__((visibility("hidden")));
+extern char __bss_end[] __attribute__((visibility("hidden")));
 
 #endif /* EBOOT_FW_H */
