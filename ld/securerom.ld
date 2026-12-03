@@ -75,6 +75,7 @@ SECTIONS
     __bss_size = __bss_end - __bss_start;
     __emex64_exec_img_end = .;
 
+    ASSERT(__data_start >= ORIGIN(SRAM), ".data starts before SRAM")
     ASSERT(__bss_end <= ORIGIN(SRAM) + LENGTH(SRAM), "SecureROM SRAM sections exceed 4 MiB")
 
     /DISCARD/ : { *(.comment) *(.note.GNU-stack) *(.llvm_addrsig) }
