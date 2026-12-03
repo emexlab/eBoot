@@ -98,6 +98,8 @@ EBOOT_EXPORT int has_verbose(const struct e64_boot_info *info)
 
 #if __eBoot__ || __eBEC__
 
+static uint8_t logo_storage[LOGO_STORAGE_SIZE];
+
 extern unsigned char iso_font[256 * 16];
 
 static struct {
@@ -392,7 +394,8 @@ static const char *draw_logo(const uint8_t *data, size_t size)
     uint64_t sx = width > screen.width ? (width - screen.width) / 2 : 0;
     uint64_t sy = height > screen.height ? (height - screen.height) / 2 : 0;
 
-    logo.pixels = pixels;
+    memcpy(logo_storage, pixels, width * height);
+    logo.pixels = logo_storage;
     logo.width = width;
     logo.x0 = x0;
     logo.y0 = y0;

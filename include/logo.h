@@ -26,6 +26,7 @@
 #define LOGO_MAGIC          "emexLOGO"
 #define LOGO_HEADER_SIZE    24
 #define LOGO_MAX_COLORS     254
-#define LOGO_MAX_SIDE       4096
+#define LOGO_MAX_SIDE       512
+#define LOGO_STORAGE_SIZE   (LOGO_MAX_SIDE * LOGO_MAX_SIDE)
 
 #endif /* EBOOT_LOGO_H */
