@@ -445,29 +445,6 @@ static void relocate_self(void)
 
 #if __eBEC__
 
-int strncmp(const char *s1,
-            const char *s2,
-            size_t n)
-{
-    while(n--)
-    {
-        unsigned char a = (unsigned char)*s1++;
-        unsigned char b = (unsigned char)*s2++;
-
-        if(a != b)
-        {
-            return (int)a - (int)b;
-        }
-
-        if(a == 0)
-        {
-            return 0;
-        }
-    }
-
-    return 0;
-}
-
 struct recovery_context {
     struct e64_boot_info *info;
     elf_symtab_t *symtab;

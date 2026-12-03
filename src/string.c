@@ -63,3 +63,25 @@ int memcmp(const void *a,
     }
     return 0;
 }
+
+int strncmp(const char *s1,
+            const char *s2,
+            size_t n)
+{
+    while(n--)
+    {
+        unsigned char a = (unsigned char)*s1++;
+        unsigned char b = (unsigned char)*s2++;
+
+        if(a != b)
+        {
+            return (int)a - (int)b;
+        }
+
+        if(a == 0)
+        {
+            return 0;
+        }
+    }
+    return 0;
+}
