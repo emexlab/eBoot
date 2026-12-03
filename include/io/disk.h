@@ -36,6 +36,8 @@
 struct disk {
     uint64_t bar;
     uint64_t port;
+    uint64_t kind;
+    uint64_t cfg;
 };
 
 EBOOT_EXPORT int disk_open(struct disk *disk, uint64_t boot_device, uint64_t boot_port);

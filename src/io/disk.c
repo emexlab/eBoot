@@ -23,15 +23,8 @@
 #include <EmexToolchain/Boot/e64boot.h>
 #include <fw.h>
 #include <io/disk.h>
-
-#define MMIO_BASE               0x0020000000000000UL
-#define PCIE_RC_BASE            (MMIO_BASE + 0x2000UL * 8)
-#define PCIE_RC_REG_ECAM_BASE   0x08
-#define PCIE_CFG_ID             0x00
-#define PCIE_CFG_CONTROL        0x08
-#define PCIE_CFG_BAR0           0x40
-#define PCIE_CONTROL_MEM        (1UL << 0)
-#define PCIE_CONTROL_MASTER     (1UL << 1)
+#include <io/blk.h>
+#include <io/nvme.h>
 
 #define SATA_PCI_CLASS          0x0106E6
 #define SATA_PORT_BASE(p)       (0x100 + (p) * 0x100)
@@ -70,28 +63,53 @@ int disk_open(struct disk *disk,
               uint64_t boot_device,
               uint64_t boot_port)
 {
-    if(E64BOOT_DEVICE_KIND(boot_device) != E64BOOT_DEVICE_SATA)
+    uint64_t kind = E64BOOT_DEVICE_KIND(boot_device);
+
+    if(kind != E64BOOT_DEVICE_SATA && kind != BLK_KIND_NVME)
     {
         return DISK_ERR_KIND;
     }
 
     uint64_t dev = E64BOOT_DEVICE_DEV(boot_device);
     uint64_t fn = E64BOOT_DEVICE_FN(boot_device);
-    if(E64BOOT_DEVICE_BUS(boot_device) != 0 || dev > 31 || fn > 7 || boot_port > 63)
-    {
-        return DISK_ERR_DEVICE;
-    }
-    uint64_t cfg = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_ECAM_BASE) + (dev << 16) + (fn << 13);
-    uint64_t id = mmio_read64(cfg + PCIE_CFG_ID);
-    uint64_t control = mmio_read64(cfg + PCIE_CFG_CONTROL);
-    if(((id >> 32) & 0xFFFFFF) != SATA_PCI_CLASS ||
-       (control & (PCIE_CONTROL_MEM | PCIE_CONTROL_MASTER)) != (PCIE_CONTROL_MEM | PCIE_CONTROL_MASTER))
+
+    if(E64BOOT_DEVICE_BUS(boot_device) != 0 || dev > 31 || fn > 7)
     {
         return DISK_ERR_DEVICE;
     }
 
-    disk->bar = mmio_read64(cfg + PCIE_CFG_BAR0);
+    uint64_t cfg = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_ECAM_BASE) + (dev << 16) + (fn << 13);
+
+    disk->kind = kind;
+    disk->cfg = cfg;
     disk->port = boot_port;
+
+    if(kind == BLK_KIND_NVME)
+    {
+        uint64_t sectors;
+        if(boot_port == 0 || boot_port > NVME_MAX_NAMESPACES || nvme_open(cfg, (uint32_t)boot_port, &sectors) != 0)
+        {
+            return DISK_ERR_DEVICE;
+        }
+        return DISK_OK;
+    }
+
+    if(boot_port > 63)
+    {
+        return DISK_ERR_DEVICE;
+    }
+
+    uint64_t id = mmio_read64(cfg + PCIE_CFG_ID);
+    uint64_t control = mmio_read64(cfg + PCIE_CFG_CONTROL);
+
+    if(((id >> 32) & 0xFFFFFF) != SATA_PCI_CLASS ||
+       (control & (PCIE_CONTROL_MEM | PCIE_CONTROL_MASTER)) !=
+       (PCIE_CONTROL_MEM | PCIE_CONTROL_MASTER))
+    {
+        return DISK_ERR_DEVICE;
+    }
+
+    disk->bar = mmio_read64(cfg + PCIE_CFG_BAR(0));
     if(disk->bar == 0 || !(mmio_read64(port_reg(disk, SATA_PxSSTS)) & SATA_SSTS_PRESENT))
     {
         return DISK_ERR_DEVICE;
@@ -99,6 +117,7 @@ int disk_open(struct disk *disk,
 
     mmio_write64(port_reg(disk, SATA_PxCLB), (uint64_t)slots);
     mmio_write64(port_reg(disk, SATA_PxCMD), SATA_CMD_START);
+
     return DISK_OK;
 }
 
@@ -140,6 +159,17 @@ int disk_read(void *disk,
               void *buffer)
 {
     const struct disk *d = disk;
+
+    if(d->kind == BLK_KIND_NVME)
+    {
+        return nvme_read(d->cfg, (uint32_t)d->port, lba, count, buffer) == 0 ? DISK_OK : DISK_ERR_IO;
+    }
+
+    if(d->kind != E64BOOT_DEVICE_SATA)
+    {
+        return DISK_ERR_KIND;
+    }
+
     uint64_t at = (uint64_t)buffer;
 
     while(count > 0)
@@ -149,6 +179,7 @@ int disk_read(void *disk,
         {
             return DISK_ERR_IO;
         }
+
         lba += n;
         count -= n;
         at += (uint64_t)n * DISK_SECTOR_SIZE;

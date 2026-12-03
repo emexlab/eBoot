@@ -33,7 +33,7 @@ static const char *class_name(uint32_t class_code)
     {
         case 0x0106:
             return "SATA controller";
-        case 0x0108: /* eta wen */
+        case 0x0108:
             return "NVMe controller";
         case 0x0C03:
             return "USB controller";

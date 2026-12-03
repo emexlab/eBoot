@@ -109,6 +109,7 @@ set(FIRMWARE_VERSION_INPUTS
     src/io/pcie.c
     src/io/uart.c
     src/io/sata.c
+    src/io/nvme.c
     src/fs/fat.c
     src/fs/ext4.c
     src/fs/universal.c
@@ -203,6 +204,7 @@ set(SECUREROM_SOURCES
     src/io/disk.c
     src/io/pcie.c
     src/io/sata.c
+    src/io/nvme.c
     src/io/uart.c
     src/io/usb.c
     src/io/usbms.c
@@ -256,6 +258,7 @@ set(COMMON_BOOT_SOURCES
     src/io/disk.c
     src/io/pcie.c
     src/io/sata.c
+    src/io/nvme.c
     src/io/uart.c
     src/io/usb.c
     src/io/usbms.c

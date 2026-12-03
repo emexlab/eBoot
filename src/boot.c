@@ -27,6 +27,7 @@
 #include <loader/img4.h>
 #include <io/pcie.h>
 #include <io/blk.h>
+#include <io/nvme.h>
 #include <io/sata.h>
 #include <io/usb.h>
 #include <fs/universal.h>
@@ -288,6 +289,7 @@ void fw_boot_main(uint64_t load,
     {
         return;
     }
+    nvme_init();
     sata_init();
     usb_init();
 

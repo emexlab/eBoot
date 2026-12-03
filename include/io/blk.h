@@ -31,6 +31,7 @@
 
 #define BLK_KIND_SATA       0
 #define BLK_KIND_USB        1
+#define BLK_KIND_NVME       2
 
 struct blkdev {
     char name[8];
