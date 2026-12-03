@@ -226,22 +226,6 @@ static void try_disk(struct blkdev *d,
 
             fw_printf("[%T] jumping to 0x%lx\n", load);
 
-            #if !__SecureROM__
-
-            /* only mutable code shall be able to have a display up and running */
-            if(gui_fb)
-            {
-                boot_info.screen_y = (uint64_t)(gui_line + (gui_column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
-                boot_info.fb_base = gui_fb;
-                boot_info.fb_width = gui_width;
-                boot_info.fb_height = gui_height;
-                boot_info.fb_stride = gui_width;
-                boot_info.fb_format = 1;
-                boot_info.gpu_regs = display_bar;
-            }
-
-            #endif /* !__SecureROM__ */
-
             fw_jump(load, &boot_info);
 
             continue;
