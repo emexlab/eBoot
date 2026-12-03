@@ -122,7 +122,6 @@ set(FIRMWARE_VERSION_INPUTS
     src/main.c
     src/nvram.c
     src/put.c
-    src/string.c
     src/loader/der.c
     src/loader/img4.c
     src/loader/monocypher-ed25519.c
@@ -196,6 +195,8 @@ set(EMEX64_PIE_CFLAGS
     -include "${CMAKE_CURRENT_SOURCE_DIR}/include/hidden.h"
 )
 
+add_subdirectory(lib/libc)
+
 # SecureROM
 set(SECUREROM_SOURCES
     src/boot.S
@@ -217,7 +218,6 @@ set(SECUREROM_SOURCES
     src/main.c
     src/nvram.c
     src/put.c
-    src/string.c
     src/loader/der.c
     src/loader/img4.c
     src/loader/monocypher-ed25519.c
@@ -240,7 +240,10 @@ target_compile_options(securerom.elf PRIVATE
     $<$<COMPILE_LANGUAGE:ASM>:--target=emex64-unknown-elf>
 )
 target_link_options(securerom.elf PRIVATE -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/securerom.ld")
-target_link_libraries(securerom.elf PRIVATE "${EMEX64_RT_LIB}")
+target_link_libraries(securerom.elf PRIVATE
+    eBoot::libc
+    "${EMEX64_RT_LIB}"
+)
 
 set(SECUREROM_IMG "${IMG4_DIR}/securerom.img")
 add_custom_command(
@@ -270,7 +273,6 @@ set(COMMON_BOOT_SOURCES
     src/interrupt.c
     src/main.c
     src/put.c
-    src/string.c
     src/loader/der.c
     src/loader/img4.c
     src/loader/monocypher-ed25519.c
@@ -291,7 +293,10 @@ target_include_directories(llb.elf PRIVATE ${COMMON_INCLUDE_DIRS})
 target_compile_definitions(llb.elf PRIVATE __LLB__ ${STYLE_DEFINES})
 target_compile_options(llb.elf PRIVATE ${EMEX64_PIE_CFLAGS})
 target_link_options(llb.elf PRIVATE -pie -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/llb.ld")
-target_link_libraries(llb.elf PRIVATE "${EMEX64_RT_LIB}")
+target_link_libraries(llb.elf PRIVATE
+    eBoot::libc
+    "${EMEX64_RT_LIB}"
+)
 
 set(LLB_BIN  "${BIN_DIR}/llb.bin")
 set(LLB_IMG4 "${IMG4_DIR}/llb.img4")
@@ -315,7 +320,10 @@ target_include_directories(ebss.elf PRIVATE ${COMMON_INCLUDE_DIRS})
 target_compile_definitions(ebss.elf PRIVATE __eBSS__ ${STYLE_DEFINES})
 target_compile_options(ebss.elf PRIVATE ${EMEX64_PIE_CFLAGS})
 target_link_options(ebss.elf PRIVATE -pie -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/llb.ld")
-target_link_libraries(ebss.elf PRIVATE "${EMEX64_RT_LIB}")
+target_link_libraries(ebss.elf PRIVATE
+    eBoot::libc
+    "${EMEX64_RT_LIB}"
+)
 
 set(EBSS_BIN  "${BIN_DIR}/ebss.bin")
 set(EBSS_IMG4 "${IMG4_DIR}/ebss.img4")
@@ -345,7 +353,10 @@ target_link_options(eboot.elf PRIVATE
     --gc-sections
     -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
 )
-target_link_libraries(eboot.elf PRIVATE "${EMEX64_RT_LIB}")
+target_link_libraries(eboot.elf PRIVATE
+    eBoot::libc
+    "${EMEX64_RT_LIB}"
+)
 
 set(EBOOT_BIN  "${BIN_DIR}/eboot.bin")
 set(EBOOT_IMG4 "${IMG4_DIR}/eboot.img4")
@@ -375,7 +386,10 @@ target_link_options(ebec.elf PRIVATE
     --gc-sections
     -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
 )
-target_link_libraries(ebec.elf PRIVATE "${EMEX64_RT_LIB}")
+target_link_libraries(ebec.elf PRIVATE
+    eBoot::libc
+    "${EMEX64_RT_LIB}"
+)
 
 set(EBEC_BIN  "${BIN_DIR}/ebec.bin")
 set(EBEC_IMG4 "${IMG4_DIR}/ebec.img4")

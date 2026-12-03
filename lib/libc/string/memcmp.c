@@ -22,31 +22,6 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include <fw.h>
-
-void *memcpy(void *dst,
-             const void *src,
-             size_t n)
-{
-    __asm__ __volatile__("cpym %0, %1, %2" : : "r"(dst), "r"(src), "r"(n) : "memory");
-    return dst;
-}
-
-void *memmove(void *dst,
-              const void *src,
-              size_t n)
-{
-    __asm__ __volatile__("movm %0, %1, %2" : : "r"(dst), "r"(src), "r"(n) : "memory");
-    return dst;
-}
-
-void *memset(void *dst,
-             int value,
-             size_t n)
-{
-    __asm__ __volatile__("setm %0, %1, %2" : : "r"(dst), "r"((uint64_t)value), "r"(n) : "memory");
-    return dst;
-}
 
 int memcmp(const void *a,
            const void *b,
@@ -59,28 +34,6 @@ int memcmp(const void *a,
         if(x[i] != y[i])
         {
             return x[i] < y[i] ? -1 : 1;
-        }
-    }
-    return 0;
-}
-
-int strncmp(const char *s1,
-            const char *s2,
-            size_t n)
-{
-    while(n--)
-    {
-        unsigned char a = (unsigned char)*s1++;
-        unsigned char b = (unsigned char)*s2++;
-
-        if(a != b)
-        {
-            return (int)a - (int)b;
-        }
-
-        if(a == 0)
-        {
-            return 0;
         }
     }
     return 0;
