@@ -54,8 +54,8 @@ static void out_num(uint64_t v,
                     unsigned base,
                     int is_signed,
                     int width,
-                    int zero,
-                    int left)
+                    bool zero,
+                    bool left)
 {
     char buf[24], tmp[26];
     int n = 0, i = 0;
@@ -91,45 +91,70 @@ void fw_vprintf(const char *fmt,
 {
     for(; *fmt; fmt++)
     {
-        int width = 0, zero = 0, left = 0, lng = 0;
+        int width = 0;
+        bool is_long = false, is_size = false, zero = false, left = false;
 
+        /*
+         * making sure it is a "conversion specification introducer"
+         * ...yes I looked that up lol... before doing any type of
+         * advanced token handling.
+         */
         if(*fmt != '%')
         {
             putc(*fmt);
             continue;
         }
+
+        /* skip past the "conversion specification introducer" */
         fmt++;
+
         if(*fmt == '-')
         {
-            left = 1;
+            left = true;
             fmt++;
         }
         if(*fmt == '0')
         {
-            zero = 1;
+            zero = true;
             fmt++;
         }
         while(*fmt >= '0' && *fmt <= '9')
         {
             width = width * 10 + (*fmt++ - '0');
         }
-        while(*fmt == 'l')
+        while(*fmt == 'l' || *fmt == 'z')
         {
-            lng = 1;
+            if(*fmt == 'l')
+            {
+                is_long = true;
+            }
+            else
+            {
+                is_size = true;
+            }
             fmt++;
         }
 
         switch(*fmt)
         {
             case 'd':
-                out_num(lng ? (uint64_t)va_arg(ap, long) : (uint64_t)(int64_t)va_arg(ap, int), 10, 1, width, zero, left);
+            {
+                int64_t val = is_size ? (int64_t)va_arg(ap, ptrdiff_t) : is_long ? (int64_t)va_arg(ap, long) : (int64_t)va_arg(ap, int);
+                out_num((uint64_t)val, 10, 1, width, zero, left);
                 break;
+            }
             case 'u':
-                out_num(lng ? va_arg(ap, unsigned long) : va_arg(ap, unsigned int), 10, 0, width, zero, left);
+            {
+                uint64_t val = is_size ? va_arg(ap, size_t) : is_long ? va_arg(ap, unsigned long) : va_arg(ap, unsigned int);
+                out_num(val, 10, 0, width, zero, left);
                 break;
+            }
             case 'x':
-                out_num(lng ? va_arg(ap, unsigned long) : va_arg(ap, unsigned int), 16, 0, width, zero, left);
+            {
+                uint64_t val = is_size ? va_arg(ap, size_t) : is_long ? va_arg(ap, unsigned long) : va_arg(ap, unsigned int);
+                out_num(val, 16, 0, width, zero, left);
                 break;
+            }
             case 'p':
                 putc('0');
                 putc('x');
