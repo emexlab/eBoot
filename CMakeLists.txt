@@ -114,7 +114,6 @@ set(FIRMWARE_VERSION_INPUTS
     src/fs/universal.c
     src/boot.c
     src/display.c
-    src/elfreloc.c
     src/exc.c
     src/fwlib.c
     src/gui.c
@@ -129,6 +128,7 @@ set(FIRMWARE_VERSION_INPUTS
     src/loader/monocypher-ed25519.c
     src/loader/monocypher.c
     src/loader/x509.c
+    src/loader/elfreloc.c
     ld/securerom.ld
     ld/eboot.ld
     ${PROJECT_HEADERS}
@@ -327,7 +327,7 @@ add_custom_command(
 )
 
 # eBoot
-add_executable(eboot.elf ${COMMON_BOOT_SOURCES} src/elfreloc.c src/loader/loader.c)
+add_executable(eboot.elf ${COMMON_BOOT_SOURCES} src/loader/elfreloc.c src/loader/loader.c)
 add_dependencies(eboot.elf version_header)
 set_target_properties(eboot.elf PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
@@ -357,7 +357,7 @@ add_custom_command(
 )
 
 # eBEC
-add_executable(ebec.elf ${COMMON_BOOT_SOURCES} src/elfreloc.c src/io/udc.c src/nvram.c)
+add_executable(ebec.elf ${COMMON_BOOT_SOURCES} src/loader/elfreloc.c src/io/udc.c src/nvram.c)
 add_dependencies(ebec.elf version_header)
 set_target_properties(ebec.elf PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"

@@ -30,12 +30,11 @@
 #include <loader/loader.h>
 #include <loader/image.h>
 #include <loader/img4.h>
-#include <loader/img4_root.h>
+#include <loader/elfreloc.h>
 #include <io/udc.h>
 #include <io/disk.h>
 #include <io/uart.h>
 #include <fs/fat.h>
-#include <elfreloc.h>
 #include <export.h>
 #include <build_version.h>
 #include <interrupt.h>

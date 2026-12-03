@@ -25,7 +25,6 @@
 #include <config.h>
 #include <loader/image.h>
 #include <loader/img4.h>
-#include <loader/img4_root.h>
 #include <io/pcie.h>
 #include <io/blk.h>
 #include <io/sata.h>

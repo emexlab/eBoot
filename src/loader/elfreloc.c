@@ -20,7 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#include "elfreloc.h"
+#include <loader/elfreloc.h>
 
 #define EI_NIDENT               16
 #define EI_CLASS                4
