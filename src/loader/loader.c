@@ -47,7 +47,7 @@ bool loader_open_disk(uint64_t boot_device,
     {
         if(verbose)
         {
-            fw_printf(err == DISK_ERR_KIND ? "[%T] %T reads NVMe, SATA and USB disks only\n" : "[eBoot] the boot disk is not there\n");
+            fw_printf(err == DISK_ERR_KIND ? "[%T] %T reads NVMe, SATA and USB disks only\n" : "[%T] the boot disk is not there\n");
         }
         return false;
     }
