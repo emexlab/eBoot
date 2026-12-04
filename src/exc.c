@@ -23,7 +23,7 @@
 #include <fw.h>
 #include <interrupt.h>
 
-static const char *exception_str;
+static const char *exception_str = NULL;
 static const char *exception_names[] = {
     "unknown",
     "bad access",
@@ -91,7 +91,6 @@ void exception_handler(struct fw_frame *frame)
 void panic(const char *why)
 {
     exception_str = why;
-    uint64_t zero = 0;
     fw_brk();
     __builtin_unreachable();
 }
