@@ -36,6 +36,7 @@ target_compile_definitions(mldsa87 PUBLIC
 
 target_compile_options(mldsa87 PRIVATE
     --target=emex64-unknown-elf
+    -march=la64-v23
     -O2
     -msoft-float
     -ffreestanding
@@ -213,6 +214,7 @@ add_custom_command(
 # Common compile flags
 set(EMEX64_BASE_CFLAGS
     --target=emex64-unknown-elf
+    -march=la64-v23
     -O2
     -g0
     -Wall
