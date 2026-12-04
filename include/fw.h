@@ -121,6 +121,11 @@ static inline void fw_hlt(void)
     __asm__ __volatile__("hlt" ::: "memory");
 }
 
+static inline void fw_brk(void)
+{
+    __asm__ __volatile__("brk 0" ::: "memory");
+}
+
 /* string.c */
 EBOOT_EXPORT void *memset(void *dst, int value, size_t len);
 EBOOT_EXPORT void *memcpy(void *dst, const void *src, size_t len);

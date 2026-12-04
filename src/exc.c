@@ -34,6 +34,7 @@ static const char *exception_names[] = {
     "ktrr violation",
     "svc",
     "pointer authentication",
+    "breakpoint",
 };
 
 static const char *exception_str_for_code(uint64_t code)
@@ -91,8 +92,8 @@ void panic(const char *why)
 {
     exception_str = why;
     uint64_t zero = 0;
-    __asm__ __volatile__("div %0, %0" : "+r"(zero) : : "memory");
-    fw_hang();
+    fw_brk();
+    __builtin_unreachable();
 }
 
 void fw_hang(void)
