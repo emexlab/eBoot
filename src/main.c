@@ -1056,7 +1056,7 @@ void securerom_main(void)
         struct disk disk;
         if(!loader_open_disk(d->target.device, d->target.port, &disk))
         {
-            return;
+            continue;
         }
 
         /* trying to boot from each partition of the block device */
@@ -1076,7 +1076,7 @@ void securerom_main(void)
             struct img4_image llb_image;
             if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_LLB_PATH, EBOOT_LOADER_IMAGE_LLB_TYPE, &llb_image) != IMG4_OK)
             {
-                return;
+                continue;
             }
 
             /* booting into LLB */
