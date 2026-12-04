@@ -23,6 +23,6 @@
 #ifndef __SYS_CDEFS_H
 #define __SYS_CDEFS_H
 
-#define __libc_export __attribute__((visibility("visible")))
+#define __libc_export __attribute__((visibility("default")))
 
 #endif /* __SYS_CDEFS_H */

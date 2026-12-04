@@ -16,6 +16,38 @@ if(NOT CMAKE_TOOLCHAIN_FILE)
     set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 endif()
 
+# post quantum crypto shit
+set(MLDSA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/lib/mldsa/mldsa")
+
+add_library(mldsa87 STATIC
+    ${MLDSA_DIR}/mldsa_native.c
+)
+
+target_include_directories(mldsa87 PUBLIC
+    ${MLDSA_DIR}
+)
+
+target_compile_definitions(mldsa87 PUBLIC
+    MLD_CONFIG_PARAMETER_SET=87
+    MLD_CONFIG_NO_KEYPAIR_API
+    MLD_CONFIG_NO_SIGN_API
+    MLD_CONFIG_REDUCE_RAM
+)
+
+target_compile_options(mldsa87 PRIVATE
+    --target=emex64-unknown-elf
+    -O2
+    -msoft-float
+    -ffreestanding
+    -fno-jump-tables
+    -fpie
+    -ffunction-sections
+    -fdata-sections
+)
+
+target_link_libraries(mldsa87 PUBLIC eBoot::libc)
+
+# eBoot it self
 project(eBoot C ASM)
 
 set(CMAKE_C_LINK_EXECUTABLE   "${EMEX64_LD} <LINK_FLAGS> <OBJECTS> -o <TARGET> <LINK_LIBRARIES>")
@@ -65,17 +97,24 @@ file(GLOB_RECURSE PROJECT_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}
 set(IMG4_TOOL "${TOOLS_DIR}/img4")
 set(IMG4_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/tools/img4/main.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tools/img4/randombytes.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/img4.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/x509.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/der.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/monocypher.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/monocypher-ed25519.c"
+    "${MLDSA_DIR}/mldsa_native.c"
 )
 
 add_custom_command(
     OUTPUT "${IMG4_TOOL}"
-    COMMAND "${HOST_CC}" -Iinclude "-I${EMEX64_TOOLCHAIN}/EmexToolchain/include/public"
-            -O2 -Wall -o "${IMG4_TOOL}" ${IMG4_SOURCES}
+    COMMAND "${HOST_CC}"
+            -Iinclude
+            "-I${MLDSA_DIR}"
+            "-I${EMEX64_TOOLCHAIN}/EmexToolchain/include/public"
+            -DMLD_CONFIG_PARAMETER_SET=87
+            -O2 -Wall
+            -o "${IMG4_TOOL}" ${IMG4_SOURCES}
     DEPENDS ${IMG4_SOURCES} ${PROJECT_HEADERS}
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     COMMENT "Building host tool ${IMG4_TOOL}"
@@ -241,6 +280,7 @@ target_compile_options(securerom.elf PRIVATE
 )
 target_link_options(securerom.elf PRIVATE -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/securerom.ld")
 target_link_libraries(securerom.elf PRIVATE
+    mldsa87
     eBoot::libc
     "${EMEX64_RT_LIB}"
 )
@@ -294,6 +334,7 @@ target_compile_definitions(llb.elf PRIVATE __LLB__ ${STYLE_DEFINES})
 target_compile_options(llb.elf PRIVATE ${EMEX64_PIE_CFLAGS})
 target_link_options(llb.elf PRIVATE -pie -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/llb.ld")
 target_link_libraries(llb.elf PRIVATE
+    mldsa87
     eBoot::libc
     "${EMEX64_RT_LIB}"
 )
@@ -321,6 +362,7 @@ target_compile_definitions(ebss.elf PRIVATE __eBSS__ ${STYLE_DEFINES})
 target_compile_options(ebss.elf PRIVATE ${EMEX64_PIE_CFLAGS})
 target_link_options(ebss.elf PRIVATE -pie -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/llb.ld")
 target_link_libraries(ebss.elf PRIVATE
+    mldsa87
     eBoot::libc
     "${EMEX64_RT_LIB}"
 )
@@ -354,6 +396,7 @@ target_link_options(eboot.elf PRIVATE
     -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
 )
 target_link_libraries(eboot.elf PRIVATE
+    mldsa87
     eBoot::libc
     "${EMEX64_RT_LIB}"
 )
@@ -387,6 +430,7 @@ target_link_options(ebec.elf PRIVATE
     -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
 )
 target_link_libraries(ebec.elf PRIVATE
+    mldsa87
     eBoot::libc
     "${EMEX64_RT_LIB}"
 )

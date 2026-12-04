@@ -21,16 +21,20 @@
  */
 
 #include <loader/x509.h>
-#include <loader/monocypher-ed25519.h>
+#include <mldsa_native.h>
 
-static const uint8_t ed25519_algorithm[] = { 0x06, 0x03, 0x2B, 0x65, 0x70 };
+static const uint8_t mldsa87_algorithm[] = {
+    0x06, 0x09,
+    0x60, 0x86, 0x48, 0x01, 0x65,
+    0x03, 0x04, 0x03, 0x13
+};
 
 static const uint8_t oid_basic_constraints[] = { 0x55, 0x1D, 0x13 };
 static const uint8_t oid_key_usage[] = { 0x55, 0x1D, 0x0F };
 
-static int is_ed25519(const struct der *e)
+static int is_mldsa87(const struct der *e)
 {
-    return e->cls == DER_UNIVERSAL && e->constructed && e->tag == DER_SEQUENCE && der_is(e, ed25519_algorithm, sizeof(ed25519_algorithm));
+    return e->cls == DER_UNIVERSAL && e->constructed && e->tag == DER_SEQUENCE && der_is(e, mldsa87_algorithm, sizeof(mldsa87_algorithm));
 }
 
 static const uint8_t *bit_string(const struct der *e,
@@ -199,7 +203,7 @@ int x509_parse(const uint8_t *p,
 
     der_open(&certificate, &list);
     if(der_expect(&list, DER_UNIVERSAL, 1, DER_SEQUENCE, &tbs) != 0 ||
-       der_expect(&list, DER_UNIVERSAL, 1, DER_SEQUENCE, &algorithm) != 0 || !is_ed25519(&algorithm) ||
+       der_expect(&list, DER_UNIVERSAL, 1, DER_SEQUENCE, &algorithm) != 0 || !is_mldsa87(&algorithm) ||
        der_expect(&list, DER_UNIVERSAL, 0, DER_BIT_STRING, &signature) != 0 || !der_end(&list))
     {
         return -1;
@@ -228,7 +232,7 @@ int x509_parse(const uint8_t *p,
     }
 
     if(der_expect(&fields, DER_UNIVERSAL, 0, DER_INTEGER, &e) != 0 || e.length == 0 || e.length > 20 ||
-       der_expect(&fields, DER_UNIVERSAL, 1, DER_SEQUENCE, &e) != 0 || !is_ed25519(&e) ||
+       der_expect(&fields, DER_UNIVERSAL, 1, DER_SEQUENCE, &e) != 0 || !is_mldsa87(&e) ||
        der_expect(&fields, DER_UNIVERSAL, 1, DER_SEQUENCE, &e) != 0)
     {
         return -1;
@@ -248,7 +252,7 @@ int x509_parse(const uint8_t *p,
         return -1;
     }
     der_open(&spki, &spki_fields);
-    if(der_expect(&spki_fields, DER_UNIVERSAL, 1, DER_SEQUENCE, &spki_algorithm) != 0 || !is_ed25519(&spki_algorithm) ||
+    if(der_expect(&spki_fields, DER_UNIVERSAL, 1, DER_SEQUENCE, &spki_algorithm) != 0 || !is_mldsa87(&spki_algorithm) ||
        der_expect(&spki_fields, DER_UNIVERSAL, 0, DER_BIT_STRING, &key) != 0 || !der_end(&spki_fields))
     {
         return -1;
@@ -279,5 +283,5 @@ int x509_parse(const uint8_t *p,
 int x509_check(const struct x509 *cert,
                const uint8_t issuer_key[X509_KEY_SIZE])
 {
-    return crypto_ed25519_check(cert->signature, issuer_key, cert->tbs, cert->tbs_size) == 0 ? 0 : -1;
+    return PQCP_MLDSA_NATIVE_MLDSA87_verify(cert->signature, cert->tbs, cert->tbs_size, NULL, 0, issuer_key) == 0 ? 0 : -1;
 }

@@ -25,8 +25,8 @@
 
 #include <loader/der.h>
 
-#define X509_KEY_SIZE               32
-#define X509_SIGNATURE_SIZE         64
+#define X509_KEY_SIZE               2592
+#define X509_SIGNATURE_SIZE         4627
 
 #define X509_DIGITAL_SIGNATURE      (1 << 0)
 #define X509_KEY_CERT_SIGN          (1 << 5)

@@ -22,7 +22,9 @@
 
 #include <config.h>
 #include <loader/img4.h>
+#include <loader/monocypher.h>
 #include <loader/monocypher-ed25519.h>
+#include <mldsa_native.h>
 #if __eBootSource__
 #include <loader/img4_root.h>
 #endif /* __eBootSource__ */
@@ -416,7 +418,7 @@ int img4_verify(const uint8_t *file,
     {
         return error;
     }
-    if(crypto_ed25519_check(signature.content, chain[count - 1].public_key, body.element, body.element_size) != 0)
+    if(PQCP_MLDSA_NATIVE_MLDSA87_verify(signature.content, body.element, body.element_size, NULL, 0, chain[count - 1].public_key) != 0)
     {
         return IMG4_ERR_SIGNATURE;
     }

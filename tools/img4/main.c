@@ -33,9 +33,10 @@
 
 #include <loader/monocypher.h>
 #include <loader/monocypher-ed25519.h>
+#include <mldsa_native.h>
 #include <loader/img4.h>
 
-#define SECRET_KEY_SIZE     64
+#define SECRET_KEY_SIZE MLDSA87_SECRETKEYBYTES
 
 struct buf {
     uint8_t *p;
@@ -343,11 +344,15 @@ static int read_cert(const char *folder,
     return 0;
 }
 
-static const uint8_t ed25519_algorithm[] = { 0x06, 0x03, 0x2B, 0x65, 0x70 };
+static const uint8_t mldsa87_algorithm[] = {
+    0x06, 0x09,
+    0x60, 0x86, 0x48, 0x01, 0x65,
+    0x03, 0x04, 0x03, 0x13
+};
 
 static void algorithm(struct buf *out)
 {
-    tlv(out, DER_UNIVERSAL, 1, DER_SEQUENCE, ed25519_algorithm, sizeof(ed25519_algorithm));
+    tlv(out, DER_UNIVERSAL, 1, DER_SEQUENCE, mldsa87_algorithm, sizeof(mldsa87_algorithm));
 }
 
 static void name(struct buf *out,
@@ -385,7 +390,7 @@ static void extension(struct buf *out,
 static void make_certificate(struct buf *out,
                              const char *issuer,
                              const char *subject,
-                             const uint8_t public_key[32],
+                             const uint8_t public_key[X509_KEY_SIZE],
                              int ca,
                              int path_length,
                              int usage,
@@ -420,8 +425,8 @@ static void make_certificate(struct buf *out,
     name(&tbs, subject);
 
     /* subjectPublicKeyInfo */
-    uint8_t key_bits[33] = { 0 };
-    memcpy(key_bits + 1, public_key, 32);
+    uint8_t key_bits[X509_KEY_SIZE + 1] = { 0 };
+    memcpy(key_bits + 1, public_key, X509_KEY_SIZE);
     algorithm(&field);
     tlv(&field, DER_UNIVERSAL, 0, DER_BIT_STRING, key_bits, sizeof(key_bits));
     sequence(&tbs, &field);
@@ -459,8 +464,12 @@ static void make_certificate(struct buf *out,
     struct buf tbs_element = { 0 };
     sequence(&tbs_element, &tbs);
 
-    uint8_t signature[65] = { 0 };
-    crypto_ed25519_sign(signature + 1, issuer_secret, tbs_element.p, tbs_element.n);
+    uint8_t signature[X509_SIGNATURE_SIZE + 1] = { 0 };
+    if(PQCP_MLDSA_NATIVE_MLDSA87_signature( signature + 1, tbs_element.p, tbs_element.n, NULL, 0, issuer_secret) != 0)
+    {
+        fprintf(stderr, "img4: certificate signing failed\n");
+        exit(1);
+    }
 
     put(&cert, tbs_element.p, tbs_element.n);
     free(tbs_element.p);
@@ -470,15 +479,13 @@ static void make_certificate(struct buf *out,
 }
 
 static int new_key(uint8_t secret[SECRET_KEY_SIZE],
-                   uint8_t public_key[32])
+                   uint8_t public_key[X509_KEY_SIZE])
 {
-    uint8_t seed[32];
-    if(getentropy(seed, sizeof(seed)) != 0)
+    if(PQCP_MLDSA_NATIVE_MLDSA87_keypair(public_key, secret) != 0)
     {
-        fprintf(stderr, "img4: no randomness\n");
+        fprintf(stderr, "img4: ML-DSA-87 key generation failed\n");
         return 1;
     }
-    crypto_ed25519_key_pair(secret, public_key, seed);
     return 0;
 }
 
@@ -502,9 +509,12 @@ static int init(const char *folder)
         }
     }
 
-    uint8_t root_secret[SECRET_KEY_SIZE], root_public[32];
-    uint8_t ca_secret[SECRET_KEY_SIZE], ca_public[32];
-    uint8_t signing_secret[SECRET_KEY_SIZE], signing_public[32];
+    uint8_t root_secret[SECRET_KEY_SIZE];
+    uint8_t root_public[X509_KEY_SIZE];
+    uint8_t ca_secret[SECRET_KEY_SIZE];
+    uint8_t ca_public[X509_KEY_SIZE];
+    uint8_t signing_secret[SECRET_KEY_SIZE];
+    uint8_t signing_public[X509_KEY_SIZE];
     if(new_key(root_secret, root_public) || new_key(ca_secret, ca_public) || new_key(signing_secret, signing_public))
     {
         return 1;
@@ -586,9 +596,9 @@ static int rom(const char *folder,
             "\n"
             "#include <loader/img4.h>\n"
             "\n"
-            "/* Ed25519 */\n"
-            "static const uint8_t img4_root_public_key[32] = {\n");
-    bytes_out(h, root.cert.public_key, 32);
+            "/* ML-DSA-87 */\n"
+            "static const uint8_t img4_root_public_key[2592] = {\n");
+    bytes_out(h, root.cert.public_key, X509_KEY_SIZE);
     fprintf(h,
             "};\n"
             "\n"
@@ -670,7 +680,8 @@ static int sign(const char *folder,
     {
         return 1;
     }
-    if(memcmp(secret + 32, signing.cert.public_key, 32) != 0)
+    uint8_t public_key[X509_KEY_SIZE];
+    if(PQCP_MLDSA_NATIVE_MLDSA87_pk_from_sk( public_key, secret) != 0 || memcmp(public_key, signing.cert.public_key, X509_KEY_SIZE) != 0)
     {
         crypto_wipe(secret, sizeof(secret));
         fprintf(stderr, "img4: %s/signing.key is not the key of signing.der\n", folder);
@@ -747,8 +758,13 @@ static int sign(const char *folder,
     set(&body, manb, 1);
 
     /* signed by the signing key, the chain after it */
-    uint8_t signature[64];
-    crypto_ed25519_sign(signature, secret, body.p, body.n);
+    uint8_t signature[X509_SIGNATURE_SIZE];
+    if(PQCP_MLDSA_NATIVE_MLDSA87_signature(signature, body.p, body.n, NULL, 0, secret) != 0)
+    {
+        crypto_wipe(secret, sizeof(secret));
+        fprintf(stderr, "img4: manifest signing failed\n");
+        return 1;
+    }
     crypto_wipe(secret, sizeof(secret));
 
     struct buf chain = { 0 }, chain_content = { 0 };
