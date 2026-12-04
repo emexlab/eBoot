@@ -22,7 +22,6 @@
 
 #include <config.h>
 #include <loader/img4.h>
-#include <loader/monocypher.h>
 #include <src/fips202/fips202.h>
 #include <mldsa_native.h>
 #if __eBootSource__

@@ -97,4 +97,15 @@ EBOOT_EXPORT extern struct img4_root img4_root_master;
 EBOOT_EXPORT int img4_verify(const uint8_t *file, size_t size, const char *type, const struct img4_root *root, const struct img4_device *device, struct img4_image *image);
 EBOOT_EXPORT const char *img4_error(int error);
 
+/* does what the name suggests */
+static inline void crypto_wipe(void *secret,
+                               size_t size)
+{
+    volatile uint8_t *p = (volatile uint8_t *)secret;
+    while(size--)
+    {
+        *p++ = 0;
+    }
+}
+
 #endif /* EBOOT_LOADER_IMG4_H */

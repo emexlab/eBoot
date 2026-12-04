@@ -31,7 +31,6 @@
 #include <sys/random.h>
 #endif /* __APPLE__ */
 
-#include <loader/monocypher.h>
 #include <mldsa_native.h>
 #include <src/fips202/fips202.h>
 #include <loader/img4.h>
