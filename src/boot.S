@@ -51,7 +51,7 @@ _start:
 
     /*
      * branch and linking to the main symbol
-     * of the bootloader :3 (hopefully does not
+     * of the SecureROM :3 (hopefully does not
      * return)
      */
     bl securerom_main@pcrel
