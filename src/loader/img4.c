@@ -492,7 +492,7 @@ const char *img4_error(int error)
         case IMG4_ERR_CERTIFICATE:
             return "has a certificate that cannot sign it";
         case IMG4_ERR_CHAIN:
-            return "is not signed by a chain from this BootROM's root key";
+            return "is not signed by a chain from this SecureROM's root key";
         case IMG4_ERR_SIGNATURE:
             return "has a manifest that is not signed by its chain";
         case IMG4_ERR_DEVICE:
