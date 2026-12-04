@@ -36,8 +36,9 @@ early_stack:
 early_stack_top:
 
 /* this is the SecureROM's entry point =3 */
-.section .text
-.globl _start
+.section .text.entry, "ax"
+.global _start
+.type _start, @function
 _start:
     /* copy .data initializers from Mask ROM into SRAM */
     cpym __data_start, __data_load_start, __data_size

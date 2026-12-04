@@ -33,18 +33,13 @@ SECTIONS
 {
     __image_start = ORIGIN(ROM);
 
-    .boot : {
-        /*
-         * the smallest header you have seen in your life:
-         *
-         * b _start
-         */
-        BYTE(0x26) BYTE(0x07) QUAD(_start)
-    } > ROM
+    .text ORIGIN(ROM) : {
+        __text_start = .;
 
-    __text_start = .;
-    .text : {
+        KEEP(*(.text.entry))
         *(.text .text.*)
+
+        __text_end = .;
     } > ROM
 
     .rodata : {
