@@ -283,15 +283,12 @@ static void palette_set(int entry,
     {
         return;
     }
-    if(verbose)
-    {
-        /*
-         * for white mode:
-         *
-         * rgb ^= 0xFFFFFF;
-         */
-        rgb ^= 0x000000;
-    }
+    /*
+     * for white mode:
+     *
+     * rgb ^= 0xFFFFFF;
+     */
+    rgb ^= 0x000000;
     *(volatile uint64_t *)(screen.gpu + GPU_PALETTE + (uint64_t)entry * 8) = rgb;
 }
 
