@@ -102,6 +102,7 @@ set(IMG4_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/img4.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/x509.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/der.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/crypto/shake256.c"
     "${MLDSA_DIR}/mldsa_native.c"
 )
 
@@ -164,8 +165,10 @@ set(FIRMWARE_VERSION_INPUTS
     src/loader/img4.c
     src/loader/x509.c
     src/loader/elfreloc.c
+    src/crypto/shake256.c
     ld/securerom.ld
     ld/eboot.ld
+    ld/llb.ld
     ${PROJECT_HEADERS}
 )
 
@@ -259,6 +262,7 @@ set(SECUREROM_SOURCES
     src/loader/img4.c
     src/loader/x509.c
     src/loader/loader.c
+    src/crypto/shake256.c
     "${IMG4_ROOT_HEADER}"
 )
 
@@ -312,6 +316,7 @@ set(COMMON_BOOT_SOURCES
     src/loader/der.c
     src/loader/img4.c
     src/loader/x509.c
+    src/crypto/shake256.c
     src/iso_font.c
     src/gui.c
     "${IMG4_ROOT_HEADER}"
