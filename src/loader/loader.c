@@ -137,7 +137,7 @@ int loader_load_img4(struct universal_fs_volume *boot_volume,
     err = img4_verify((const uint8_t *)at, size, type, &img4_root_master, &img4_this_device, image);
     if(err != IMG4_OK)
     {
-        fw_printf("[%T] '%s' %s, not showing it\n", img4_error(err));
+        fw_printf("[%T] '%s' %s, not showing it\n", path, img4_error(err));
         return IMG4_ERR_FORMAT;
     }
 
