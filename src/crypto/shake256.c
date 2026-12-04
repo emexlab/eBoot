@@ -23,6 +23,33 @@
 #include <crypto/shake256.h>
 #include <string.h>
 
+static inline uint64_t rol(uint64_t v,
+                           unsigned n)
+{
+    return __builtin_rotateleft64(v, n);
+}
+
+static inline uint64_t load64(const uint8_t *p)
+{
+    uint64_t v;
+    __builtin_memcpy(&v, p, sizeof(v));
+    return v;
+}
+
+#if defined(__emex64__) /* && __emex64_isa__ >= 25 FIXME: someone gotta fix this issue in EmexFoundation */
+
+static inline void keccakf1600(uint64_t a[25])
+{
+    __asm__ __volatile__(
+        "keccakf1600 %0"
+        :
+        : "r"(a)
+        : "memory"
+    );
+}
+
+#else
+
 static const uint64_t round_constants[24] = {
     0x0000000000000001ULL,
     0x0000000000008082ULL,
@@ -49,19 +76,6 @@ static const uint64_t round_constants[24] = {
     0x0000000080000001ULL,
     0x8000000080008008ULL
 };
-
-static inline uint64_t rol(uint64_t v,
-                           unsigned n)
-{
-    return __builtin_rotateleft64(v, n);
-}
-
-static inline uint64_t load64(const uint8_t *p)
-{
-    uint64_t v;
-    __builtin_memcpy(&v, p, sizeof(v));
-    return v;
-}
 
 static void keccakf1600(uint64_t a[25])
 {
@@ -129,6 +143,8 @@ static void keccakf1600(uint64_t a[25])
         a[0] ^= round_constants[round];
     }
 }
+
+#endif /* defined(__emex64__) && __emex64_isa__ >= 25 */
 
 void shake256(uint8_t *out,
               size_t outlen,
