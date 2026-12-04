@@ -23,12 +23,6 @@
 #include <crypto/shake256.h>
 #include <string.h>
 
-static inline uint64_t rol(uint64_t v,
-                           unsigned n)
-{
-    return __builtin_rotateleft64(v, n);
-}
-
 static inline uint64_t load64(const uint8_t *p)
 {
     uint64_t v;
@@ -76,6 +70,12 @@ static const uint64_t round_constants[24] = {
     0x0000000080000001ULL,
     0x8000000080008008ULL
 };
+
+static inline uint64_t rol(uint64_t v,
+                           unsigned n)
+{
+    return __builtin_rotateleft64(v, n);
+}
 
 static void keccakf1600(uint64_t a[25])
 {

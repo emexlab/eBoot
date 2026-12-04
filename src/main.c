@@ -46,6 +46,7 @@
 #include <display.h>
 #include <put.h>
 #include <nvram.h>
+#include <string.h>
 
 #define LINE_HEIGHT         16
 #define MARGIN              2
@@ -459,7 +460,38 @@ static int recovery_command(const char *command,
 {
     fw_printf("[%T] command='%s', size=%llu\n", command, (unsigned long long)size);
 
-    if(strncmp(command, "setpicture 0", 12) == 0)
+    if(strncmp(command, "boot-args", 9) == 0 && (command[9] == ' ' || command[9] == '\0'))
+    {
+        struct recovery_context *ctx = opaque;
+
+        if(ctx == NULL || ctx->info == NULL)
+        {
+            return -1;
+        }
+
+        const char *args = command + 9;
+
+        while(*args == ' ')
+        {
+            args++;
+        }
+
+        size_t args_len = strlen(args);
+
+        if(args_len >= sizeof(ctx->info->cmdline))
+        {
+            fw_printf("[%T] boot arguments too long\n");
+            return -1;
+        }
+
+        memset(ctx->info->cmdline, 0, sizeof(ctx->info->cmdline));
+        memcpy(ctx->info->cmdline, args, args_len);
+
+        fw_printf("[%T] boot-args: '%s'\n", ctx->info->cmdline);
+
+        return 0;
+    }
+    else if(strcmp(command, "setpicture 0") == 0)
     {
         if(upload == NULL || size == 0)
         {
@@ -488,8 +520,7 @@ static int recovery_command(const char *command,
         fw_printf("[%T] logo displayed\n");
         return 0;
     }
-
-    if(strncmp(command, "bootx", 6) == 0)
+    else if(strcmp(command, "bootx") == 0)
     {
         fw_printf("[%T] boot this bitch ass up\n");
         struct recovery_context *ctx = opaque;
@@ -550,8 +581,7 @@ static int recovery_command(const char *command,
 
         return -1;
     }
-
-    if(strncmp(command, "ramdisk", 7) == 0)
+    else if(strcmp(command, "ramdisk") == 0)
     {
         struct recovery_context *ctx = opaque;
 
