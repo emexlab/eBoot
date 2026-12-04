@@ -102,7 +102,6 @@ set(IMG4_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/x509.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/der.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/monocypher.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/monocypher-ed25519.c"
     "${MLDSA_DIR}/mldsa_native.c"
 )
 
@@ -163,7 +162,6 @@ set(FIRMWARE_VERSION_INPUTS
     src/put.c
     src/loader/der.c
     src/loader/img4.c
-    src/loader/monocypher-ed25519.c
     src/loader/monocypher.c
     src/loader/x509.c
     src/loader/elfreloc.c
@@ -259,7 +257,6 @@ set(SECUREROM_SOURCES
     src/put.c
     src/loader/der.c
     src/loader/img4.c
-    src/loader/monocypher-ed25519.c
     src/loader/monocypher.c
     src/loader/x509.c
     src/loader/loader.c
@@ -315,7 +312,6 @@ set(COMMON_BOOT_SOURCES
     src/put.c
     src/loader/der.c
     src/loader/img4.c
-    src/loader/monocypher-ed25519.c
     src/loader/monocypher.c
     src/loader/x509.c
     src/iso_font.c

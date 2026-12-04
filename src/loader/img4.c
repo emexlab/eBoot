@@ -23,7 +23,7 @@
 #include <config.h>
 #include <loader/img4.h>
 #include <loader/monocypher.h>
-#include <loader/monocypher-ed25519.h>
+#include <src/fips202/fips202.h>
 #include <mldsa_native.h>
 #if __eBootSource__
 #include <loader/img4_root.h>
@@ -474,7 +474,7 @@ int img4_verify(const uint8_t *file,
 
     /* the payload the manifest vouches for (the SHA-512 of the whole IM4P) */
     uint8_t hash[IMG4_DIGEST_SIZE];
-    crypto_sha512(hash, im4p.element, im4p.element_size);
+    mld_shake256(hash, sizeof(hash), im4p.element, im4p.element_size);
     if(!der_same(hash, digest, IMG4_DIGEST_SIZE))
     {
         return IMG4_ERR_DIGEST;

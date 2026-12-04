@@ -32,8 +32,8 @@
 #endif /* __APPLE__ */
 
 #include <loader/monocypher.h>
-#include <loader/monocypher-ed25519.h>
 #include <mldsa_native.h>
+#include <src/fips202/fips202.h>
 #include <loader/img4.h>
 
 #define SECRET_KEY_SIZE MLDSA87_SECRETKEYBYTES
@@ -722,7 +722,7 @@ static int sign(const char *folder,
     free(payload);
 
     uint8_t digest[IMG4_DIGEST_SIZE];
-    crypto_sha512(digest, im4p.p, im4p.n);
+    mld_shake256(digest, sizeof(digest), im4p.p, im4p.n);
 
     /* MANP (this chip and board, ECID, BNCH and CEPO 0) */
     struct buf props[8] = { 0 };
