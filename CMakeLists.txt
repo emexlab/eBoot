@@ -37,7 +37,7 @@ target_compile_definitions(mldsa87 PUBLIC
 target_compile_options(mldsa87 PRIVATE
     --target=emex64-unknown-elf
     -march=la64-v23
-    -O2
+    -O3
     -msoft-float
     -ffreestanding
     -fno-jump-tables

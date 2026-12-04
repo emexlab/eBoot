@@ -568,8 +568,11 @@ static int recovery_command(const char *command,
             return -1;
         }
 
+        const uint64_t ramdisk_base = 0x20000000ULL;
+        const uint64_t ramdisk_limit = 0x40000000ULL;
+
         if(image.size == 0 ||
-           image.size > 0x01000000ULL)
+           image.size > ramdisk_limit - ramdisk_base)
         {
             fw_printf("[%T] invalid ramdisk size\n");
             return -1;
@@ -577,10 +580,11 @@ static int recovery_command(const char *command,
 
         fw_printf("[%T] ramdisk signature valid\n");
 
-        memmove((void *)(uintptr_t)0x03000000ULL, image.data, image.size);
+        memmove((void *)(uintptr_t)ramdisk_base, image.data, image.size);
 
-        ctx->ramdisk_base = 0x03000000ULL;
+        ctx->ramdisk_base = ramdisk_base;
         ctx->ramdisk_size = image.size;
+        ctx->mem_limit = ramdisk_base;
 
         fw_printf("[%T] ramdisk loaded at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
         return 0;
