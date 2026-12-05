@@ -478,6 +478,7 @@ int img4_verify(const uint8_t *file,
     {
         return IMG4_ERR_DIGEST;
     }
+    shake256(image->im4m_digest, sizeof(image->im4m_digest), im4m.element, im4m.element_size);
     return IMG4_OK;
 }
 

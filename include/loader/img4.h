@@ -88,6 +88,7 @@ struct img4_image {
     size_t size;
     struct img4_kbag kbags[IMG4_MAX_KBAGS];
     int kbag_count;
+    uint8_t im4m_digest[IMG4_DIGEST_SIZE];
 };
 
 #if __eBootSource__
