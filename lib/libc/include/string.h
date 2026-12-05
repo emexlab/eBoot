@@ -36,4 +36,19 @@ __libc_export int strncmp(const char *s1, const char *s2, size_t n);
 __libc_export int strcmp(const char *s1, const char *s2);
 __libc_export int strlen(const char *s);
 
+/* memset that never gets optimized away */
+static inline int memset_s(void *s,
+                           size_t smax,
+                           int c,
+                           size_t n)
+{
+    if(!s || n > smax)
+    {
+        return -1;
+    }
+    memset(s, c, n);
+    __asm__ __volatile__("" : : "r"(s) : "memory");
+    return 0;
+}
+
 #endif /* __STRING_H */

@@ -187,4 +187,7 @@ void shake256(uint8_t *out,
             keccakf1600(state);
         }
     }
+
+    /* making sure there is nothing left over */
+    memset_s(state, sizeof(state), 0, sizeof(state));
 }
