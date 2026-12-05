@@ -458,7 +458,10 @@ static int recovery_command(const char *command,
                             size_t size,
                             void *opaque)
 {
-    fw_printf("[%T] command='%s', size=%llu\n", command, (unsigned long long)size);
+    if(verbose)
+    {
+        fw_printf("[%T] command='%s', size=%llu\n", command, (unsigned long long)size);
+    }
 
     if(strncmp(command, "boot-args", 9) == 0 && (command[9] == ' ' || command[9] == '\0'))
     {
@@ -487,7 +490,10 @@ static int recovery_command(const char *command,
         memset(ctx->info->cmdline, 0, sizeof(ctx->info->cmdline));
         memcpy(ctx->info->cmdline, args, args_len);
 
-        fw_printf("[%T] boot-args: '%s'\n", ctx->info->cmdline);
+        if(verbose)
+        {
+            fw_printf("[%T] boot-args: '%s'\n", ctx->info->cmdline);
+        }
 
         return 0;
     }
@@ -508,7 +514,10 @@ static int recovery_command(const char *command,
             return -1;
         }
 
-        fw_printf("[%T] logo signature valid\n");
+        if(verbose)
+        {
+            fw_printf("[%T] logo signature valid\n");
+        }
 
         const char *why = draw_logo(image.data, image.size);
         if(why != NULL)
@@ -517,12 +526,14 @@ static int recovery_command(const char *command,
             return -1;
         }
 
-        fw_printf("[%T] logo displayed\n");
+        if(verbose)
+        {
+            fw_printf("[%T] logo displayed\n");
+        }
         return 0;
     }
     else if(strcmp(command, "bootx") == 0)
     {
-        fw_printf("[%T] boot this bitch ass up\n");
         struct recovery_context *ctx = opaque;
         if(ctx == NULL || upload == NULL || size == 0)
         {
@@ -538,8 +549,11 @@ static int recovery_command(const char *command,
             return -1;
         }
 
-        fw_printf("[%T] kernelcache signature valid\n");
-        fw_printf("[%T] relocating kernelcache\n");
+         if(verbose)
+        {
+            fw_printf("[%T] kernelcache signature valid\n");
+            fw_printf("[%T] relocating kernelcache\n");
+        }
 
         elf_image_t kernel_img;
         const char *missing_sym = 0;
@@ -561,9 +575,12 @@ static int recovery_command(const char *command,
             return -1;
         }
 
-        fw_printf("[%T] kernel base: 0x%llx\n", (unsigned long long)kernel_img.base);
-        fw_printf("[%T] kernel entry: 0x%llx\n", (unsigned long long)kernel_img.entry);
-        fw_printf("[%T] kernel span: 0x%llx\n", (unsigned long long)kernel_img.span);
+        if(verbose)
+        {
+            fw_printf("[%T] kernel base: 0x%llx\n", (unsigned long long)kernel_img.base);
+            fw_printf("[%T] kernel entry: 0x%llx\n", (unsigned long long)kernel_img.entry);
+            fw_printf("[%T] kernel span: 0x%llx\n", (unsigned long long)kernel_img.span);
+        }
 
         elf_symtab_add_image(ctx->symtab, &kernel_img);
 
@@ -575,7 +592,10 @@ static int recovery_command(const char *command,
             fw_printf("[%T] passing ramdisk at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
         }
     
-        fw_printf("[%T] booting kernelcache at %p\n", (void *)(uintptr_t)kernel_img.entry);
+        if(verbose)
+        {
+            fw_printf("[%T] booting kernelcache at %p\n", (void *)(uintptr_t)kernel_img.entry);
+        }
         udc_detach();
         fw_jump(kernel_img.entry, ctx->info);
 
@@ -608,7 +628,10 @@ static int recovery_command(const char *command,
             return -1;
         }
 
-        fw_printf("[%T] ramdisk signature valid\n");
+        if(verbose)
+        {
+            fw_printf("[%T] ramdisk signature valid\n");
+        }
 
         memmove((void *)(uintptr_t)ramdisk_base, image.data, image.size);
 
@@ -616,7 +639,10 @@ static int recovery_command(const char *command,
         ctx->ramdisk_size = image.size;
         ctx->mem_limit = ramdisk_base;
 
-        fw_printf("[%T] ramdisk loaded at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
+        if(verbose)
+        {
+            fw_printf("[%T] ramdisk loaded at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
+        }
         return 0;
     }
 
@@ -768,8 +794,11 @@ void eboot_main(struct e64_boot_info *info)
     uint64_t upload_capacity = recovery_buffer_end - recovery_buffer_base;
     struct recovery_context ctx = { .info = info, .symtab = &symtab, .load_cursor = kernel_load_base, .mem_limit = recovery_buffer_base };
 
-    fw_printf("[%T] kernel load base: 0x%llx\n", (unsigned long long)ctx.load_cursor);
-    fw_printf("[%T] upload buffer: 0x%llx\n", (unsigned long long)recovery_buffer_base);
+    if(verbose)
+    {
+        fw_printf("[%T] kernel load base: 0x%llx\n", (unsigned long long)ctx.load_cursor);
+        fw_printf("[%T] upload buffer: 0x%llx\n", (unsigned long long)recovery_buffer_base);
+    }
 
     udc_recovery_run(recovery_buffer_base, upload_capacity, recovery_command, &ctx);
 #endif /* __eBoot__ */

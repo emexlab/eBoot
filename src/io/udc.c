@@ -882,7 +882,10 @@ bool udc_recovery_run(uint64_t load_addr,
     udc_init();
     recovery_reset();
     udc_write(UDC_REG_CTRL, UDC_CTRL_RUN);
-    fw_printf("[%T] USB recovery mode ready (PID=0x1281)\n");
+    if(verbose)
+    {
+        fw_printf("[%T] USB recovery mode ready (PID=0x1281)\n");
+    }
 
     while(!recovery.leave)
     {
