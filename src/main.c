@@ -542,7 +542,7 @@ static int recovery_command(const char *command,
         }
 
         struct img4_image image;
-        int err = img4_verify(upload, size, EBOOT_LOADER_IMAGE_KCACHE_TYPE, &img4_root_master, &img4_this_device, &image);
+        int err = img4_verify(upload, size, EBOOT_LOADER_IMAGE_RESTOREKCACHE_TYPE, &img4_root_master, &img4_this_device, &image);
         if(err != IMG4_OK)
         {
             fw_printf("[%T] kernelcache rejected: %s\n", img4_error(err));
@@ -1013,7 +1013,7 @@ void llb_main(struct e64_boot_info *info)
             continue;
         }
 
-        int err = img4_verify((const uint8_t *)dfu_load, dfu_size, "ebec", &img4_root_master, &img4_this_device, &eboot_image);
+        int err = img4_verify((const uint8_t *)dfu_load, dfu_size, EBOOT_LOADER_IMAGE_EBEC_TYPE, &img4_root_master, &img4_this_device, &eboot_image);
         if(err != IMG4_OK)
         {
             fw_printf("[%T] DFU eBEC signature invalid: %s\n", img4_error(err));
@@ -1191,7 +1191,7 @@ void securerom_main(void)
         }
 
         struct img4_image ebss_image;
-        int err = img4_verify((const uint8_t *)dfu_load, dfu_size, "ebss", &img4_root_master, &img4_this_device, &ebss_image);
+        int err = img4_verify((const uint8_t *)dfu_load, dfu_size, EBOOT_LOADER_IMAGE_EBSS_TYPE, &img4_root_master, &img4_this_device, &ebss_image);
         if(err != IMG4_OK)
         {
             fw_printf("[%T] DFU eBSS signature invalid: %s\n", img4_error(err));

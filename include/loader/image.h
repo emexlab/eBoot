@@ -23,27 +23,22 @@
 #ifndef EBOOT_LOADER_IMAGE_H
 #define EBOOT_LOADER_IMAGE_H
 
-#include <config.h>
+/* typical types of img4 payloads */
+#define EBOOT_LOADER_IMAGE_LLB_PATH             "/llb.img4"
+#define EBOOT_LOADER_IMAGE_EBOOT_PATH           "/eboot.img4"
+#define EBOOT_LOADER_IMAGE_TRUSTCACHE_PATH      "/trustcache.img4"
+#define EBOOT_LOADER_IMAGE_LOGO_PATH            "/emexlogo.img4"
+#define EBOOT_LOADER_IMAGE_KCACHE_PATH          "/kernelcache.img4"
 
-#if __SecureROM__
-#define EBOOT_LOADER_IMAGE_LLB_PATH     "/llb.img4"
-#define EBOOT_LOADER_IMAGE_LLB_TYPE     "illb"
-#endif /* __SecureROM__ */
+#define EBOOT_LOADER_IMAGE_LLB_TYPE             "illb"
+#define EBOOT_LOADER_IMAGE_EBOOT_TYPE           "ebot"
+#define EBOOT_LOADER_IMAGE_TRUSTCACHE_TYPE      "trst"
+#define EBOOT_LOADER_IMAGE_LOGO_TYPE            "logo"
+#define EBOOT_LOADER_IMAGE_KCACHE_TYPE          "krnl"
 
-#if __LLB__
-#define EBOOT_LOADER_IMAGE_EBOOT_PATH   "/eboot.img4"
-#define EBOOT_LOADER_IMAGE_EBOOT_TYPE   "ebot"
-#endif /* __LLB__ */
-
-#if __eBoot__ || __eBEC__
-#define EBOOT_LOADER_IMAGE_TRUSTCACHE_PATH  "/trustcache.img4"
-#define EBOOT_LOADER_IMAGE_TRUSTCACHE_TYPE  "trst"
-
-#define EBOOT_LOADER_IMAGE_LOGO_PATH    "/emexlogo.img4"
-#define EBOOT_LOADER_IMAGE_LOGO_TYPE    "logo"
-
-#define EBOOT_LOADER_IMAGE_KCACHE_PATH  "/kernelcache.img4"
-#define EBOOT_LOADER_IMAGE_KCACHE_TYPE  "krnl"
-#endif /* __eBoot__ || __eBEC__ */
+/* DFU boot-only img4 payloads */
+#define EBOOT_LOADER_IMAGE_EBSS_TYPE            "ebss"
+#define EBOOT_LOADER_IMAGE_EBEC_TYPE            "ebec"
+#define EBOOT_LOADER_IMAGE_RESTOREKCACHE_TYPE   "rkrn"
 
 #endif /* EBOOT_LOADER_IMAGE_H */
