@@ -278,11 +278,40 @@ static int write_file(const char *path,
     {
         return fail("cannot create", path);
     }
-    if(write(fd, data, size) != (ssize_t)size || close(fd) != 0)
+
+    const uint8_t *p = data;
+    size_t remaining = size;
+
+    while(remaining > 0)
     {
+        size_t chunk = remaining > (1UL << 20) ? (1UL << 20) : remaining;
+        ssize_t written = write(fd, p, chunk);
+        if(written < 0 && errno == EINTR)
+        {
+            continue;
+        }
+
+        if(written <= 0)
+        {
+            int saved_errno = written == 0 ? EIO : errno;
+            close(fd);
+            unlink(path);
+            errno = saved_errno;
+            return fail("cannot write", path);
+        }
+
+        p += written;
+        remaining -= (size_t)written;
+    }
+
+    if(close(fd) != 0)
+    {
+        int saved_errno = errno;
         unlink(path);
+        errno = saved_errno;
         return fail("cannot write", path);
     }
+
     return 0;
 }
 
