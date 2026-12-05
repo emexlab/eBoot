@@ -22,7 +22,6 @@
 
 #include <fw.h>
 #include <config.h>
-#include <EmexToolchain/Boot/e64boot.h>
 #include <stdio.h>
 
 void fw_put_size(uint64_t bytes)
@@ -70,22 +69,18 @@ uint32_t fw_crc32_update(uint32_t crc,
 }
 
 void fw_jump(uint64_t entry,
-             void *arg)
+             void *boot_header,
+             void *eboot_header)
 {
-    static struct e64_boot_info saved_info;
+    register uint64_t r0 __asm__("r0") = (uint64_t)boot_header;
+    register uint64_t r1 __asm__("r1") = (uint64_t)eboot_header;
 
-    if(arg != 0)
-    {
-        const uint8_t *src = (const uint8_t *)arg;
-        volatile uint8_t *dst = (volatile uint8_t *)&saved_info;
-        for(size_t i = 0; i < sizeof(saved_info); i++)
-        {
-            dst[i] = src[i];
-        }
-        arg = &saved_info;
-    }
+    __asm__ __volatile__(
+        "b %2"
+        :
+        : "r"(r0), "r"(r1), "r"(entry)
+        : "memory"
+    );
 
-    register uint64_t r0 __asm__("r0") = (uint64_t)arg;
-    __asm__ __volatile__("b %1" : : "r"(r0), "r"(entry) : "memory");
     __builtin_unreachable();
 }

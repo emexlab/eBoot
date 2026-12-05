@@ -133,7 +133,7 @@ EBOOT_EXPORT void puts(const char *s);
 /* fwlib.c */
 EBOOT_EXPORT uint32_t fw_crc32_update(uint32_t crc, const void *data, uint64_t len);
 EBOOT_EXPORT void fw_put_size(uint64_t bytes);
-EBOOT_EXPORT void fw_jump(uint64_t entry, void *arg) __attribute__((noreturn));
+EBOOT_EXPORT void fw_jump(uint64_t entry, void *boot_header, void *eboot_header) __attribute__((noreturn));
 
 /* exc.c */
 EBOOT_EXPORT void fw_hang(void) __attribute__((noreturn));

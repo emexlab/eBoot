@@ -34,7 +34,6 @@ struct eboot_info {
     char magic[8];
     uint64_t version;
     uint8_t im4m_digest[EBOOT_IM4M_DIGEST_SIZE];
-    struct e64_boot_info e64_info;
 };
 
 #endif /* EBOOT_BOOT_HEADER_H */

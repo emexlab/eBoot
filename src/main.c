@@ -602,7 +602,7 @@ static int recovery_command(const char *command,
             printf("[%T] booting kernelcache at %p\n", (void *)(uintptr_t)kernel_img.entry);
         }
         udc_detach();
-        fw_jump(kernel_img.entry, ctx->info);
+        fw_jump(kernel_img.entry, ctx->info, NULL);
 
         return -1;
     }
@@ -781,7 +781,7 @@ void eboot_main(struct e64_boot_info *info)
     {
         printf("[%T] jumping to kernelcache entry\n");
     }
-    fw_jump(kernel_img.entry, info);
+    fw_jump(kernel_img.entry, info, NULL);
 
 #elif __eBEC__
     const uint64_t kernel_load_base = 0x01000000ULL;
@@ -1061,7 +1061,7 @@ void llb_main(struct e64_boot_info *info)
     }
 
     /* boot's into next stage hopefully */
-    fw_jump(dram_base, info);
+    fw_jump(dram_base, info, NULL);
 
 fail:
     for(;;)
@@ -1087,6 +1087,9 @@ void securerom_boot_into_next_stage(struct img4_image *next_image,
 {
     uintptr_t exec_start = ((uint64_t)__bss_end + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
 
+    /* moving image back to load address (forget the img4 container) */
+    memmove((void *)exec_start, next_image->data, next_image->size);
+
     /* preparing boot header */
     struct e64_boot_info boot_info;
     char name[sizeof(boot_info.name)];
@@ -1094,8 +1097,6 @@ void securerom_boot_into_next_stage(struct img4_image *next_image,
     memcpy(name, next_image->description, name_size);
     name[name_size] = 0;
 
-    /* moving image back to load address (forget the img4 container) */
-    memmove((void *)exec_start, next_image->data, next_image->size);
     memset(&boot_info, 0, sizeof(boot_info));
     boot_info.magic = E64BOOT_INFO_MAGIC;
     boot_info.version = E64BOOT_INFO_VERSION;
@@ -1116,8 +1117,12 @@ void securerom_boot_into_next_stage(struct img4_image *next_image,
         boot_info.partition_sectors = blk->target.partitions[partition].sectors;
     }
 
+    /* preparing eboot header */
+    struct eboot_info eboot_info;
+    memset(&eboot_info, 0, sizeof(eboot_info));
+
     printf("[%T] jumping to 0x%lx\n", exec_start);
-    fw_jump(exec_start, &boot_info);
+    fw_jump(exec_start, &boot_info, &eboot_info);
 }
 
 void securerom_main(void)
