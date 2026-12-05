@@ -589,7 +589,10 @@ static int recovery_command(const char *command,
 
         if(ctx->ramdisk_size != 0)
         {
-            fw_printf("[%T] passing ramdisk at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
+            if(verbose)
+            {
+                fw_printf("[%T] passing ramdisk at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
+            }
         }
     
         if(verbose)
