@@ -69,22 +69,97 @@ set(HOST_CC             "clang" CACHE STRING "Host C compiler for build tools")
 set(LOGO_PNG            "${CMAKE_CURRENT_SOURCE_DIR}/logo.png" CACHE FILEPATH "Boot logo PNG")
 set(LOGO_SIZE           "128" CACHE STRING "Boot logo dimension")
 set(IMG4_KEYS           "$ENV{HOME}/.emexlabs/img4" CACHE PATH "Directory holding IMG4 signing keys")
-set(EXTRA_DISK_FILES    "" CACHE STRING "Semicolon separated extra files to copy into disk.img")
+set(EXTRA_DISK_FILES    "" CACHE STRING "Additional files to copy into disk.img")
+set(EXTRA_BOOT_IM4P     "" CACHE STRING "Additional normal boot IM4P components")
+set(EXTRA_RESTORE_IM4P  "" CACHE STRING "Additional restore IM4P components")
 
 # Output directories
 set(GEN_INCLUDE_DIR "${CMAKE_BINARY_DIR}/include")
 set(TOOLS_DIR       "${CMAKE_BINARY_DIR}/tools")
 set(ELF_DIR         "${CMAKE_BINARY_DIR}/elf")
 set(BIN_DIR         "${CMAKE_BINARY_DIR}/bin")
+set(IM4P_DIR        "${CMAKE_BINARY_DIR}/im4p")
 set(IMG4_DIR        "${CMAKE_BINARY_DIR}/img4")
+set(IM4M_DIR        "${CMAKE_BINARY_DIR}/im4m")
 
 file(MAKE_DIRECTORY
     "${GEN_INCLUDE_DIR}/loader"
     "${TOOLS_DIR}"
     "${ELF_DIR}"
     "${BIN_DIR}"
+    "${IM4P_DIR}"
     "${IMG4_DIR}"
+    "${IM4M_DIR}"
 )
+
+function(img4_pack_elf NAME TYPE DESCRIPTION)
+    set(BIN  "${BIN_DIR}/${NAME}.bin")
+    set(IM4P "${IM4P_DIR}/${NAME}.im4p")
+
+    add_custom_command(
+        OUTPUT "${BIN}"
+        COMMAND "${EMEX64_OBJCOPY}"
+                -O binary
+                "$<TARGET_FILE:${NAME}.elf>"
+                "${BIN}"
+        DEPENDS ${NAME}.elf
+        COMMENT "Creating ${BIN}"
+        VERBATIM
+    )
+
+    add_custom_command(
+        OUTPUT "${IM4P}"
+        COMMAND "${IMG4_TOOL}" pack
+                "${TYPE}" "${DESCRIPTION}"
+                "${BIN}" "${IM4P}"
+        DEPENDS "${BIN}" "${IMG4_TOOL}"
+        COMMENT "Packing ${IM4P}"
+        VERBATIM
+    )
+endfunction()
+
+function(img4_manifest NAME)
+    set(IM4M "${IM4M_DIR}/${NAME}.im4m")
+
+    add_custom_command(
+        OUTPUT "${IM4M}"
+        COMMAND sh -c
+                "tool=\"$1\"; ecid=$(cat \"$2\") || exit 1; shift 2; exec \"$tool\" --ecid \"$ecid\" manifest \"$@\""
+                sh "${IMG4_TOOL}" "${ECID_FILE}"
+                "${IMG4_KEYS}" "${IM4M}" ${ARGN}
+        DEPENDS
+            ${ARGN}
+            "${IMG4_TOOL}"
+            "${SIGNING_KEY}"
+            "${IMG4_KEYS}/root.der"
+            "${IMG4_KEYS}/ca.der"
+            "${IMG4_KEYS}/signing.der"
+            "${KEYS_STAMP}"
+            "${ECID_FILE}"
+        COMMENT "Signing manifest ${IM4M}"
+        VERBATIM
+    )
+endfunction()
+
+function(img4_stitch NAME MANIFEST)
+    set(IM4P "${IM4P_DIR}/${NAME}.im4p")
+    set(IM4M "${IM4M_DIR}/${MANIFEST}.im4m")
+    set(IMG4 "${IMG4_DIR}/${NAME}.img4")
+
+    add_custom_command(
+        OUTPUT "${IMG4}"
+        COMMAND sh -c
+                "\"${IMG4_TOOL}\" --ecid $(cat \"${ECID_FILE}\") stitch \"${IMG4_KEYS}\" \"${IM4P}\" \"${IM4M}\" \"${IMG4}\""
+        DEPENDS
+            "${IM4P}"
+            "${IM4M}"
+            "${IMG4_TOOL}"
+            "${IMG4_KEYS}/root.der"
+            "${ECID_FILE}"
+        COMMENT "Stitching ${IMG4}"
+        VERBATIM
+    )
+endfunction()
 
 set(COMMON_INCLUDE_DIRS
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
@@ -335,16 +410,7 @@ target_link_libraries(llb.elf PRIVATE
     "${EMEX64_RT_LIB}"
 )
 
-set(LLB_BIN  "${BIN_DIR}/llb.bin")
-set(LLB_IMG4 "${IMG4_DIR}/llb.img4")
-add_custom_command(
-    OUTPUT "${LLB_IMG4}"
-    COMMAND "${EMEX64_OBJCOPY}" -O binary "$<TARGET_FILE:llb.elf>" "${LLB_BIN}"
-    COMMAND sh -c "\"${IMG4_TOOL}\" --ecid \$(cat \"${ECID_FILE}\") sign \"${IMG4_KEYS}\" illb \"LLB\" \"${LLB_BIN}\" \"${LLB_IMG4}\""
-    DEPENDS llb.elf "${IMG4_TOOL}" "${SIGNING_KEY}" "${ECID_FILE}"
-    COMMENT "Signing ${LLB_IMG4}"
-    VERBATIM
-)
+img4_pack_elf(llb illb "LLB")
 
 # eBSS
 add_executable(ebss.elf ${COMMON_BOOT_SOURCES} src/io/udc.c src/nvram.c)
@@ -363,16 +429,7 @@ target_link_libraries(ebss.elf PRIVATE
     "${EMEX64_RT_LIB}"
 )
 
-set(EBSS_BIN  "${BIN_DIR}/ebss.bin")
-set(EBSS_IMG4 "${IMG4_DIR}/ebss.img4")
-add_custom_command(
-    OUTPUT "${EBSS_IMG4}"
-    COMMAND "${EMEX64_OBJCOPY}" -O binary "$<TARGET_FILE:ebss.elf>" "${EBSS_BIN}"
-    COMMAND sh -c "\"${IMG4_TOOL}\" --ecid \$(cat \"${ECID_FILE}\") sign \"${IMG4_KEYS}\" ebss \"eBSS\" \"${EBSS_BIN}\" \"${EBSS_IMG4}\""
-    DEPENDS ebss.elf "${IMG4_TOOL}" "${SIGNING_KEY}" "${ECID_FILE}"
-    COMMENT "Signing ${EBSS_IMG4}"
-    VERBATIM
-)
+img4_pack_elf(ebss ebss "eBSS")
 
 # eBoot
 add_executable(eboot.elf ${COMMON_BOOT_SOURCES} src/loader/elfreloc.c src/loader/loader.c)
@@ -397,16 +454,7 @@ target_link_libraries(eboot.elf PRIVATE
     "${EMEX64_RT_LIB}"
 )
 
-set(EBOOT_BIN  "${BIN_DIR}/eboot.bin")
-set(EBOOT_IMG4 "${IMG4_DIR}/eboot.img4")
-add_custom_command(
-    OUTPUT "${EBOOT_IMG4}"
-    COMMAND "${EMEX64_OBJCOPY}" -O binary "$<TARGET_FILE:eboot.elf>" "${EBOOT_BIN}"
-    COMMAND sh -c "\"${IMG4_TOOL}\" --ecid \$(cat \"${ECID_FILE}\") sign \"${IMG4_KEYS}\" ebot \"eBoot\" \"${EBOOT_BIN}\" \"${EBOOT_IMG4}\""
-    DEPENDS eboot.elf "${IMG4_TOOL}" "${SIGNING_KEY}" "${ECID_FILE}"
-    COMMENT "Signing ${EBOOT_IMG4}"
-    VERBATIM
-)
+img4_pack_elf(eboot ebot "eBoot")
 
 # eBEC
 add_executable(ebec.elf ${COMMON_BOOT_SOURCES} src/loader/elfreloc.c src/io/udc.c src/nvram.c)
@@ -431,28 +479,72 @@ target_link_libraries(ebec.elf PRIVATE
     "${EMEX64_RT_LIB}"
 )
 
-set(EBEC_BIN  "${BIN_DIR}/ebec.bin")
-set(EBEC_IMG4 "${IMG4_DIR}/ebec.img4")
-add_custom_command(
-    OUTPUT "${EBEC_IMG4}"
-    COMMAND "${EMEX64_OBJCOPY}" -O binary "$<TARGET_FILE:ebec.elf>" "${EBEC_BIN}"
-    COMMAND sh -c "\"${IMG4_TOOL}\" --ecid \$(cat \"${ECID_FILE}\") sign \"${IMG4_KEYS}\" ebec \"eBEC\" \"${EBEC_BIN}\" \"${EBEC_IMG4}\""
-    DEPENDS ebec.elf "${IMG4_TOOL}" "${SIGNING_KEY}" "${ECID_FILE}"
-    COMMENT "Signing ${EBEC_IMG4}"
-    VERBATIM
-)
+img4_pack_elf(ebec ebec "eBEC")
 
 # Logo & Bootable GPT/ESP Disk Image
 set(LOGO_BIN  "${BIN_DIR}/emexlogo.bin")
-set(LOGO_IMG4 "${IMG4_DIR}/emexlogo.img4")
+set(LOGO_IM4P "${IM4P_DIR}/emexlogo.im4p")
 add_custom_command(
-    OUTPUT "${LOGO_IMG4}"
-    COMMAND "${LOGO_TOOL}" "${LOGO_PNG}" "${LOGO_BIN}" "${LOGO_SIZE}"
-    COMMAND sh -c "\"${IMG4_TOOL}\" --ecid \$(cat \"${ECID_FILE}\") sign \"${IMG4_KEYS}\" logo \"logo\" \"${LOGO_BIN}\" \"${LOGO_IMG4}\""
-    DEPENDS "${LOGO_PNG}" "${LOGO_TOOL}" "${IMG4_TOOL}" "${SIGNING_KEY}" "${ECID_FILE}"
-    COMMENT "Signing ${LOGO_IMG4}"
+    OUTPUT "${LOGO_BIN}"
+    COMMAND "${LOGO_TOOL}"
+            "${LOGO_PNG}" "${LOGO_BIN}" "${LOGO_SIZE}"
+    DEPENDS "${LOGO_PNG}" "${LOGO_TOOL}"
     VERBATIM
 )
+
+add_custom_command(
+    OUTPUT "${LOGO_IM4P}"
+    COMMAND "${IMG4_TOOL}" pack
+            logo "logo" "${LOGO_BIN}" "${LOGO_IM4P}"
+    DEPENDS "${LOGO_BIN}" "${IMG4_TOOL}"
+    COMMENT "Packing ${LOGO_IM4P}"
+    VERBATIM
+)
+
+# Manifest
+img4_manifest(boot
+    "${IM4P_DIR}/llb.im4p"
+    "${IM4P_DIR}/eboot.im4p"
+    "${IM4P_DIR}/emexlogo.im4p"
+    ${EXTRA_BOOT_IM4P}
+)
+
+img4_manifest(restore
+    "${IM4P_DIR}/ebss.im4p"
+    "${IM4P_DIR}/ebec.im4p"
+    ${EXTRA_RESTORE_IM4P}
+)
+
+img4_stitch(llb boot)
+img4_stitch(eboot boot)
+img4_stitch(emexlogo boot)
+img4_stitch(ebss restore)
+img4_stitch(ebec restore)
+
+foreach(PAYLOAD IN LISTS EXTRA_BOOT_IM4P)
+    get_filename_component(NAME "${PAYLOAD}" NAME_WE)
+    set(OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/../Build/${NAME}.img4")
+
+    add_custom_command(
+        OUTPUT "${OUTPUT}"
+        COMMAND sh -c
+                "\"${IMG4_TOOL}\" --ecid $(cat \"${ECID_FILE}\") stitch \"${IMG4_KEYS}\" \"${PAYLOAD}\" \"${IM4M_DIR}/boot.im4m\" \"${OUTPUT}\""
+        DEPENDS
+            "${PAYLOAD}"
+            "${IM4M_DIR}/boot.im4m"
+            "${IMG4_TOOL}"
+            "${ECID_FILE}"
+            "${IMG4_KEYS}/root.der"
+        COMMENT "Stitching ${OUTPUT}"
+        VERBATIM
+    )
+endforeach()
+
+set(LLB_IMG4   "${IMG4_DIR}/llb.img4")
+set(EBOOT_IMG4 "${IMG4_DIR}/eboot.img4")
+set(EBSS_IMG4  "${IMG4_DIR}/ebss.img4")
+set(EBEC_IMG4  "${IMG4_DIR}/ebec.img4")
+set(LOGO_IMG4  "${IMG4_DIR}/emexlogo.img4")
 
 set(BOOT_DISK_FILES "${LLB_IMG4}" "${EBOOT_IMG4}" "${LOGO_IMG4}")
 set(ALL_DISK_FILES  ${BOOT_DISK_FILES} ${EXTRA_DISK_FILES})
