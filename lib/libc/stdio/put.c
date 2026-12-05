@@ -20,20 +20,9 @@
  * See LICENSE for the full license terms.
  */
 
-#include <config.h>
-#include <fw.h>
-#include <build_version.h>
-#include <io/pcie.h>
-#include <io/uart.h>
-#include <display.h>
-#include <put.h>
+#include <stdio.h>
 
-uint64_t gui_fb;
-uint16_t gui_width;
-uint16_t gui_height;
-uint64_t display_bar;
-
-static put_fn putc_fn = uart_putc;
+static put_fn putc_fn = NULL;
 
 void putc(int c)
 {
@@ -52,11 +41,7 @@ void puts(const char *s)
     }
 }
 
-#if !__SecureROM__
-
 void put_set(put_fn fn)
 {
     putc_fn = fn;
 }
-
-#endif /* !__SecureROM__ */

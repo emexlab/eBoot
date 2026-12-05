@@ -30,6 +30,7 @@
 #include <EmexToolchain/Boot/e64boot.h>
 #include <nvram.h>
 #include <build_version.h>
+#include <stdio.h>
 #include <string.h>
 
 #ifndef EMEX64_UDC_BASE
@@ -493,7 +494,7 @@ bool udc_dfu_run(uint64_t load_addr,
 {
     if(max_size <= 0x2000 || max_size > UINT64_MAX - load_addr)
     {
-        fw_printf("[%T] UDC DFU: insufficient memory window\n");
+        printf("[%T] UDC DFU: insufficient memory window\n");
         return false;
     }
 
@@ -508,7 +509,7 @@ bool udc_dfu_run(uint64_t load_addr,
     /* hello imobiledeviceutils, it is me! */
     if(verbose)
     {
-        fw_printf("[%T] waiting for USB DFU host (VID=0x05AC PID=0x1227 ECID=0x%llx)\n", (unsigned long long)img4_this_device.ecid);
+        printf("[%T] waiting for USB DFU host (VID=0x05AC PID=0x1227 ECID=0x%llx)\n", (unsigned long long)img4_this_device.ecid);
     }
 
     for(;;)
@@ -543,7 +544,7 @@ bool udc_dfu_run(uint64_t load_addr,
 
             if(verbose)
             {
-                fw_printf("[%T] DFU download complete (%llu bytes, img4=%zu bytes)\n", (unsigned long long)dfu.offset, img4_len);
+                printf("[%T] DFU download complete (%llu bytes, img4=%zu bytes)\n", (unsigned long long)dfu.offset, img4_len);
             }
             udc_detach();
 
@@ -639,7 +640,7 @@ static void recovery_bulk_done(void)
         recovery.failed = true;
         recovery.size = 0;
         udc_write(UDC_REG_EP_CTRL(RECOVERY_EP), 0);
-        fw_printf("[%T] recovery upload exceeded its memory window\n");
+        printf("[%T] recovery upload exceeded its memory window\n");
         return;
     }
 
@@ -739,11 +740,11 @@ static void recovery_setup(uint64_t setup)
         int rc = 0;
         if(recovery_equal(cmd, "help"))
         {
-            fw_printf("[%T] idk yet\n");
+            printf("[%T] idk yet\n");
         }
         else if(recovery_equal(cmd, "status"))
         {
-            fw_printf("[%T] upload: %zu bytes, failed=%d\n", recovery.size, (int)recovery.failed);
+            printf("[%T] upload: %zu bytes, failed=%d\n", recovery.size, (int)recovery.failed);
         }
         else if(recovery.failed || !recovery.command)
         {
@@ -759,7 +760,7 @@ static void recovery_setup(uint64_t setup)
 
         if(rc < 0 || rc > 1)
         {
-            fw_printf("[%T] recovery command rejected\n");
+            printf("[%T] recovery command rejected\n");
             ep0_stall();
         }
         else if(ep0_send(NULL, 0, 0) && rc == 1)
@@ -885,7 +886,7 @@ bool udc_recovery_run(uint64_t load_addr,
     udc_write(UDC_REG_CTRL, UDC_CTRL_RUN);
     if(verbose)
     {
-        fw_printf("[%T] USB recovery mode ready (PID=0x1281)\n");
+        printf("[%T] USB recovery mode ready (PID=0x1281)\n");
     }
 
     while(!recovery.leave)

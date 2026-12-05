@@ -160,7 +160,6 @@ set(FIRMWARE_VERSION_INPUTS
     src/iso_font.c
     src/main.c
     src/nvram.c
-    src/put.c
     src/loader/der.c
     src/loader/img4.c
     src/loader/x509.c
@@ -257,7 +256,6 @@ set(SECUREROM_SOURCES
     src/interrupt.c
     src/main.c
     src/nvram.c
-    src/put.c
     src/loader/der.c
     src/loader/img4.c
     src/loader/x509.c
@@ -312,7 +310,6 @@ set(COMMON_BOOT_SOURCES
     src/fwlib.c
     src/interrupt.c
     src/main.c
-    src/put.c
     src/loader/der.c
     src/loader/img4.c
     src/loader/x509.c

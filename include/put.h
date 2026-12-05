@@ -25,6 +25,6 @@
 
 typedef void (*put_fn)(int c);
 
-void put_set(put_fn fn);
+
 
 #endif /* EBOOT_PUT_H */

@@ -131,8 +131,6 @@ EBOOT_EXPORT void putc(int c);
 EBOOT_EXPORT void puts(const char *s);
 
 /* fwlib.c */
-EBOOT_EXPORT void fw_printf(const char *fmt, ...);
-EBOOT_EXPORT void fw_vprintf(const char *fmt, va_list ap);
 EBOOT_EXPORT uint32_t fw_crc32_update(uint32_t crc, const void *data, uint64_t len);
 EBOOT_EXPORT void fw_put_size(uint64_t bytes);
 EBOOT_EXPORT void fw_jump(uint64_t entry, void *arg) __attribute__((noreturn));

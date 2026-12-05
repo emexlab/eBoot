@@ -49,4 +49,19 @@
 #define __eBootSource__ 0
 #endif /* __SecureROM__ || __LLB__ || __eBoot__ || __eBSS__ || __eBEC__ */
 
+/* tlabel macro for libc */
+#if __SecureROM__
+#define __libc_tlabel__ "SecureROM"
+#elif __LLB__
+#define __libc_tlabel__ "LLB"
+#elif __eBoot__
+#define __libc_tlabel__ "eBoot"
+#elif __eBSS__
+#define __libc_tlabel__ "eBSS"
+#elif __eBEC__
+#define __libc_tlabel__ "eBEC"
+#else
+#define __libc_tlabel__ "Unknown"
+#endif /* __SecureROM__ */
+
 #endif /* EBOOT_CONFIG_H */

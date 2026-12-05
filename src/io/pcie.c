@@ -23,6 +23,13 @@
 #include <config.h>
 #include <fw.h>
 #include <io/pcie.h>
+#include <stdio.h>
+
+/* hacky, ik */
+uint64_t gui_fb;
+uint16_t gui_width;
+uint16_t gui_height;
+uint64_t display_bar;
 
 static struct pcie_dev devices[PCIE_MAX_FOUND];
 static int device_count;
@@ -93,33 +100,33 @@ static void probe(uint64_t ecam,
     uint64_t control = mmio_read64(cfg + PCIE_CFG_CONTROL);
     if(control & PCIE_CONTROL_MEM)
     {
-        fw_printf("[PCIe] 00:%02x.%u %04x:%04x %s (class %06x)", dev, fn, d->vendor, d->device, class_name(d->class_code), d->class_code);
+        printf("[PCIe] 00:%02x.%u %04x:%04x %s (class %06x)", dev, fn, d->vendor, d->device, class_name(d->class_code), d->class_code);
         if(d->irq != ~0UL)
         {
-            fw_printf(", irq %lu", d->irq);
+            printf(", irq %lu", d->irq);
         }
-        fw_printf(", set up already\n");
+        printf(", set up already\n");
         for(int b = 0; b < PCIE_MAX_BARS; b++)
         {
             d->bar_size[b] = mmio_read64(cfg + PCIE_CFG_BAR_SIZE(b));
             d->bar[b] = d->bar_size[b] ? mmio_read64(cfg + PCIE_CFG_BAR(b)) : 0;
             if(d->bar_size[b])
             {
-                fw_printf("[PCIe]        BAR%d: 0x%lx (", b, d->bar[b]);
+                printf("[PCIe]        BAR%d: 0x%lx (", b, d->bar[b]);
                 fw_put_size(d->bar_size[b]);
-                fw_printf(")\n");
+                printf(")\n");
             }
         }
         return;
     }
 
     mmio_write64(cfg + PCIE_CFG_CONTROL, 0);
-    fw_printf("[PCIe] 00:%02x.%u %04x:%04x %s (class %06x)", dev, fn, d->vendor, d->device, class_name(d->class_code), d->class_code);
+    printf("[PCIe] 00:%02x.%u %04x:%04x %s (class %06x)", dev, fn, d->vendor, d->device, class_name(d->class_code), d->class_code);
     if(d->irq != ~0UL)
     {
-        fw_printf(", irq %lu", d->irq);
+        printf(", irq %lu", d->irq);
     }
-    fw_printf("\n");
+    printf("\n");
 
     for(int b = 0; b < PCIE_MAX_BARS; b++)
     {
@@ -135,16 +142,16 @@ static void probe(uint64_t ecam,
         uint64_t base = (*next + size - 1) & ~(size - 1);
         if(base + size > end)
         {
-            fw_printf("[PCIe]        BAR%d: no space left in the aperture\n", b);
+            printf("[PCIe]        BAR%d: no space left in the aperture\n", b);
             d->bar_size[b] = 0;
             continue;
         }
         *next = base + size;
         mmio_write64(cfg + PCIE_CFG_BAR(b), base);
         d->bar[b] = mmio_read64(cfg + PCIE_CFG_BAR(b));
-        fw_printf("[PCIe]        BAR%d: 0x%lx (", b, d->bar[b]);
+        printf("[PCIe]        BAR%d: 0x%lx (", b, d->bar[b]);
         fw_put_size(size);
-        fw_printf(")\n");
+        printf(")\n");
     }
 }
 
@@ -189,7 +196,7 @@ int pcie_init(void)
     uint64_t id = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_ID);
     if((id & 0xFFFFFFFF) != PCIE_RC_ID_MAGIC)
     {
-        fw_printf("[PCIe] no root complex\n");
+        printf("[PCIe] no root complex\n");
         return -1;
     }
 
@@ -204,7 +211,7 @@ int pcie_init(void)
         end = display_bar;
     }
 
-    fw_printf("[PCIe] root complex v%lu, config space 0x%lx, aperture 0x%lx-0x%lx\n", id >> 32, ecam, next, aperture_end - 1);
+    printf("[PCIe] root complex v%lu, config space 0x%lx, aperture 0x%lx-0x%lx\n", id >> 32, ecam, next, aperture_end - 1);
 
     device_count = 0;
     for(uint8_t dev = 0; dev < 32; dev++)
@@ -226,7 +233,7 @@ int pcie_init(void)
         }
     }
 
-    fw_printf("[PCIe] %d function(s) found\n", device_count);
+    printf("[PCIe] %d function(s) found\n", device_count);
     return device_count;
 }
 

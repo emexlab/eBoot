@@ -26,6 +26,7 @@
 #if !__SecureROM__
 #include <display.h>
 #endif /* !__SecureROM__ */
+#include <stdio.h>
 #include <string.h>
 
 extern int verbose;
@@ -51,7 +52,7 @@ bool loader_open_disk(uint64_t boot_device,
     {
         if(verbose)
         {
-            fw_printf(err == DISK_ERR_KIND ? "[%T] %T reads NVMe, SATA and USB disks only\n" : "[%T] the boot disk is not there\n");
+            printf(err == DISK_ERR_KIND ? "[%T] %T reads NVMe, SATA and USB disks only\n" : "[%T] the boot disk is not there\n");
         }
         return false;
     }
@@ -76,7 +77,7 @@ bool loader_open_volume(struct disk *disk,
     {
         if(verbose)
         {
-            fw_printf("[%T] the ESP has no FAT file system\n");
+            printf("[%T] the ESP has no FAT file system\n");
         }
         return false;
     }
@@ -112,7 +113,7 @@ int loader_load_img4(struct universal_fs_volume *boot_volume,
     uint64_t end = fb_base > at ? fb_base : fw_ram_end();
     if(end <= at)
     {
-        fw_printf("[%T] there is no memory to load img4 at '%s'\n", path);
+        printf("[%T] there is no memory to load img4 at '%s'\n", path);
         return IMG4_ERR_FORMAT;
     }
 
@@ -125,11 +126,11 @@ int loader_load_img4(struct universal_fs_volume *boot_volume,
         {
             if(err == UNIVERSAL_FS_ERR_NOT_FOUND)
             {
-                fw_printf("[%T] no '%s' on the ESP\n");
+                printf("[%T] no '%s' on the ESP\n");
             }
             else
             {
-                fw_printf("[%T] '%s' could not be read\n");
+                printf("[%T] '%s' could not be read\n");
             }
         }
         return IMG4_ERR_FORMAT;
@@ -138,14 +139,14 @@ int loader_load_img4(struct universal_fs_volume *boot_volume,
     err = img4_verify((const uint8_t *)at, size, type, &img4_root_master, &img4_this_device, image);
     if(err != IMG4_OK)
     {
-        fw_printf("[%T] '%s' %s, not showing it\n", path, img4_error(err));
+        printf("[%T] '%s' %s, not showing it\n", path, img4_error(err));
         return IMG4_ERR_FORMAT;
     }
 
     img4_load_cursor = (at + size + 0x1FFF) & ~0x1FFFUL;
     if(verbose)
     {
-        fw_printf("[%T] loaded '%s' (codesignature valid) at %p - %p\n", path, at, at + size);
+        printf("[%T] loaded '%s' (codesignature valid) at %p - %p\n", path, at, at + size);
     }
 
     return err;

@@ -23,6 +23,7 @@
 #include <fw.h>
 #include <io/pcie.h>
 #include <io/sata.h>
+#include <stdio.h>
 #include <string.h>
 
 #define SLOTS_PER_PORT  32
@@ -189,7 +190,7 @@ static void init_controller(struct pcie_dev *ctrl)
     uint64_t pi = pcie_bar_read(ctrl, 0, SATA_REG_PI);
     int ports = (int)(cap & 0xFF);
 
-    fw_printf("[SATA] controller at 00:%02x.%u, %d ports, %lu slots, v%lu\n", ctrl->dev, ctrl->fn, ports, (cap >> 8) & 0xFF, cap >> 32);
+    printf("[SATA] controller at 00:%02x.%u, %d ports, %lu slots, v%lu\n", ctrl->dev, ctrl->fn, ports, (cap >> 8) & 0xFF, cap >> 32);
 
     for(int p = 0; p < ports && p < 64; p++)
     {
@@ -218,7 +219,7 @@ static void init_controller(struct pcie_dev *ctrl)
         int err = issue(d, SATA_OP_IDENTIFY, 0, 1, (uint64_t)identify_buf);
         if(err)
         {
-            fw_printf("[SATA] port %d: IDENTIFY failed (%s)\n", p, sata_strerror(err));
+            printf("[SATA] port %d: IDENTIFY failed (%s)\n", p, sata_strerror(err));
             continue;
         }
 
@@ -233,9 +234,9 @@ static void init_controller(struct pcie_dev *ctrl)
             d->max_sectors = 65536;
         }
 
-        fw_printf("[SATA] sata%d (port %d): %s, serial %s, ", disk_count, p, d->model, d->serial);
+        printf("[SATA] sata%d (port %d): %s, serial %s, ", disk_count, p, d->model, d->serial);
         fw_put_size(d->sectors * SATA_SECTOR_SIZE);
-        fw_printf("%s\n", d->readonly ? ", read only" : "");
+        printf("%s\n", d->readonly ? ", read only" : "");
 
         d->blk.name[0] = 's'; d->blk.name[1] = 'a'; d->blk.name[2] = 't'; d->blk.name[3] = 'a';
         d->blk.name[4] = (char)('0' + disk_count);
@@ -264,7 +265,7 @@ int sata_init(void)
     }
     if(disk_count == 0)
     {
-        fw_printf("[SATA] no disks attached\n");
+        printf("[SATA] no disks attached\n");
     }
     return disk_count;
 }

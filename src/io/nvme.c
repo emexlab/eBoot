@@ -23,6 +23,7 @@
 #include <fw.h>
 #include <io/blk.h>
 #include <io/nvme.h>
+#include <stdio.h>
 #include <string.h>
 
 extern int verbose;
@@ -224,7 +225,7 @@ static int start(const struct pcie_dev *ctrl)
 
     if(verbose)
     {
-        fw_printf("[NVMe] controller at 00:%02x.%u, v%lu.%lu, %u queue entries\n", controller.dev, controller.fn, reg_read(NVME_REG_VS) >> 16, (reg_read(NVME_REG_VS) >> 8) & 0xff, depth);
+        printf("[NVMe] controller at 00:%02x.%u, v%lu.%lu, %u queue entries\n", controller.dev, controller.fn, reg_read(NVME_REG_VS) >> 16, (reg_read(NVME_REG_VS) >> 8) & 0xff, depth);
     }
 
     struct nvme_command cmd = { .opcode = NVME_ADM_CREATE_CQ, .prp1 = (uint64_t)io_cq, .cdw10 = ((depth - 1) << 16) | 1, .cdw11 = 1 };
@@ -394,7 +395,7 @@ int nvme_init(void)
     int err = start(ctrl);
     if(err)
     {
-        fw_printf("[NVMe] initialization failed (%d)\n", err);
+        printf("[NVMe] initialization failed (%d)\n", err);
         return 0;
     }
 
@@ -417,9 +418,9 @@ int nvme_init(void)
         d->blk.write = blk_write;
         d->blk.strerror = blk_error;
         blk_register(&d->blk);
-        fw_printf("[NVMe] %s (namespace %u): ", d->blk.name, id);
+        printf("[NVMe] %s (namespace %u): ", d->blk.name, id);
         fw_put_size(d->blk.sectors * NVME_LBA_SIZE);
-        fw_printf(", read only\n");
+        printf(", read only\n");
         disk_count++;
     }
 

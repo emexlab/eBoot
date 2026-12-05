@@ -70,8 +70,3 @@ SECTIONS
 		*(.eh_frame .eh_frame_hdr)
 	}
 }
-
-EXTERN(fw_printf fw_vprintf)
-
-vprintf = fw_vprintf;
-printf  = fw_printf;

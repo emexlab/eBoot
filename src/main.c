@@ -47,6 +47,7 @@
 #include <put.h>
 #include <nvram.h>
 #include <string.h>
+#include <stdio.h>
 
 #define LINE_HEIGHT         16
 #define MARGIN              2
@@ -297,17 +298,17 @@ static bool screen_init(struct e64_boot_info *info)
 {
     if(info->fb_base == 0)
     {
-        fw_printf("[%T] error: no frame buffer base was provided by SecureROM\n");
+        printf("[%T] error: no frame buffer base was provided by SecureROM\n");
         return false;
     }
     if(info->fb_format != 1)
     {
-        fw_printf("[%T] error: framebuffer format is not the one expected\n");
+        printf("[%T] error: framebuffer format is not the one expected\n");
         return false;
     }
     if(info->fb_height < LINE_HEIGHT)
     {
-        fw_printf("[%T] error: framebuffer is to small\n");
+        printf("[%T] error: framebuffer is to small\n");
         return false;
     }
 
@@ -460,7 +461,7 @@ static int recovery_command(const char *command,
 {
     if(verbose)
     {
-        fw_printf("[%T] command='%s', size=%llu\n", command, (unsigned long long)size);
+        printf("[%T] command='%s', size=%llu\n", command, (unsigned long long)size);
     }
 
     if(strncmp(command, "boot-args", 9) == 0 && (command[9] == ' ' || command[9] == '\0'))
@@ -483,7 +484,7 @@ static int recovery_command(const char *command,
 
         if(args_len >= sizeof(ctx->info->cmdline))
         {
-            fw_printf("[%T] boot arguments too long\n");
+            printf("[%T] boot arguments too long\n");
             return -1;
         }
 
@@ -492,7 +493,7 @@ static int recovery_command(const char *command,
 
         if(verbose)
         {
-            fw_printf("[%T] boot-args: '%s'\n", ctx->info->cmdline);
+            printf("[%T] boot-args: '%s'\n", ctx->info->cmdline);
         }
 
         return 0;
@@ -501,7 +502,7 @@ static int recovery_command(const char *command,
     {
         if(upload == NULL || size == 0)
         {
-            fw_printf("[%T] no image uploaded\n");
+            printf("[%T] no image uploaded\n");
             return -1;
         }
 
@@ -510,25 +511,25 @@ static int recovery_command(const char *command,
 
         if(err != IMG4_OK)
         {
-            fw_printf("[%T] logo rejected: %s\n", img4_error(err));
+            printf("[%T] logo rejected: %s\n", img4_error(err));
             return -1;
         }
 
         if(verbose)
         {
-            fw_printf("[%T] logo signature valid\n");
+            printf("[%T] logo signature valid\n");
         }
 
         const char *why = draw_logo(image.data, image.size);
         if(why != NULL)
         {
-            fw_printf("[%T] logo error: %s\n", why);
+            printf("[%T] logo error: %s\n", why);
             return -1;
         }
 
         if(verbose)
         {
-            fw_printf("[%T] logo displayed\n");
+            printf("[%T] logo displayed\n");
         }
         return 0;
     }
@@ -537,7 +538,7 @@ static int recovery_command(const char *command,
         struct recovery_context *ctx = opaque;
         if(ctx == NULL || upload == NULL || size == 0)
         {
-            fw_printf("[%T] no kernelcache uploaded\n");
+            printf("[%T] no kernelcache uploaded\n");
             return -1;
         }
 
@@ -545,14 +546,14 @@ static int recovery_command(const char *command,
         int err = img4_verify(upload, size, EBOOT_LOADER_IMAGE_RESTOREKCACHE_TYPE, &img4_root_master, &img4_this_device, &image);
         if(err != IMG4_OK)
         {
-            fw_printf("[%T] kernelcache rejected: %s\n", img4_error(err));
+            printf("[%T] kernelcache rejected: %s\n", img4_error(err));
             return -1;
         }
 
          if(verbose)
         {
-            fw_printf("[%T] kernelcache signature valid\n");
-            fw_printf("[%T] relocating kernelcache\n");
+            printf("[%T] kernelcache signature valid\n");
+            printf("[%T] relocating kernelcache\n");
         }
 
         elf_image_t kernel_img;
@@ -563,7 +564,7 @@ static int recovery_command(const char *command,
 
         if(reloc_err != NULL)
         {
-            fw_printf("[%T] relocation failed: %s (%s)\n", reloc_err, missing_sym ? missing_sym : "none");
+            printf("[%T] relocation failed: %s (%s)\n", reloc_err, missing_sym ? missing_sym : "none");
             return -1;
         }
 
@@ -571,15 +572,15 @@ static int recovery_command(const char *command,
            kernel_img.base >= ctx->mem_limit || kernel_img.span > ctx->mem_limit - kernel_img.base ||
            kernel_img.entry < kernel_img.base || kernel_img.entry - kernel_img.base >= kernel_img.span)
         {
-            fw_printf("[%T] invalid kernel memory layout\n");
+            printf("[%T] invalid kernel memory layout\n");
             return -1;
         }
 
         if(verbose)
         {
-            fw_printf("[%T] kernel base: 0x%llx\n", (unsigned long long)kernel_img.base);
-            fw_printf("[%T] kernel entry: 0x%llx\n", (unsigned long long)kernel_img.entry);
-            fw_printf("[%T] kernel span: 0x%llx\n", (unsigned long long)kernel_img.span);
+            printf("[%T] kernel base: 0x%llx\n", (unsigned long long)kernel_img.base);
+            printf("[%T] kernel entry: 0x%llx\n", (unsigned long long)kernel_img.entry);
+            printf("[%T] kernel span: 0x%llx\n", (unsigned long long)kernel_img.span);
         }
 
         elf_symtab_add_image(ctx->symtab, &kernel_img);
@@ -591,13 +592,13 @@ static int recovery_command(const char *command,
         {
             if(verbose)
             {
-                fw_printf("[%T] passing ramdisk at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
+                printf("[%T] passing ramdisk at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
             }
         }
     
         if(verbose)
         {
-            fw_printf("[%T] booting kernelcache at %p\n", (void *)(uintptr_t)kernel_img.entry);
+            printf("[%T] booting kernelcache at %p\n", (void *)(uintptr_t)kernel_img.entry);
         }
         udc_detach();
         fw_jump(kernel_img.entry, ctx->info);
@@ -617,7 +618,7 @@ static int recovery_command(const char *command,
         int err = img4_verify(upload, size, "rdsk", &img4_root_master, &img4_this_device, &image);
         if(err != IMG4_OK)
         {
-            fw_printf("[%T] ramdisk rejected: %s\n", img4_error(err));
+            printf("[%T] ramdisk rejected: %s\n", img4_error(err));
             return -1;
         }
 
@@ -627,13 +628,13 @@ static int recovery_command(const char *command,
         if(image.size == 0 ||
            image.size > ramdisk_limit - ramdisk_base)
         {
-            fw_printf("[%T] invalid ramdisk size\n");
+            printf("[%T] invalid ramdisk size\n");
             return -1;
         }
 
         if(verbose)
         {
-            fw_printf("[%T] ramdisk signature valid\n");
+            printf("[%T] ramdisk signature valid\n");
         }
 
         memmove((void *)(uintptr_t)ramdisk_base, image.data, image.size);
@@ -644,7 +645,7 @@ static int recovery_command(const char *command,
 
         if(verbose)
         {
-            fw_printf("[%T] ramdisk loaded at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
+            printf("[%T] ramdisk loaded at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
         }
         return 0;
     }
@@ -662,10 +663,12 @@ void eboot_main(struct e64_boot_info *info)
     relocate_self();
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
+    put_set(uart_putc);
+    put_tlabel_set(__libc_tlabel__);
 
     if(info == 0 || info->magic != E64BOOT_INFO_MAGIC)
     {
-        fw_printf("[%T] SecureROM gave no boot info\n");
+        printf("[%T] SecureROM gave no boot info\n");
         goto fail;
     }
 
@@ -673,16 +676,19 @@ void eboot_main(struct e64_boot_info *info)
     img4_this_device.ecid = mmio_read64(EMEX64_CPUID_REG_ECID);
     if(img4_this_device.ecid == 0)
     {
-        fw_printf("[%T] ECID is null which is illegal\n");
+        printf("[%T] ECID is null which is illegal\n");
         goto fail;
     }
 
     verbose = has_verbose(info);
     bool success = screen_init(info);
-    put_set(success ? screen_putc : uart_putc);
+    if(success)
+    {
+        put_set(screen_putc);
+    }
     if(verbose)
     {
-        fw_printf("%s (%s)\n", EBOOT_BUILD_TAG, EBOOT_BUILD_STYLE);
+        printf("%s (%s)\n", EBOOT_BUILD_TAG, EBOOT_BUILD_STYLE);
     }
 
     void _start(void);
@@ -726,7 +732,7 @@ void eboot_main(struct e64_boot_info *info)
 
     if(verbose)
     {
-        fw_printf("[%T] loading img4 payloads\n");
+        printf("[%T] loading img4 payloads\n");
     }
     if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_LOGO_PATH, EBOOT_LOADER_IMAGE_LOGO_TYPE, &logo_image) != IMG4_OK ||
        loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_KCACHE_PATH, EBOOT_LOADER_IMAGE_KCACHE_TYPE, &kernelcache_image) != IMG4_OK)
@@ -737,25 +743,25 @@ void eboot_main(struct e64_boot_info *info)
     /* acting uppon loaded images */
     if(verbose)
     {
-        fw_printf("[%T] setting up img4 payloads\n");
+        printf("[%T] setting up img4 payloads\n");
     }
     if(success)
     {
         if(verbose)
         {
-            fw_printf("[%T] showing logo\n");
+            printf("[%T] showing logo\n");
         }
         const char *why = draw_logo(logo_image.data, logo_image.size);
         if(why != 0)
         {
-            fw_printf("[%T] failed to show logo: '%s'\n", why);
+            printf("[%T] failed to show logo: '%s'\n", why);
             return;
         }
     }
 
     if(verbose)
     {
-        fw_printf("[%T] relocating kernelcache\n");
+        printf("[%T] relocating kernelcache\n");
     }
 
     uint64_t *loader_img4_cursor = loader_get_cursor_ptr();
@@ -765,14 +771,14 @@ void eboot_main(struct e64_boot_info *info)
     const char *reloc_err = elfreloc_load_ex(kernelcache_image.data, kernelcache_image.size, loader_img4_cursor, mem_limit, &symtab, &kernel_img, &missing_sym);
     if(reloc_err != 0)
     {
-        fw_printf("[%T] failed to relocate kernelcache: %s (%s)\n", reloc_err, missing_sym);
+        printf("[%T] failed to relocate kernelcache: %s (%s)\n", reloc_err, missing_sym);
         goto fail;
     }
     elf_symtab_add_image(&symtab, &kernel_img);
 
     if(verbose)
     {
-        fw_printf("[%T] jumping to kernelcache entry\n");
+        printf("[%T] jumping to kernelcache entry\n");
     }
     fw_jump(kernel_img.entry, info);
 
@@ -790,7 +796,7 @@ void eboot_main(struct e64_boot_info *info)
 
     if(firmware_end > kernel_load_base || recovery_buffer_end <= recovery_buffer_base)
     {
-        fw_printf("[%T] invalid recovery memory layout\n");
+        printf("[%T] invalid recovery memory layout\n");
         goto fail;
     }
 
@@ -799,8 +805,8 @@ void eboot_main(struct e64_boot_info *info)
 
     if(verbose)
     {
-        fw_printf("[%T] kernel load base: 0x%llx\n", (unsigned long long)ctx.load_cursor);
-        fw_printf("[%T] upload buffer: 0x%llx\n", (unsigned long long)recovery_buffer_base);
+        printf("[%T] kernel load base: 0x%llx\n", (unsigned long long)ctx.load_cursor);
+        printf("[%T] upload buffer: 0x%llx\n", (unsigned long long)recovery_buffer_base);
     }
 
     udc_recovery_run(recovery_buffer_base, upload_capacity, recovery_command, &ctx);
@@ -930,12 +936,14 @@ void llb_main(struct e64_boot_info *info)
     relocate_self();
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
+    put_set(uart_putc);
+    put_tlabel_set(__libc_tlabel__);
 
     /* finding ECID for crypto verification */
     img4_this_device.ecid = mmio_read64(EMEX64_CPUID_REG_ECID);
     if(img4_this_device.ecid == 0)
     {
-        fw_printf("[%T] ECID is null which is illegal\n");
+        printf("[%T] ECID is null which is illegal\n");
         goto fail;
     }
 
@@ -945,19 +953,22 @@ void llb_main(struct e64_boot_info *info)
     int dram_rc = dram_init(&dram_base, &dram_size, &dram_eye);
     if(dram_rc != 0)
     {
-        fw_printf("[%T] DRAM training failed (%d, status=0x%llx)\n", dram_rc, (unsigned long long)mmio_read64(EMEX64_MC_REG_DRAM_STATUS));
+        printf("[%T] DRAM training failed (%d, status=0x%llx)\n", dram_rc, (unsigned long long)mmio_read64(EMEX64_MC_REG_DRAM_STATUS));
         goto fail;
     }
 
     /* hello framebuffer basically */
     bool display_is_up = display_init();
-    put_set(display_is_up ? gui_putc : uart_putc);
+    if(display_is_up)
+    {
+        put_set(gui_putc);
+    }
 
     verbose = has_verbose(info);
     if(verbose)
     {
-        fw_printf("%T (%s)\n", EBOOT_BUILD_TAG);
-        fw_printf("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
+        printf("%T (%s)\n", EBOOT_BUILD_TAG);
+        printf("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
     }
 
     /* for the eBoot stage */
@@ -982,7 +993,7 @@ void llb_main(struct e64_boot_info *info)
 
     if(verbose)
     {
-        fw_printf("[%T] loading eBoot img4 payload\n");
+        printf("[%T] loading eBoot img4 payload\n");
     }
 
     if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE,  &eboot_image) != IMG4_OK)
@@ -992,13 +1003,13 @@ void llb_main(struct e64_boot_info *info)
 
     if(verbose)
     {
-        fw_printf("[%T] jumping to eBoot entry\n");
+        printf("[%T] jumping to eBoot entry\n");
     }
 
 #elif __eBSS__
     if(verbose)
     {
-        fw_printf("[%T] going back into download mode\n");
+        printf("[%T] going back into download mode\n");
     }
 
     /* DFU download mode */
@@ -1016,13 +1027,13 @@ void llb_main(struct e64_boot_info *info)
         int err = img4_verify((const uint8_t *)dfu_load, dfu_size, EBOOT_LOADER_IMAGE_EBEC_TYPE, &img4_root_master, &img4_this_device, &eboot_image);
         if(err != IMG4_OK)
         {
-            fw_printf("[%T] DFU eBEC signature invalid: %s\n", img4_error(err));
+            printf("[%T] DFU eBEC signature invalid: %s\n", img4_error(err));
             continue;
         }
 
         if(verbose)
         {
-            fw_printf("[%T] jumping to eBEC entry\n");
+            printf("[%T] jumping to eBEC entry\n");
         }
 
         break;
@@ -1073,16 +1084,18 @@ void securerom_main(void)
 {
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
+    put_set(uart_putc);
+    put_tlabel_set(__libc_tlabel__);
 
-    fw_printf("%s\n", SECUREROM_BUILD_BANNER);
-    fw_printf("%s\n", SECUREROM_BUILD_STYLE);
-    fw_printf("%s\n", EBOOT_BUILD_TAG);
+    printf("%s\n", SECUREROM_BUILD_BANNER);
+    printf("%s\n", SECUREROM_BUILD_STYLE);
+    printf("%s\n", EBOOT_BUILD_TAG);
 
     /* finding ECID for crypto verification */
     img4_this_device.ecid = mmio_read64(EMEX64_CPUID_REG_ECID);
     if(img4_this_device.ecid == 0)
     {
-        fw_printf("[%T] ECID is null which is illegal\n");
+        printf("[%T] ECID is null which is illegal\n");
         return;
     }
 
@@ -1170,13 +1183,13 @@ void securerom_main(void)
             memcpy(boot_info.name, name, sizeof(name));
             nvram_read_boot_args(boot_info.cmdline, sizeof(boot_info.cmdline));
 
-            fw_printf("[%T] jumping to 0x%lx\n", load);
+            printf("[%T] jumping to 0x%lx\n", load);
             fw_jump(load, &boot_info);
         }
     }
 
     /* ouweeeeee */
-    fw_printf("[%T] no bootable disk found, fallback into DFU download mode\n");
+    printf("[%T] no bootable disk found, fallback into DFU download mode\n");
 
     /* DFU download mode */
     for(;;)
@@ -1194,7 +1207,7 @@ void securerom_main(void)
         int err = img4_verify((const uint8_t *)dfu_load, dfu_size, EBOOT_LOADER_IMAGE_EBSS_TYPE, &img4_root_master, &img4_this_device, &ebss_image);
         if(err != IMG4_OK)
         {
-            fw_printf("[%T] DFU eBSS signature invalid: %s\n", img4_error(err));
+            printf("[%T] DFU eBSS signature invalid: %s\n", img4_error(err));
             continue;
         }
 
@@ -1209,7 +1222,7 @@ void securerom_main(void)
         boot_info.image_end = dfu_load + dfu_size;
         nvram_read_boot_args(boot_info.cmdline, sizeof(boot_info.cmdline));
 
-        fw_printf("[%T] eBSS verified! Jumping to 0x%llx\n", (unsigned long long)(uintptr_t)ebss_image.data);
+        printf("[%T] eBSS verified! Jumping to 0x%llx\n", (unsigned long long)(uintptr_t)ebss_image.data);
         fw_jump((uint64_t)(uintptr_t)ebss_image.data, &boot_info);
     }
 }

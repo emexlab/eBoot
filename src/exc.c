@@ -22,6 +22,7 @@
 
 #include <fw.h>
 #include <interrupt.h>
+#include <stdio.h>
 
 static const char *exception_str = NULL;
 static const char *exception_names[] = {
@@ -53,18 +54,18 @@ static const char *exception_str_for_code(uint64_t code)
 static void exception_putreg(const char *name,
                              uint64_t value)
 {
-    fw_printf("%s: 0x%lx (%lu)\n", name, value, value);
+    printf("%s: 0x%lx (%lu)\n", name, value, value);
 }
 
 void exception_handler(struct fw_frame *frame)
 {
     uint64_t code = fw_cr_read(FW_CR_CREXC);
 
-    fw_printf("\n-- panic --\nexception code: 0x%lx\n", code);
-    fw_printf("reason: %s\n\n", exception_str_for_code(code));
+    printf("\n-- panic --\nexception code: 0x%lx\n", code);
+    printf("reason: %s\n\n", exception_str_for_code(code));
 
     /* register dump by reading the interrupt stack frame */
-    fw_printf("-- register dump --\n");
+    printf("-- register dump --\n");
     exception_putreg("pc", frame->pc);
     exception_putreg("sp", frame->sp);
     exception_putreg("fp", frame->fp);
@@ -97,7 +98,7 @@ void panic(const char *why)
 
 void fw_hang(void)
 {
-    fw_printf("[hang] ur computer has likely hung it self, you shall resurrect it\n");
+    printf("[hang] ur computer has likely hung it self, you shall resurrect it\n");
     for(;;)
     {
         fw_hlt();
