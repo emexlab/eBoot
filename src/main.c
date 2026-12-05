@@ -453,6 +453,7 @@ struct recovery_context {
     uint64_t mem_limit;
     uint64_t ramdisk_base;
     uint64_t ramdisk_size;
+    uint8_t im4m_digest[IMG4_DIGEST_SIZE];
 };
 
 static int recovery_command(const char *command,
@@ -681,6 +682,8 @@ void eboot_main(struct e64_boot_info *info,
         printf("[%T] ECID is null which is illegal\n");
         goto fail;
     }
+
+    img4_supply_im4m_digest(eboot_info->im4m_digest);
 
     verbose = has_verbose(info);
     bool success = screen_init(info);
@@ -950,6 +953,8 @@ void llb_main(struct e64_boot_info *info,
         goto fail;
     }
 
+    img4_supply_im4m_digest(eboot_info->im4m_digest);
+
     uint64_t dram_base = 0;
     uint64_t dram_size = 0;
     uint64_t dram_eye = 0;
@@ -1063,7 +1068,7 @@ void llb_main(struct e64_boot_info *info,
     }
 
     /* boot's into next stage hopefully */
-    fw_jump(dram_base, info, NULL);
+    fw_jump(dram_base, info, eboot_info);
 
 fail:
     for(;;)

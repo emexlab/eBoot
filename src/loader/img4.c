@@ -27,6 +27,8 @@
 #if __eBootSource__
 #include <loader/img4_root.h>
 #endif /* __eBootSource__ */
+#include <stdbool.h>
+#include <string.h>
 
 #if __eBootSource__
 struct img4_root img4_root_master = {
@@ -43,6 +45,9 @@ struct img4_device img4_this_device = {
     .nonce_hash = { 0 },
     .epoch = 0,
 };
+
+static bool supplied_im4m_digest_active = false;
+static uint8_t supplied_im4m_digest[IMG4_DIGEST_SIZE];
 
 static int is_fourcc(const struct der *e,
                      uint32_t fourcc)
@@ -305,6 +310,19 @@ static int check_chain(const struct x509 *chain,
     return IMG4_OK;
 }
 
+int img4_supply_im4m_digest(uint8_t *im4m_digest)
+{
+    if(supplied_im4m_digest_active)
+    {
+        return IMG4_ERR_DIGEST;
+    }
+
+    memcpy(supplied_im4m_digest, im4m_digest, IMG4_DIGEST_SIZE);
+    supplied_im4m_digest_active = true;
+
+    return IMG4_OK;
+}
+
 int img4_verify(const uint8_t *file,
                 size_t size,
                 const char *type,
@@ -479,6 +497,13 @@ int img4_verify(const uint8_t *file,
         return IMG4_ERR_DIGEST;
     }
     shake256(image->im4m_digest, sizeof(image->im4m_digest), im4m.element, im4m.element_size);
+
+    /* prevents mixing of payloads */
+    if(supplied_im4m_digest_active && memcmp(supplied_im4m_digest, image->im4m_digest, sizeof(image->im4m_digest)) != 0)
+    {
+        return IMG4_ERR_DIGEST;
+    }
+
     return IMG4_OK;
 }
 

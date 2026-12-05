@@ -95,6 +95,7 @@ struct img4_image {
 EBOOT_EXPORT extern struct img4_root img4_root_master;
 #endif /* __eBootSource__ */
 
+EBOOT_EXPORT int img4_supply_im4m_digest(uint8_t *im4m_digest);
 EBOOT_EXPORT int img4_verify(const uint8_t *file, size_t size, const char *type, const struct img4_root *root, const struct img4_device *device, struct img4_image *image);
 EBOOT_EXPORT const char *img4_error(int error);
 
