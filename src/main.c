@@ -48,6 +48,7 @@
 #include <nvram.h>
 #include <string.h>
 #include <stdio.h>
+#include <boot/header.h>
 
 #define LINE_HEIGHT         16
 #define MARGIN              2
@@ -1080,6 +1081,45 @@ void _start(void)
 
 #elif __SecureROM__
 
+void securerom_boot_into_next_stage(struct img4_image *next_image,
+                                    struct blkdev *blk,
+                                    uint8_t partition)
+{
+    uintptr_t exec_start = ((uint64_t)__bss_end + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
+
+    /* preparing boot header */
+    struct e64_boot_info boot_info;
+    char name[sizeof(boot_info.name)];
+    uint64_t name_size = next_image->description_size < sizeof(name) - 1 ? next_image->description_size : sizeof(name) - 1;
+    memcpy(name, next_image->description, name_size);
+    name[name_size] = 0;
+
+    /* moving image back to load address (forget the img4 container) */
+    memmove((void *)exec_start, next_image->data, next_image->size);
+    memset(&boot_info, 0, sizeof(boot_info));
+    boot_info.magic = E64BOOT_INFO_MAGIC;
+    boot_info.version = E64BOOT_INFO_VERSION;
+    boot_info.memory_size = mmio_read64(EMEX64_MC_REG_SIZE);
+    boot_info.cores = (mmio_read64(EMEX64_APIC_REG_VERSION) >> 8) & 0xFF;
+    boot_info.firmware_end = (uint64_t)__bss_end;
+    boot_info.image_start = exec_start;
+    boot_info.image_end = exec_start + next_image->size;
+    memcpy(boot_info.name, name, sizeof(name));
+    nvram_read_boot_args(boot_info.cmdline, sizeof(boot_info.cmdline));
+
+    /* not universal information */
+    if(blk != NULL)
+    {
+        boot_info.boot_device = blk->target.device;
+        boot_info.boot_port = blk->target.port;
+        boot_info.partition_lba = blk->target.partitions[partition].lba;
+        boot_info.partition_sectors = blk->target.partitions[partition].sectors;
+    }
+
+    printf("[%T] jumping to 0x%lx\n", exec_start);
+    fw_jump(exec_start, &boot_info);
+}
+
 void securerom_main(void)
 {
     interrupt_init();
@@ -1141,12 +1181,9 @@ void securerom_main(void)
         /* trying to boot from each partition of the block device */
         for(uint32_t i = 0; i < BLK_MAX_PARTITIONS && d->target.partitions[i].sectors > 0; i++)
         {
-            uint64_t part_lba = d->target.partitions[i].lba;
-            uint64_t part_sectors = d->target.partitions[i].sectors;
-
             /* the part where we mount the boot volume */
             struct universal_fs_volume boot_volume;
-            if(!loader_open_volume(&disk, part_lba, &boot_volume))
+            if(!loader_open_volume(&disk, d->target.partitions[i].lba, &boot_volume))
             {
                 continue;
             }
@@ -1159,32 +1196,7 @@ void securerom_main(void)
             }
 
             /* booting into LLB */
-            struct e64_boot_info boot_info;
-            char name[sizeof(boot_info.name)];
-            uint64_t name_size = llb_image.description_size < sizeof(name) - 1 ? llb_image.description_size : sizeof(name) - 1;
-            memcpy(name, llb_image.description, name_size);
-            name[name_size] = 0;
-
-            /* moving LLB back to load (forget the img4 container) */
-            memmove((void *)load, llb_image.data, llb_image.size);
-
-            memset(&boot_info, 0, sizeof(boot_info));
-            boot_info.magic = E64BOOT_INFO_MAGIC;
-            boot_info.version = E64BOOT_INFO_VERSION;
-            boot_info.memory_size = mmio_read64(EMEX64_MC_REG_SIZE);
-            boot_info.cores = (mmio_read64(EMEX64_APIC_REG_VERSION) >> 8) & 0xFF;
-            boot_info.firmware_end = (uint64_t)__bss_end;
-            boot_info.image_start = load;
-            boot_info.image_end = load + llb_image.size;
-            boot_info.boot_device = d->target.device;
-            boot_info.boot_port = d->target.port;
-            boot_info.partition_lba = part_lba;
-            boot_info.partition_sectors = part_sectors;
-            memcpy(boot_info.name, name, sizeof(name));
-            nvram_read_boot_args(boot_info.cmdline, sizeof(boot_info.cmdline));
-
-            printf("[%T] jumping to 0x%lx\n", load);
-            fw_jump(load, &boot_info);
+            securerom_boot_into_next_stage(&llb_image, d, i);
         }
     }
 
@@ -1211,19 +1223,8 @@ void securerom_main(void)
             continue;
         }
 
-        struct e64_boot_info boot_info;
-        memset(&boot_info, 0, sizeof(boot_info));
-        boot_info.magic = E64BOOT_INFO_MAGIC;
-        boot_info.version = E64BOOT_INFO_VERSION;
-        boot_info.memory_size = mmio_read64(EMEX64_MC_REG_SIZE);
-        boot_info.cores = (mmio_read64(EMEX64_APIC_REG_VERSION) >> 8) & 0xFF;
-        boot_info.firmware_end = (uint64_t)__bss_end;
-        boot_info.image_start = dfu_load;
-        boot_info.image_end = dfu_load + dfu_size;
-        nvram_read_boot_args(boot_info.cmdline, sizeof(boot_info.cmdline));
-
-        printf("[%T] eBSS verified! Jumping to 0x%llx\n", (unsigned long long)(uintptr_t)ebss_image.data);
-        fw_jump((uint64_t)(uintptr_t)ebss_image.data, &boot_info);
+        /* booting into eBSS */
+        securerom_boot_into_next_stage(&ebss_image, NULL, 0);
     }
 }
 
