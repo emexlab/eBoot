@@ -28,10 +28,10 @@
 #define EBOOT_INFO_VERSION      1
 #define EBOOT_IM4M_DIGEST_SIZE  64
 
-#define EBOOT_INFO_MAGIC        "EBOOTBT"
+#define EBOOT_INFO_MAGIC        0x4F464E49544F4245ULL
 
 struct eboot_info {
-    char magic[8];
+    uint64_t magic;
     uint64_t version;
     uint8_t im4m_digest[EBOOT_IM4M_DIGEST_SIZE];
 };

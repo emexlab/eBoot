@@ -1122,6 +1122,8 @@ void securerom_boot_into_next_stage(struct img4_image *next_image,
     /* preparing eboot header */
     struct eboot_info eboot_info;
     memset(&eboot_info, 0, sizeof(eboot_info));
+    eboot_info.magic = EBOOT_INFO_MAGIC;
+    eboot_info.version = EBOOT_INFO_VERSION;
 
     printf("[%T] jumping to 0x%lx\n", exec_start);
     fw_jump(exec_start, &boot_info, &eboot_info);
