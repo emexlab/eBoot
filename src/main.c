@@ -658,7 +658,8 @@ static int recovery_command(const char *command,
 
 #if __eBoot__ || __eBEC__
 
-void eboot_main(struct e64_boot_info *info)
+void eboot_main(struct e64_boot_info *info,
+                struct eboot_info *eboot_info)
 {
     memset(__bss_start, 0, (uint64_t)__bss_end - (uint64_t)__bss_start);
     relocate_self();
@@ -931,7 +932,8 @@ static int dram_init(uint64_t *base_out,
     return 0;
 }
 
-void llb_main(struct e64_boot_info *info)
+void llb_main(struct e64_boot_info *info,
+              struct eboot_info *eboot_info)
 {
     memset(__bss_start, 0, (uint64_t)__bss_end - (uint64_t)__bss_start);
     relocate_self();
