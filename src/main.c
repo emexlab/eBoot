@@ -675,7 +675,7 @@ void eboot_main(struct e64_boot_info *info,
         goto fail;
     }
 
-    if(info == NULL || eboot_info->magic != EBOOT_INFO_MAGIC)
+    if(info == NULL || eboot_info->magic != EBOOT_INFO_MAGIC || eboot_info->version != EBOOT_INFO_VERSION)
     {
         printf("[%T] earlier stage gave no valid eboot info\n");
         goto fail;
@@ -957,7 +957,7 @@ void llb_main(struct e64_boot_info *info,
         goto fail;
     }
 
-    if(info == NULL || eboot_info->magic != EBOOT_INFO_MAGIC)
+    if(info == NULL || eboot_info->magic != EBOOT_INFO_MAGIC || eboot_info->version != EBOOT_INFO_VERSION)
     {
         printf("[%T] earlier stage gave no valid eboot info\n");
         goto fail;
