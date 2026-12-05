@@ -26,6 +26,7 @@
 #if !__SecureROM__
 #include <display.h>
 #endif /* !__SecureROM__ */
+#include <string.h>
 
 extern int verbose;
 

@@ -26,6 +26,7 @@
 #include <io/uart.h>
 #include <display.h>
 #include <build_version.h>
+#include <string.h>
 
 static uint64_t __display_cfg = 0;
 uint64_t display_get_cfg(void)

@@ -22,6 +22,7 @@
 
 #include <fw.h>
 #include <display.h>
+#include <string.h>
 
 uint16_t gui_line, gui_column;
 

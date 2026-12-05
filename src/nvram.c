@@ -21,6 +21,7 @@
  */
 
 #include <nvram.h>
+#include <string.h>
 
 uint8_t nvram_checksum(const uint8_t header[NVRAM_HEADER_SIZE])
 {

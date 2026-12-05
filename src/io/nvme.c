@@ -23,6 +23,7 @@
 #include <fw.h>
 #include <io/blk.h>
 #include <io/nvme.h>
+#include <string.h>
 
 extern int verbose;
 

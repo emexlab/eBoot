@@ -126,13 +126,6 @@ static inline void fw_brk(void)
     __asm__ __volatile__("brk 0" ::: "memory");
 }
 
-/* string.c */
-EBOOT_EXPORT void *memset(void *dst, int value, size_t len);
-EBOOT_EXPORT void *memcpy(void *dst, const void *src, size_t len);
-EBOOT_EXPORT void *memmove(void *dst, const void *src, size_t len);
-EBOOT_EXPORT int memcmp(const void *a, const void *b, uint64_t len);
-EBOOT_EXPORT int strncmp(const char *s1, const char *s2, size_t n);
-
 /* put.c */
 EBOOT_EXPORT void putc(int c);
 EBOOT_EXPORT void puts(const char *s);

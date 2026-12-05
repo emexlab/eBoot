@@ -23,6 +23,7 @@
 #include <fw.h>
 #include <io/usb.h>
 #include <io/usbms.h>
+#include <string.h>
 
 #define CBW_SIGNATURE       0x43425355u     /* "USBC" */
 #define CSW_SIGNATURE       0x53425355u     /* "USBS" */

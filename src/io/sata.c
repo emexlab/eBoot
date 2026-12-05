@@ -23,6 +23,7 @@
 #include <fw.h>
 #include <io/pcie.h>
 #include <io/sata.h>
+#include <string.h>
 
 #define SLOTS_PER_PORT  32
 #define POLL_LIMIT      100000000UL

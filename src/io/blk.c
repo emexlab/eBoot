@@ -24,6 +24,7 @@
 #include <io/blk.h>
 #include <fs/universal.h>
 #include <EmexToolchain/Boot/e64boot.h>
+#include <string.h>
 
 #define SECTOR              E64BOOT_SECTOR_SIZE
 #define MAX_ENTRY_BYTES     (64 * 1024)
