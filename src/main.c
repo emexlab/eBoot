@@ -669,9 +669,15 @@ void eboot_main(struct e64_boot_info *info,
     put_set(uart_putc);
     put_tlabel_set(__libc_tlabel__);
 
-    if(info == 0 || info->magic != E64BOOT_INFO_MAGIC)
+    if(info == NULL || info->magic != E64BOOT_INFO_MAGIC)
     {
-        printf("[%T] SecureROM gave no boot info\n");
+        printf("[%T] earlier stage gave no valid boot info\n");
+        goto fail;
+    }
+
+    if(info == NULL || eboot_info->magic != EBOOT_INFO_MAGIC)
+    {
+        printf("[%T] earlier stage gave no valid eboot info\n");
         goto fail;
     }
 
@@ -944,6 +950,18 @@ void llb_main(struct e64_boot_info *info,
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
     put_set(uart_putc);
     put_tlabel_set(__libc_tlabel__);
+
+    if(info == NULL || info->magic != E64BOOT_INFO_MAGIC)
+    {
+        printf("[%T] earlier stage gave no valid boot info\n");
+        goto fail;
+    }
+
+    if(info == NULL || eboot_info->magic != EBOOT_INFO_MAGIC)
+    {
+        printf("[%T] earlier stage gave no valid eboot info\n");
+        goto fail;
+    }
 
     /* finding ECID for crypto verification */
     img4_this_device.ecid = mmio_read64(EMEX64_CPUID_REG_ECID);
