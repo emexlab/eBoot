@@ -1181,16 +1181,11 @@ void securerom_main(void)
         /* trying to boot from each partition of the block device */
         for(uint32_t i = 0; i < BLK_MAX_PARTITIONS && d->target.partitions[i].sectors > 0; i++)
         {
-            /* the part where we mount the boot volume */
-            struct universal_fs_volume boot_volume;
-            if(!loader_open_volume(&disk, d->target.partitions[i].lba, &boot_volume))
-            {
-                continue;
-            }
-
             /* we gotta get the LLB (LowLevelBootloader) */
+            struct universal_fs_volume boot_volume;
             struct img4_image llb_image;
-            if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_LLB_PATH, EBOOT_LOADER_IMAGE_LLB_TYPE, &llb_image) != IMG4_OK)
+            if(!loader_open_volume(&disk, d->target.partitions[i].lba, &boot_volume) ||
+               loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_LLB_PATH, EBOOT_LOADER_IMAGE_LLB_TYPE, &llb_image) != IMG4_OK)
             {
                 continue;
             }
