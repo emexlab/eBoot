@@ -34,6 +34,7 @@
 #include <mldsa_native.h>
 #include <src/fips202/fips202.h>
 #include <loader/img4.h>
+#include <loader/der.h>
 
 #define SECRET_KEY_SIZE MLDSA87_SECRETKEYBYTES
 
@@ -594,6 +595,7 @@ static int rom(const char *folder,
             "#define IMG4_ROOT_H\n"
             "\n"
             "#include <loader/img4.h>\n"
+            "#include <loader/der.h>\n"
             "\n"
             "/* ML-DSA-87 */\n"
             "static const uint8_t img4_root_public_key[2592] = {\n");
@@ -657,6 +659,369 @@ static int verify_with(const char *folder,
     return result;
 }
 
+/* shared IM4M tooling */
+#define IMG4_TOOL_MAX_COMPONENTS 128
+
+struct manifest_component {
+    char type[5];
+    uint8_t digest[IMG4_DIGEST_SIZE];
+};
+
+static int bundle_type_valid(const char *type)
+{
+    return valid_type(type) && strcmp(type, "MANP") != 0 && strcmp(type, "MANB") != 0;
+}
+
+static int make_im4p(const char *type,
+                     const char *description,
+                     const char *path,
+                     const struct img4_kbag *kbags,
+                     int kbag_count,
+                     struct buf *im4p)
+{
+    if(!bundle_type_valid(type))
+    {
+        fprintf(stderr, "img4: invalid component type '%s'\n", type);
+        return 1;
+    }
+
+    size_t size;
+    uint8_t *payload = read_file(path, &size);
+    if(payload == NULL)
+    {
+        return fail("cannot read", path);
+    }
+
+    struct buf fields = { 0 };
+    ia5(&fields, "IM4P");
+    ia5(&fields, type);
+    ia5(&fields, description);
+    tlv(&fields, DER_UNIVERSAL, 0, DER_OCTET_STRING, payload, size);
+    free(payload);
+
+    if(kbag_count > 0)
+    {
+        struct buf list = { 0 }, seq = { 0 };
+        for(int i = 0; i < kbag_count; i++)
+        {
+            struct buf entry = { 0 };
+            integer(&entry, kbags[i].type);
+            tlv(&entry, DER_UNIVERSAL, 0, DER_OCTET_STRING, kbags[i].iv, kbags[i].iv_size);
+            tlv(&entry, DER_UNIVERSAL, 0, DER_OCTET_STRING, kbags[i].key, kbags[i].key_size);
+            sequence(&list, &entry);
+        }
+        sequence(&seq, &list);
+        tlv(&fields, DER_UNIVERSAL, 0, DER_OCTET_STRING, seq.p, seq.n);
+        free(seq.p);
+    }
+    sequence(im4p, &fields);
+    return 0;
+}
+
+static int pack(const char *type,
+                const char *description,
+                const char *in,
+                const char *out,
+                const struct img4_kbag *kbags,
+                int kbag_count)
+{
+    struct buf im4p = { 0 };
+    int result = make_im4p(type, description, in, kbags, kbag_count, &im4p);
+    if(result == 0)
+    {
+        result = write_file(out, im4p.p, im4p.n, 0);
+    }
+    free(im4p.p);
+    return result;
+}
+
+static int measure_im4p(const struct buf *im4p,
+                       struct manifest_component *component)
+{
+    struct der outer, e;
+    struct der_list fields;
+    if(der_read(im4p->p, im4p->n, &outer) != 0 || outer.element_size != im4p->n || outer.cls != DER_UNIVERSAL || !outer.constructed || outer.tag != DER_SEQUENCE)
+    {
+        return 1;
+    }
+
+    der_open(&outer, &fields);
+    if(der_expect(&fields, DER_UNIVERSAL, 0, DER_IA5_STRING, &e) != 0 || !der_is(&e, "IM4P", 4) || der_expect(&fields, DER_UNIVERSAL, 0, DER_IA5_STRING, &e) != 0 || e.length != 4)
+    {
+        return 1;
+    }
+
+    memcpy(component->type, e.content, 4);
+    component->type[4] = '\0';
+    if(!bundle_type_valid(component->type))
+    {
+        return 1;
+    }
+
+    if(der_expect(&fields, DER_UNIVERSAL, 0, DER_IA5_STRING, &e) != 0 || der_expect(&fields, DER_UNIVERSAL, 0, DER_OCTET_STRING, &e) != 0)
+    {
+        return 1;
+    }
+
+    /* the existing firmware verifier checks the optional keybag contents */
+    if(!der_end(&fields) && (der_expect(&fields, DER_UNIVERSAL, 0, DER_OCTET_STRING, &e) != 0 || !der_end(&fields)))
+    {
+        return 1;
+    }
+
+    mld_shake256(component->digest, sizeof(component->digest), im4p->p, im4p->n);
+    return 0;
+}
+
+static int make_im4m(const char *folder,
+                     const struct img4_device *device,
+                     const struct manifest_component *components,
+                     int count,
+                     struct buf *im4m)
+{
+    if(count < 1 || count > IMG4_TOOL_MAX_COMPONENTS)
+    {
+        fprintf(stderr, "img4: expected 1 to %d components\n", IMG4_TOOL_MAX_COMPONENTS);
+        return 1;
+    }
+    for(int i = 0; i < count; i++)
+    {
+        if(!bundle_type_valid(components[i].type))
+        {
+            return 1;
+        }
+        for(int j = 0; j < i; j++)
+        {
+            if(strcmp(components[i].type, components[j].type) == 0)
+            {
+                fprintf(stderr, "img4: duplicate component type '%s'\n", components[i].type);
+                return 1;
+            }
+        }
+    }
+
+    int result = 1;
+    uint8_t secret[SECRET_KEY_SIZE] = { 0 };
+    struct cert_file ca = { 0 }, signing = { 0 };
+    struct buf body = { 0 }, fields = { 0 }, chain = { 0 };
+    struct buf *entries = NULL;
+    uint8_t public_key[X509_KEY_SIZE];
+    uint8_t signature[X509_SIGNATURE_SIZE];
+
+    if(read_key(folder, "signing.key", secret) != 0 || read_cert(folder, "ca.der", &ca) != 0 || read_cert(folder, "signing.der", &signing) != 0)
+    {
+        goto done;
+    }
+    if(PQCP_MLDSA_NATIVE_MLDSA87_pk_from_sk(public_key, secret) != 0 || memcmp(public_key, signing.cert.public_key, X509_KEY_SIZE) != 0)
+    {
+        fprintf(stderr, "img4: signing.key does not match signing.der\n");
+        goto done;
+    }
+
+    entries = calloc((size_t)count + 1, sizeof(*entries));
+    if(entries == NULL)
+    {
+        fprintf(stderr, "img4: out of memory\n");
+        goto done;
+    }
+
+    struct buf props[8] = { 0 }, manp = { 0 };
+    property_integer(&props[0], "CHIP", device->chip);
+    property_integer(&props[1], "BORD", device->board);
+    property_integer(&props[2], "ECID", device->ecid);
+    property_bytes(&props[3], "BNCH", device->nonce_hash, IMG4_NONCE_HASH_SIZE);
+    property_integer(&props[4], "CEPO", device->epoch);
+    property_bool(&props[5], "CPRO", 1);
+    property_bool(&props[6], "CSEC", 1);
+    property_integer(&props[7], "SDOM", 1);
+    set(&manp, props, 8);
+    property(&entries[0], "MANP", &manp);
+
+    for(int i = 0; i < count; i++)
+    {
+        struct buf image = { 0 };
+        property_bytes(&props[0], "DGST", components[i].digest, IMG4_DIGEST_SIZE);
+        property_bool(&props[1], "EPRO", 1);
+        property_bool(&props[2], "ESEC", 1);
+        set(&image, props, 3);
+        property(&entries[i + 1], components[i].type, &image);
+    }
+
+    struct buf manb_set = { 0 }, manb[1] = { 0 };
+    set(&manb_set, entries, count + 1);
+    property(&manb[0], "MANB", &manb_set);
+    set(&body, manb, 1);
+
+    if(PQCP_MLDSA_NATIVE_MLDSA87_signature(signature, body.p, body.n, NULL, 0, secret) != 0)
+    {
+        fprintf(stderr, "img4: manifest signing failed\n");
+        goto done;
+    }
+
+    put(&chain, ca.der, ca.size);
+    put(&chain, signing.der, signing.size);
+    ia5(&fields, "IM4M");
+    integer(&fields, 0);
+    put(&fields, body.p, body.n);
+    tlv(&fields, DER_UNIVERSAL, 0, DER_OCTET_STRING, signature, sizeof(signature));
+    wrap(&fields, DER_UNIVERSAL, 1, DER_SEQUENCE, &chain);
+    sequence(im4m, &fields);
+    result = 0;
+
+done:
+    crypto_wipe(secret, sizeof(secret));
+    free(ca.der);
+    free(signing.der);
+    free(entries);
+    free(body.p);
+    free(fields.p);
+    free(chain.p);
+    return result;
+}
+
+static void make_img4(const struct buf *im4p,
+                      const struct buf *im4m,
+                      struct buf *img4)
+{
+    struct buf fields = { 0 };
+    ia5(&fields, "IMG4");
+    put(&fields, im4p->p, im4p->n);
+    tlv(&fields, DER_CONTEXT, 1, 0, im4m->p, im4m->n);
+    sequence(img4, &fields);
+}
+
+/* authenticate with the existing firmware verifier */
+static int check_bundle_image(const char *folder,
+                              const struct img4_device *device,
+                              const struct buf *im4p,
+                              const struct buf *im4m,
+                              const char *type,
+                              struct buf *img4)
+{
+    make_img4(im4p, im4m, img4);
+    struct img4_image image;
+    int result = verify_with(folder, type, device, img4->p, img4->n, &image);
+    if(result != IMG4_OK)
+    {
+        fprintf(stderr, "img4: %.4s: %s\n", type, result > 0 ? "cannot be checked" : img4_error(result));
+        return 1;
+    }
+    return 0;
+}
+
+static int load_im4p(const char *path,
+                     struct buf *im4p,
+                     struct manifest_component *component)
+{
+    im4p->p = read_file(path, &im4p->n);
+    if(im4p->p == NULL)
+    {
+        return fail("cannot read", path);
+    }
+    if(measure_im4p(im4p, component) != 0)
+    {
+        fprintf(stderr, "img4: invalid IM4P: %s\n", path);
+        free(im4p->p);
+        *im4p = (struct buf){ 0 };
+        return 1;
+    }
+    return 0;
+}
+
+static int manifest(const char *folder,
+                    const char *out,
+                    int count,
+                    char *const *paths,
+                    const struct img4_device *device)
+{
+    if(count < 1 || count > IMG4_TOOL_MAX_COMPONENTS)
+    {
+        fprintf(stderr, "img4: expected 1 to %d components\n", IMG4_TOOL_MAX_COMPONENTS);
+        return 1;
+    }
+    struct manifest_component components[IMG4_TOOL_MAX_COMPONENTS] = { 0 };
+    struct buf im4m = { 0 };
+    int result = 1;
+
+    for(int i = 0; i < count; i++)
+    {
+        struct buf im4p = { 0 };
+        if(load_im4p(paths[i], &im4p, &components[i]) != 0)
+        {
+            goto done;
+        }
+        free(im4p.p);
+    }
+    if(make_im4m(folder, device, components, count, &im4m) != 0)
+    {
+        goto done;
+    }
+
+    /* verify every resulting container before writing the shared manifest */
+    for(int i = 0; i < count; i++)
+    {
+        struct buf im4p = { 0 }, img4 = { 0 };
+        struct manifest_component current;
+        if(load_im4p(paths[i], &im4p, &current) != 0)
+        {
+            goto done;
+        }
+        int rc = strcmp(current.type, components[i].type) != 0 || memcmp(current.digest, components[i].digest, IMG4_DIGEST_SIZE) != 0;
+        if(rc)
+        {
+            fprintf(stderr, "img4: input changed during manifest generation: %s\n", paths[i]);
+        }
+        else
+        {
+            rc = check_bundle_image(folder, device, &im4p, &im4m, current.type, &img4);
+        }
+        free(im4p.p);
+        free(img4.p);
+        if(rc != 0)
+        {
+            goto done;
+        }
+    }
+    result = write_file(out, im4m.p, im4m.n, 0);
+
+done:
+    free(im4m.p);
+    return result;
+}
+
+static int stitch(const char *folder,
+                  const char *payload_path,
+                  const char *manifest_path,
+                  const char *out,
+                  const struct img4_device *device)
+{
+    struct buf im4p = { 0 }, im4m = { 0 }, img4 = { 0 };
+    struct manifest_component component;
+    int result = 1;
+    if(load_im4p(payload_path, &im4p, &component) != 0)
+    {
+        goto done;
+    }
+    im4m.p = read_file(manifest_path, &im4m.n);
+    if(im4m.p == NULL)
+    {
+        fail("cannot read", manifest_path);
+        goto done;
+    }
+    if(check_bundle_image(folder, device, &im4p, &im4m, component.type, &img4) != 0)
+    {
+        goto done;
+    }
+    result = write_file(out, img4.p, img4.n, 0);
+
+done:
+    free(im4p.p);
+    free(im4m.p);
+    free(img4.p);
+    return result;
+}
+
+/* backward compatible standalone signing */
 static int sign(const char *folder,
                 const char *type,
                 const char *description,
@@ -666,147 +1031,21 @@ static int sign(const char *folder,
                 const struct img4_kbag *kbags,
                 int kbag_count)
 {
-    if(!valid_type(type))
+    struct buf im4p = { 0 }, im4m = { 0 }, img4 = { 0 };
+    struct manifest_component component;
+    int result = 1;
+    if(make_im4p(type, description, in, kbags, kbag_count, &im4p) != 0 || measure_im4p(&im4p, &component) != 0 ||
+       make_im4m(folder, device, &component, 1, &im4m) != 0 || check_bundle_image(folder, device, &im4p, &im4m, component.type, &img4) != 0)
     {
-        fprintf(stderr, "img4: the type is a 4CC, 4 printable characters like ebot\n");
-        return 1;
+        goto done;
     }
+    result = write_file(out, img4.p, img4.n, 0);
 
-    uint8_t secret[SECRET_KEY_SIZE];
-    struct cert_file ca, signing;
-    if(read_key(folder, "signing.key", secret) != 0 ||
-       read_cert(folder, "ca.der", &ca) != 0 || read_cert(folder, "signing.der", &signing) != 0)
-    {
-        return 1;
-    }
-    uint8_t public_key[X509_KEY_SIZE];
-    if(PQCP_MLDSA_NATIVE_MLDSA87_pk_from_sk( public_key, secret) != 0 || memcmp(public_key, signing.cert.public_key, X509_KEY_SIZE) != 0)
-    {
-        crypto_wipe(secret, sizeof(secret));
-        fprintf(stderr, "img4: %s/signing.key is not the key of signing.der\n", folder);
-        return 1;
-    }
-
-    size_t size;
-    uint8_t *payload = read_file(in, &size);
-    if(payload == NULL)
-    {
-        crypto_wipe(secret, sizeof(secret));
-        return fail("cannot read", in);
-    }
-
-    /* IM4P */
-    struct buf im4p = { 0 }, fields = { 0 };
-    ia5(&fields, "IM4P");
-    ia5(&fields, type);
-    ia5(&fields, description);
-    tlv(&fields, DER_UNIVERSAL, 0, DER_OCTET_STRING, payload, size);
-    if(kbag_count > 0)
-    {
-        struct buf kbag_list = { 0 };
-        for(int i = 0; i < kbag_count; i++)
-        {
-            struct buf entry = { 0 };
-            integer(&entry, kbags[i].type);
-            tlv(&entry, DER_UNIVERSAL, 0, DER_OCTET_STRING, kbags[i].iv, kbags[i].iv_size);
-            tlv(&entry, DER_UNIVERSAL, 0, DER_OCTET_STRING, kbags[i].key, kbags[i].key_size);
-            sequence(&kbag_list, &entry);
-        }
-        struct buf kbag_seq = { 0 };
-        sequence(&kbag_seq, &kbag_list);
-        tlv(&fields, DER_UNIVERSAL, 0, DER_OCTET_STRING, kbag_seq.p, kbag_seq.n);
-        free(kbag_seq.p);
-    }
-    sequence(&im4p, &fields);
-    free(payload);
-
-    uint8_t digest[IMG4_DIGEST_SIZE];
-    mld_shake256(digest, sizeof(digest), im4p.p, im4p.n);
-
-    /* MANP (this chip and board, ECID, BNCH and CEPO 0) */
-    struct buf props[8] = { 0 };
-    int n = 0;
-    property_integer(&props[n++], "CHIP", device->chip);
-    property_integer(&props[n++], "BORD", device->board);
-    property_integer(&props[n++], "ECID", device->ecid);
-    property_bytes(&props[n++], "BNCH", device->nonce_hash, IMG4_NONCE_HASH_SIZE);
-    property_integer(&props[n++], "CEPO", device->epoch);
-    property_bool(&props[n++], "CPRO", 1);
-    property_bool(&props[n++], "CSEC", 1);
-    property_integer(&props[n++], "SDOM", 1);
-    struct buf manp_set = { 0 };
-    set(&manp_set, props, n);
-
-    /* the payload's entry */
-    n = 0;
-    property_bytes(&props[n++], "DGST", digest, sizeof(digest));
-    property_bool(&props[n++], "EPRO", 1);
-    property_bool(&props[n++], "ESEC", 1);
-    struct buf image_set = { 0 };
-    set(&image_set, props, n);
-
-    struct buf entries[2] = { 0 };
-    property(&entries[0], "MANP", &manp_set);
-    property(&entries[1], type, &image_set);
-    struct buf manb_set = { 0 };
-    set(&manb_set, entries, 2);
-
-    struct buf manb[1] = { 0 };
-    property(&manb[0], "MANB", &manb_set);
-    struct buf body = { 0 };
-    set(&body, manb, 1);
-
-    /* signed by the signing key, the chain after it */
-    uint8_t signature[X509_SIGNATURE_SIZE];
-    if(PQCP_MLDSA_NATIVE_MLDSA87_signature(signature, body.p, body.n, NULL, 0, secret) != 0)
-    {
-        crypto_wipe(secret, sizeof(secret));
-        fprintf(stderr, "img4: manifest signing failed\n");
-        return 1;
-    }
-    crypto_wipe(secret, sizeof(secret));
-
-    struct buf chain = { 0 }, chain_content = { 0 };
-    put(&chain_content, ca.der, ca.size);
-    put(&chain_content, signing.der, signing.size);
-    sequence(&chain, &chain_content);
-
-    struct buf im4m = { 0 }, wrapped = { 0 };
-    ia5(&fields, "IM4M");
-    integer(&fields, 0);
-    put(&fields, body.p, body.n);
-    tlv(&fields, DER_UNIVERSAL, 0, DER_OCTET_STRING, signature, sizeof(signature));
-    put(&fields, chain.p, chain.n);
-    sequence(&im4m, &fields);
-    wrap(&wrapped, DER_CONTEXT, 1, 0, &im4m);
-
-    struct buf img4 = { 0 };
-    ia5(&fields, "IMG4");
-    put(&fields, im4p.p, im4p.n);
-    put(&fields, wrapped.p, wrapped.n);
-    sequence(&img4, &fields);
-
-    /* (checked the BootROM's way before it is written) */
-    struct img4_image image;
-    int result = verify_with(folder, type, device, img4.p, img4.n, &image);
-    if(result != IMG4_OK)
-    {
-        fprintf(stderr, "img4: the file made %s\n", result > 0 ? "cannot be checked" : img4_error(result));
-        return 1;
-    }
-    if(write_file(out, img4.p, img4.n, 0) != 0)
-    {
-        return 1;
-    }
-
-    free(ca.der);
-    free(signing.der);
+done:
     free(im4p.p);
-    free(body.p);
-    free(chain.p);
-    free(wrapped.p);
+    free(im4m.p);
     free(img4.p);
-    return 0;
+    return result;
 }
 
 static int verify(const char *folder,
@@ -1018,6 +1257,18 @@ int main(int argc, char **argv)
     {
         result = rom(argv[argi + 1], argv[argi + 2]);
     }
+    else if(rem == 5 && strcmp(argv[argi], "pack") == 0)
+    {
+        result = pack(argv[argi + 1], argv[argi + 2], argv[argi + 3], argv[argi + 4], kbags, kbag_count);
+    }
+    else if(rem >= 4 && strcmp(argv[argi], "manifest") == 0 && kbag_count == 0)
+    {
+        result = manifest(argv[argi + 1], argv[argi + 2], rem - 3, &argv[argi + 3], &device);
+    }
+    else if(rem == 5 && strcmp(argv[argi], "stitch") == 0 && kbag_count == 0)
+    {
+        result = stitch(argv[argi + 1], argv[argi + 2], argv[argi + 3], argv[argi + 4], &device);
+    }
     else if(rem == 6 && strcmp(argv[argi], "sign") == 0)
     {
         result = sign(argv[argi + 1], argv[argi + 2], argv[argi + 3], argv[argi + 4], argv[argi + 5], &device, kbags, kbag_count);
@@ -1032,6 +1283,9 @@ int main(int argc, char **argv)
                 "usage: img4 init <key folder>\n"
                 "       img4 rom <key folder> <img4_root.h>\n"
                 "       img4 [--ecid <value>] [--kbag <prod|dev|n>:<iv_hex>:<key_hex>] sign <key folder> <type> <description> <payload> <out.img4>\n"
+                "       img4 [--kbag <prod|dev|n>:<iv_hex>:<key_hex>] pack <type> <description> <payload> <out.im4p>\n"
+                "       img4 [--ecid <value>] manifest <key folder> <out.im4m> <payload.im4p>...\n"
+                "       img4 [--ecid <value>] stitch <key folder> <payload.im4p> <manifest.im4m> <out.img4>\n"
                 "       img4 [--ecid <value>] verify <key folder> <type> <file.img4>\n");
     }
 
