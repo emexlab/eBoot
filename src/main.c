@@ -824,8 +824,8 @@ __attribute__((naked, section(".text.entry")))
 void _start(void)
 {
     __asm__ __volatile__(
-        "add r1, pc, __stack_top@pcrel\n\t"
-        "mov sp, r1\n\t"
+        "add r2, pc, __stack_top@pcrel\n\t"
+        "mov sp, r2\n\t"
         "bl eboot_main@plt");
 }
 
@@ -1074,8 +1074,8 @@ __attribute__((naked, section(".text.entry")))
 void _start(void)
 {
     __asm__ __volatile__(
-        "add r1, pc, __stack_top@pcrel\n\t"
-        "mov sp, r1\n\t"
+        "add r2, pc, __stack_top@pcrel\n\t"
+        "mov sp, r2\n\t"
         "bl llb_main@plt");
 }
 
