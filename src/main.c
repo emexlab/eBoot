@@ -564,21 +564,21 @@ static int recovery_command(const char *command,
     {
         struct recovery_context *ctx = opaque;
         struct img4_image image;
-        if(!ctx || !ctx->info || ctx->info->version < 7)
+        if(!ctx || !ctx->einfo || ctx->einfo->magic != EBOOT_INFO_MAGIC || ctx->einfo->version != EBOOT_INFO_VERSION)
         {
             return -1;
         }
 
-        ctx->info->im4m_flags &= ~EBOOT_IM4M_INSTALL;
-        memset(ctx->info->install_im4m_digest, 0, 64);
+        ctx->einfo->im4m_flags &= ~EBOOT_IM4M_INSTALL;
+        memset(ctx->einfo->install_im4m_digest, 0, 64);
         if(!upload || !size || img4_verify(upload, size, "bman", &img4_root_master, &img4_this_device, &image) != IMG4_OK || image.size != 64 || image.kbag_count != 0)
         {
             printf("[%T] install manifest authorization rejected\n");
             return -1;
         }
 
-        memcpy(ctx->info->install_im4m_digest, image.data, 64);
-        ctx->info->im4m_flags |= EBOOT_IM4M_INSTALL;
+        memcpy(ctx->einfo->install_im4m_digest, image.data, 64);
+        ctx->einfo->im4m_flags |= EBOOT_IM4M_INSTALL;
         if(verbose)
         {
             printf("[%T] install manifest authorized\n");
@@ -725,7 +725,7 @@ void eboot_main(struct e64_boot_info *info,
         goto fail;
     }
 
-    if(info == NULL || eboot_info->magic != EBOOT_INFO_MAGIC || eboot_info->version != EBOOT_INFO_VERSION)
+    if(eboot_info == NULL || eboot_info->magic != EBOOT_INFO_MAGIC || eboot_info->version != EBOOT_INFO_VERSION)
     {
         printf("[%T] earlier stage gave no valid eboot info\n");
         goto fail;
@@ -1026,7 +1026,7 @@ void llb_main(struct e64_boot_info *info,
         goto fail;
     }
 
-    if(info == NULL || eboot_info->magic != EBOOT_INFO_MAGIC || eboot_info->version != EBOOT_INFO_VERSION)
+    if(eboot_info == NULL || eboot_info->magic != EBOOT_INFO_MAGIC || eboot_info->version != EBOOT_INFO_VERSION)
     {
         printf("[%T] earlier stage gave no valid eboot info\n");
         goto fail;
