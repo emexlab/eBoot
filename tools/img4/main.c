@@ -1255,6 +1255,19 @@ int main(int argc, char **argv)
             }
             argi += 2;
         }
+        else if(strcmp(argv[argi], "--nonce") == 0)
+        {
+            uint8_t nonce[32];
+            size_t nonce_size = 0;
+            if(argi + 1 >= argc || parse_hex(argv[argi + 1], strlen(argv[argi + 1]), nonce, sizeof(nonce), &nonce_size) != 0 || nonce_size != sizeof(nonce))
+            {
+                fprintf(stderr, "img4: invalid ApNonce\n");
+                return 2;
+            }
+
+            mld_shake256(device.nonce_hash, sizeof(device.nonce_hash), nonce, nonce_size);
+            argi += 2;
+        }
         else if(strcmp(argv[argi], "--kbag") == 0)
         {
             if(kbag_count >= IMG4_MAX_KBAGS)
@@ -1312,10 +1325,10 @@ int main(int argc, char **argv)
                 "usage: img4 init <key folder>\n"
                 "       img4 rom <key folder> <img4_root.h>\n"
                 "       img4 [--ecid <value>] [--kbag <prod|dev|n>:<iv_hex>:<key_hex>] sign <key folder> <type> <description> <payload> <out.img4>\n"
-                "       img4 [--kbag <prod|dev|n>:<iv_hex>:<key_hex>] pack <type> <description> <payload> <out.im4p>\n"
-                "       img4 [--ecid <value>] manifest <key folder> <out.im4m> <payload.im4p>...\n"
-                "       img4 [--ecid <value>] stitch <key folder> <payload.im4p> <manifest.im4m> <out.img4>\n"
-                "       img4 [--ecid <value>] verify <key folder> <type> <file.img4>\n");
+                "       img4 [--ecid <value>] [--nonce <hex>] [--kbag <prod|dev|n>:<iv_hex>:<key_hex>] sign <key folder> <type> <description> <payload> <out.img4>\n"
+                "       img4 [--ecid <value>] [--nonce <hex>] manifest <key folder> <out.im4m> <payload.im4p>...\n"
+                "       img4 [--ecid <value>] [--nonce <hex>] stitch <key folder> <payload.im4p> <manifest.im4m> <out.img4>\n"
+                "       img4 [--ecid <value>] [--nonce <hex>] verify <key folder> <type> <file.img4>\n");
     }
 
     crypto_wipe(kbags, sizeof(kbags));
