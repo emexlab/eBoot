@@ -50,6 +50,7 @@
 #include <stdio.h>
 #include <boot/header.h>
 #include <crypto/shake256.h>
+#include <boot/boot_args_policy.h>
 
 #define LINE_HEIGHT         16
 #define MARGIN              2
@@ -450,6 +451,51 @@ struct recovery_context {
     uint8_t im4m_digest[IMG4_DIGEST_SIZE];
 };
 
+static bool boot_args_allowed(const char *args)
+{
+    while(*args)
+    {
+        while(*args == ' ')
+        {
+            args++;
+        }
+
+        if(!*args)
+        {
+            break;
+        }
+
+        const char *start = args;
+
+        while(*args && *args != ' ')
+        {
+            args++;
+        }
+
+        size_t length = args - start;
+        bool allowed = false;
+
+        for(size_t i = 0; allowed_boot_args[i]; i++)
+        {
+            const char *entry = allowed_boot_args[i];
+
+            if(strlen(entry) == length &&
+               memcmp(start, entry, length) == 0)
+            {
+                allowed = true;
+                break;
+            }
+        }
+
+        if(!allowed)
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 static int recovery_command(const char *command,
                             const uint8_t *upload,
                             size_t size,
@@ -472,6 +518,12 @@ static int recovery_command(const char *command,
         }
 
         const char *args = command + 9;
+
+        if(!boot_args_allowed(args))
+        {
+            printf("[%T] unauthorized boot arguments rejected\n");
+            return -1;
+        }
 
         while(*args == ' ')
         {
@@ -730,6 +782,12 @@ static int recovery_command(const char *command,
             size_t len = val ? strlen(val) : 0;
             if(len >= sizeof(ctx->info->cmdline))
             {
+                return -1;
+            }
+
+            if(!val || !boot_args_allowed(val))
+            {
+                printf("[%T] unauthorized boot arguments rejected\n");
                 return -1;
             }
 
