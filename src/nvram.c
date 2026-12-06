@@ -142,4 +142,17 @@ void nvram_read_boot_args(char *out,
     memcpy(out, value, value_size);
     out[value_size] = 0;
 }
+
+void nvram_read_nonce(uint8_t nonce[NVRAM_NONCE_BYTES])
+{
+    for(int i = 0; i < NVRAM_NONCE_BYTES; i += 8)
+    {
+        uint64_t value = mmio_read64(NVRAM_BASE + NVRAM_REG_NONCE_0 + i);
+        for(int j = 0; j < 8; j++)
+        {
+            nonce[i + j] = (uint8_t)(value >> (j * 8));
+        }
+    }
+}
+
 #endif /* __eBootSource__ */

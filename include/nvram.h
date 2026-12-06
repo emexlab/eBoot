@@ -38,6 +38,15 @@
 #if __eBootSource__
 #define NVRAM_BASE              (EMEX64_MMIO_BASE + EMEX64_PAGE_SIZE * 11)
 #define NVRAM_BYTES             0x10000UL
+
+#define NVRAM_REG_NONCE_CTRL    0x10008
+#define NVRAM_REG_NONCE_0       0x10010
+#define NVRAM_REG_NONCE_1       0x10018
+#define NVRAM_REG_NONCE_2       0x10020
+#define NVRAM_REG_NONCE_3       0x10028
+
+#define NVRAM_NONCE_BYTES       32
+#define NVRAM_NONCE_GENERATE    1
 #endif /* __eBootSource__ */
 
 EBOOT_EXPORT uint8_t nvram_checksum(const uint8_t header[NVRAM_HEADER_SIZE]);
@@ -45,6 +54,7 @@ EBOOT_EXPORT int nvram_common(const uint8_t *nvram, size_t size, size_t *offset,
 EBOOT_EXPORT int nvram_get(const uint8_t *vars, size_t size, const char *name, const char **value, size_t *value_size);
 #if __eBootSource__
 EBOOT_EXPORT void nvram_read_boot_args(char *out, uint64_t size);
+EBOOT_EXPORT void nvram_read_nonce(uint8_t nonce[NVRAM_NONCE_BYTES]);
 #endif /* __eBootSource__ */
 
 #endif /* EBOOT_NVRAM_H */
