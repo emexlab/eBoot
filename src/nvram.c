@@ -124,7 +124,7 @@ void nvram_read_boot_args(char *out,
         bytes = NVRAM_BYTES;
     }
 
-    uint8_t nvram_buf[NVRAM_BYTES];
+    static uint8_t nvram_buf[NVRAM_BYTES];
     for(uint64_t i = 0; i + 8 <= bytes; i += 8)
     {
         *(uint64_t *)(nvram_buf + i) = mmio_read64(NVRAM_BASE + i);
