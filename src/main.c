@@ -1370,6 +1370,7 @@ void securerom_main(void)
 
     /* initializing IMG4 personalization =3 */
     uint8_t nonce[NVRAM_NONCE_BYTES];
+    nvram_generate_nonce();
     nvram_read_nonce(nonce);
     shake256(img4_this_device.nonce_hash, IMG4_NONCE_HASH_SIZE, nonce, sizeof(nonce));
     printf("[%T] IMG4 personalization enabled\n");

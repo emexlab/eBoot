@@ -155,4 +155,9 @@ void nvram_read_nonce(uint8_t nonce[NVRAM_NONCE_BYTES])
     }
 }
 
+void nvram_generate_nonce(void)
+{
+    mmio_write64(NVRAM_BASE + NVRAM_REG_NONCE_CTRL, NVRAM_NONCE_GENERATE);
+}
+
 #endif /* __eBootSource__ */
