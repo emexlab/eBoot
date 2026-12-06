@@ -49,6 +49,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <boot/header.h>
+#include <crypto/shake256.h>
 
 #define LINE_HEIGHT         16
 #define MARGIN              2
@@ -1366,6 +1367,12 @@ void securerom_main(void)
 
     /* ouweeeeee */
     printf("[%T] no bootable disk found, fallback into DFU download mode\n");
+
+    /* initializing IMG4 personalization =3 */
+    uint8_t nonce[NVRAM_NONCE_BYTES];
+    nvram_read_nonce(nonce);
+    shake256(img4_this_device.nonce_hash, IMG4_NONCE_HASH_SIZE, nonce, sizeof(nonce));
+    printf("[%T] IMG4 personalization enabled\n");
 
     /* DFU download mode */
     for(;;)
