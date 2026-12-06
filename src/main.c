@@ -1234,17 +1234,16 @@ void securerom_main(void)
     /* DFU download mode */
     for(;;)
     {
-        uint64_t dfu_load = (uint64_t)__bss_end;
-        uint64_t dfu_max = fw_ram_end() - dfu_load;
+        uint64_t dfu_max = fw_ram_end() - load;
         size_t dfu_size = 0;
 
-        if(!udc_dfu_run(dfu_load, dfu_max, &dfu_size))
+        if(!udc_dfu_run(load, dfu_max, &dfu_size))
         {
             continue;
         }
 
         struct img4_image ebss_image;
-        int err = img4_verify((const uint8_t *)dfu_load, dfu_size, EBOOT_LOADER_IMAGE_EBSS_TYPE, &img4_root_master, &img4_this_device, &ebss_image);
+        int err = img4_verify((const uint8_t *)load, dfu_size, EBOOT_LOADER_IMAGE_EBSS_TYPE, &img4_root_master, &img4_this_device, &ebss_image);
         if(err != IMG4_OK)
         {
             printf("[%T] DFU eBSS signature invalid: %s\n", img4_error(err));
