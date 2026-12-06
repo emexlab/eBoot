@@ -787,6 +787,7 @@ void eboot_main(struct e64_boot_info *info,
         goto fail;
     }
 
+    memcpy(img4_this_device.nonce_hash, eboot_info->img4_nonce_hash, IMG4_NONCE_HASH_SIZE);
     img4_supply_im4m_digest(eboot_info->im4m_digest);
 
     verbose = eboot_info->verbose;
@@ -1088,6 +1089,7 @@ void llb_main(struct e64_boot_info *info,
         goto fail;
     }
 
+    memcpy(img4_this_device.nonce_hash, eboot_info->img4_nonce_hash, IMG4_NONCE_HASH_SIZE);
     img4_supply_im4m_digest(eboot_info->im4m_digest);
 
     uint64_t dram_base = 0;
@@ -1264,11 +1266,12 @@ void securerom_boot_into_next_stage(struct img4_image *next_image,
     memset(&eboot_info, 0, sizeof(eboot_info));
     eboot_info.magic = EBOOT_INFO_MAGIC;
     eboot_info.version = EBOOT_INFO_VERSION;
+    memcpy(eboot_info.img4_nonce_hash, img4_this_device.nonce_hash, IMG4_NONCE_HASH_SIZE);
     memcpy(eboot_info.im4m_digest, next_image->im4m_digest, sizeof(eboot_info.im4m_digest));
 
     /* checking if verbose mode is enabled */
     const char *s = boot_info.cmdline;
-    size_t n = sizeof(boot_info);
+    size_t n = sizeof(boot_info.cmdline);
     for(size_t i = 0; i < n && s[i] != 0;)
     {
         while(i < n && s[i] == ' ')
@@ -1370,10 +1373,11 @@ void securerom_main(void)
 
     /* initializing IMG4 personalization =3 */
     uint8_t nonce[NVRAM_NONCE_BYTES];
+    uint8_t hash[IMG4_NONCE_HASH_SIZE];
     nvram_generate_nonce();
     nvram_read_nonce(nonce);
-    shake256(img4_this_device.nonce_hash, IMG4_NONCE_HASH_SIZE, nonce, sizeof(nonce));
-    printf("[%T] IMG4 personalization enabled\n");
+    shake256(hash, sizeof(hash), nonce, sizeof(nonce));
+    memcpy(img4_this_device.nonce_hash, hash, sizeof(hash));
 
     /* DFU download mode */
     for(;;)
