@@ -673,6 +673,83 @@ static int recovery_command(const char *command,
         }
         return 0;
     }
+    else if(strncmp(command, "getenv", 6) == 0 && (command[6] == ' ' || command[6] == '\0'))
+    {
+        const char *var = command + 6;
+        while(*var == ' ')
+        {
+            var++;
+        }
+
+        const char *val = NULL;
+        if(strcmp(var, "build-version") == 0)
+        {
+            val = EBOOT_BUILD_TAG;
+        }
+        else if(strcmp(var, "build-style") == 0)
+        {
+            val = "RELEASE";
+        }
+
+        if(val != NULL && reply != NULL && reply_cap > 0)
+        {
+            size_t len = strlen(val);
+            if(len >= reply_cap)
+            {
+                len = reply_cap - 1;
+            }
+            memcpy(reply, val, len);
+            reply[len] = '\0';
+        }
+
+        return 0;
+    }
+    else if(strncmp(command, "setenv ", 7) == 0)
+    {
+        const char *var = command + 7;
+        while(*var == ' ')
+        {
+            var++;
+        }
+
+        if(strncmp(var, "boot-args ", 10) == 0 || strncmp(var, "restore-boot-args ", 18) == 0)
+        {
+            struct recovery_context *ctx = opaque;
+            if(ctx == NULL || ctx->info == NULL)
+            {
+                return -1;
+            }
+
+            const char *val = strchr(var, ' ');
+            while(val && *val == ' ')
+            {
+                val++;
+            }
+
+            size_t len = val ? strlen(val) : 0;
+            if(len >= sizeof(ctx->info->cmdline))
+            {
+                return -1;
+            }
+
+            memset(ctx->info->cmdline, 0, sizeof(ctx->info->cmdline));
+            if(len > 0)
+            {
+                memcpy(ctx->info->cmdline, val, len);
+            }
+        }
+
+        return 0;
+    }
+    else if(strcmp(command, "saveenv") == 0 || strcmp(command, "clearenv") == 0)
+    {
+        return 0;
+    }
+    else if(strcmp(command, "reset") == 0 || strcmp(command, "reboot") == 0)
+    {
+        udc_detach();
+        return 1;
+    }
 
     return -1;
 }

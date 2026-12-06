@@ -367,6 +367,7 @@ static void handle_dfu_request(uint8_t bmRequestType,
                     }
                     dfu.offset += wLength;
                     dfu.state = DFU_STATE_DNLOAD_IDLE;
+                    ep0_send(NULL, 0, 0);
                 }
                 break;
             case DFU_CLRSTATUS:
@@ -728,6 +729,9 @@ static void recovery_setup(uint64_t setup)
         {
             return;
         }
+
+        recovery.reply[0] = '\0';
+        recovery.reply_len = 0;
 
         int rc = 0;
         if(recovery_equal(cmd, "help"))
