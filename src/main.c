@@ -444,10 +444,35 @@ static void relocate_self(void)
 
 #endif /* !__SecureROM__ */
 
+#if __eBoot__ || __eBEC__
+
+static void img4_handoff(struct eboot_info *einfo,
+                         const struct img4_image *image,
+                         bool keep_install)
+{
+    if(einfo->version < 2)
+    {
+        return;
+    }
+
+    einfo->im4m_flags = EBOOT_IM4M_CURRENT | (keep_install ? (einfo->im4m_flags & EBOOT_IM4M_INSTALL) : 0);
+    einfo->img4_ecid = img4_this_device.ecid;
+    einfo->img4_epoch = img4_this_device.epoch;
+    einfo->img4_chip = img4_this_device.chip;
+    einfo->img4_board = img4_this_device.board;
+    memcpy(einfo->img4_nonce_hash, img4_this_device.nonce_hash, 64);
+    memcpy(einfo->im4m_digest, image->im4m_digest, 64);
+    if(!(einfo->im4m_flags & EBOOT_IM4M_INSTALL))
+    {
+        memset(einfo->install_im4m_digest, 0, 64);
+    }
+}
+
 #if __eBEC__
 
 struct recovery_context {
     struct e64_boot_info *info;
+    struct eboot_info *einfo;
     elf_symtab_t *symtab;
     uint64_t load_cursor;
     uint64_t mem_limit;
@@ -535,6 +560,32 @@ static int recovery_command(const char *command,
         }
         return 0;
     }
+    else if(strcmp(command, "boot-manifest") == 0)
+    {
+        struct recovery_context *ctx = opaque;
+        struct img4_image image;
+        if(!ctx || !ctx->info || ctx->info->version < 7)
+        {
+            return -1;
+        }
+
+        ctx->info->im4m_flags &= ~EBOOT_IM4M_INSTALL;
+        memset(ctx->info->install_im4m_digest, 0, 64);
+        if(!upload || !size || img4_verify(upload, size, "bman", &img4_root_master, &img4_this_device, &image) != IMG4_OK || image.size != 64 || image.kbag_count != 0)
+        {
+            printf("[%T] install manifest authorization rejected\n");
+            return -1;
+        }
+
+        memcpy(ctx->info->install_im4m_digest, image.data, 64);
+        ctx->info->im4m_flags |= EBOOT_IM4M_INSTALL;
+        if(verbose)
+        {
+            printf("[%T] install manifest authorized\n");
+        }
+
+        return 0;
+    }
     else if(strcmp(command, "bootx") == 0)
     {
         struct recovery_context *ctx = opaque;
@@ -602,8 +653,9 @@ static int recovery_command(const char *command,
         {
             printf("[%T] booting kernelcache at %p\n", (void *)(uintptr_t)kernel_img.entry);
         }
+        img4_handoff(ctx->einfo, &image, true);
         udc_detach();
-        fw_jump(kernel_img.entry, ctx->info, NULL);
+        fw_jump(kernel_img.entry, ctx->info, ctx->einfo);
 
         return -1;
     }
@@ -656,8 +708,6 @@ static int recovery_command(const char *command,
 }
 
 #endif /* __eBEC__ */
-
-#if __eBoot__ || __eBEC__
 
 void eboot_main(struct e64_boot_info *info,
                 struct eboot_info *eboot_info)
@@ -737,6 +787,25 @@ void eboot_main(struct e64_boot_info *info,
         goto fail;
     }
 
+    const uint64_t kernel_load_base = 0x01000000ULL;
+    const uint64_t boot_buffer_base = 0x04000000ULL;
+
+    uint64_t firmware_end = ((uint64_t)__eboot_end + 0x1FFF) & ~0x1FFFULL;
+    uint64_t boot_buffer_end = info->memory_size;
+
+    if(info->fb_base != 0 && info->fb_base < boot_buffer_end)
+    {
+        boot_buffer_end = info->fb_base;
+    }
+
+    if(firmware_end > kernel_load_base || boot_buffer_end <= boot_buffer_base)
+    {
+        printf("[%T] invalid boot memory layout\n");
+        goto fail;
+    }
+
+    *loader_get_cursor_ptr() = boot_buffer_base;
+
     /* now we load the images first, they must all be valid */
     struct img4_image logo_image;
     struct img4_image kernelcache_image;
@@ -775,11 +844,10 @@ void eboot_main(struct e64_boot_info *info,
         printf("[%T] relocating kernelcache\n");
     }
 
-    uint64_t *loader_img4_cursor = loader_get_cursor_ptr();
-    uint64_t mem_limit = info->fb_base > *loader_img4_cursor ? info->fb_base : info->memory_size;
+    uint64_t kernel_cursor = kernel_load_base;
     elf_image_t kernel_img;
     const char *missing_sym = 0;
-    const char *reloc_err = elfreloc_load_ex(kernelcache_image.data, kernelcache_image.size, loader_img4_cursor, mem_limit, &symtab, &kernel_img, &missing_sym);
+    const char *reloc_err = elfreloc_load_ex(kernelcache_image.data, kernelcache_image.size,  &kernel_cursor, boot_buffer_base, &symtab, &kernel_img, &missing_sym);
     if(reloc_err != 0)
     {
         printf("[%T] failed to relocate kernelcache: %s (%s)\n", reloc_err, missing_sym);
@@ -791,7 +859,8 @@ void eboot_main(struct e64_boot_info *info,
     {
         printf("[%T] jumping to kernelcache entry\n");
     }
-    fw_jump(kernel_img.entry, info, NULL);
+    img4_handoff(eboot_info, &kernelcache_image, false);
+    fw_jump(kernel_img.entry, info, eboot_info);
 
 #elif __eBEC__
     const uint64_t kernel_load_base = 0x01000000ULL;
@@ -812,7 +881,7 @@ void eboot_main(struct e64_boot_info *info,
     }
 
     uint64_t upload_capacity = recovery_buffer_end - recovery_buffer_base;
-    struct recovery_context ctx = { .info = info, .symtab = &symtab, .load_cursor = kernel_load_base, .mem_limit = recovery_buffer_base };
+    struct recovery_context ctx = { .info = info, .einfo = eboot_info, .symtab = &symtab, .load_cursor = kernel_load_base, .mem_limit = recovery_buffer_base };
 
     if(verbose)
     {

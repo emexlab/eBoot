@@ -25,15 +25,29 @@
 
 #include <EmexToolchain/Boot/e64boot.h>
 
-#define EBOOT_INFO_VERSION      1
+#define EBOOT_INFO_VERSION      2
 #define EBOOT_IM4M_DIGEST_SIZE  64
 
 #define EBOOT_INFO_MAGIC        0x4F464E49544F4245ULL
 
+#define EBOOT_IM4M_CURRENT      (1ULL << 0)
+#define EBOOT_IM4M_INSTALL      (1ULL << 1)
+
 struct eboot_info {
     uint64_t magic;
     uint64_t version;
+
+    /* version 1: im4m boot validation  */
     uint8_t im4m_digest[EBOOT_IM4M_DIGEST_SIZE];
+
+    /* version 2: im4m restore validation */
+    uint64_t im4m_flags;
+    uint64_t img4_ecid;
+    uint64_t img4_epoch;
+    uint32_t img4_chip;
+    uint32_t img4_board;
+    uint8_t img4_nonce_hash[64];
+    uint8_t install_im4m_digest[EBOOT_IM4M_DIGEST_SIZE];
 };
 
 #endif /* EBOOT_BOOT_HEADER_H */
