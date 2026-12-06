@@ -35,6 +35,7 @@ __libc_export int strnlen(const char *s, size_t n);
 __libc_export int strncmp(const char *s1, const char *s2, size_t n);
 __libc_export int strcmp(const char *s1, const char *s2);
 __libc_export int strlen(const char *s);
+__libc_export char *strchr(const char *s, int c);
 
 /* memset that never gets optimized away */
 static inline int memset_s(void *s,
