@@ -69,38 +69,6 @@ void gui_putc(int c);
 
 EBOOT_EXPORT int verbose = __SecureROM__;
 
-#if !__SecureROM__
-
-EBOOT_EXPORT int has_verbose(const struct e64_boot_info *info)
-{
-    const char *s = info->cmdline;
-    size_t n = sizeof(info->cmdline);
-
-    if(info->version < 5)
-    {
-        return 0;
-    }
-    for(size_t i = 0; i < n && s[i] != 0;)
-    {
-        while(i < n && s[i] == ' ')
-        {
-            i++;
-        }
-        size_t start = i;
-        while(i < n && s[i] != 0 && s[i] != ' ')
-        {
-            i++;
-        }
-        if(i - start == 2 && s[start] == '-' && s[start + 1] == 'v')
-        {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-#endif /* !__SecureROM__ */
-
 #if __eBoot__ || __eBEC__
 
 static uint8_t logo_storage[LOGO_STORAGE_SIZE];
@@ -741,7 +709,7 @@ void eboot_main(struct e64_boot_info *info,
 
     img4_supply_im4m_digest(eboot_info->im4m_digest);
 
-    verbose = has_verbose(info);
+    verbose = eboot_info->verbose;
     bool success = screen_init(info);
     if(success)
     {
@@ -1059,7 +1027,7 @@ void llb_main(struct e64_boot_info *info,
         put_set(gui_putc);
     }
 
-    verbose = has_verbose(info);
+    verbose = eboot_info->verbose;
     if(verbose)
     {
         printf("%T (%s)\n", EBOOT_BUILD_TAG);
@@ -1217,6 +1185,26 @@ void securerom_boot_into_next_stage(struct img4_image *next_image,
     eboot_info.magic = EBOOT_INFO_MAGIC;
     eboot_info.version = EBOOT_INFO_VERSION;
     memcpy(eboot_info.im4m_digest, next_image->im4m_digest, sizeof(eboot_info.im4m_digest));
+
+    /* checking if verbose mode is enabled */
+    const char *s = boot_info.cmdline;
+    size_t n = sizeof(boot_info);
+    for(size_t i = 0; i < n && s[i] != 0;)
+    {
+        while(i < n && s[i] == ' ')
+        {
+            i++;
+        }
+        size_t start = i;
+        while(i < n && s[i] != 0 && s[i] != ' ')
+        {
+            i++;
+        }
+        if(i - start == 2 && s[start] == '-' && s[start + 1] == 'v')
+        {
+            eboot_info.verbose = true;
+        }
+    }
 
     printf("[%T] jumping to 0x%lx\n", exec_start);
     fw_jump(exec_start, &boot_info, &eboot_info);
