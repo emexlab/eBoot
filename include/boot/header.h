@@ -23,12 +23,11 @@
 #ifndef EBOOT_BOOT_HEADER_H
 #define EBOOT_BOOT_HEADER_H
 
-#include <EmexToolchain/Boot/e64boot.h>
-
-#define EBOOT_INFO_VERSION      2
-#define EBOOT_IM4M_DIGEST_SIZE  64
+#include <stdint.h>
 
 #define EBOOT_INFO_MAGIC        0x4F464E49544F4245ULL
+#define EBOOT_INFO_VERSION      2
+#define EBOOT_IM4M_DIGEST_SIZE  64
 
 #define EBOOT_IM4M_CURRENT      (1ULL << 0)
 #define EBOOT_IM4M_INSTALL      (1ULL << 1)
