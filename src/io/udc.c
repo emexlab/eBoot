@@ -585,22 +585,6 @@ static const uint8_t recovery_config_desc[] = {
     7, 0x05, 0x04, 0x02, 0x00, 0x02, 0
 };
 
-typedef int (*udc_recovery_command_fn)(const char *command, const uint8_t *upload, size_t size, void *opaque);
-
-static struct {
-    uint8_t *chunk;
-    uint8_t *image;
-    size_t capacity;
-    size_t size;
-    bool active;
-    bool failed;
-    bool armed;
-    bool leave;
-    uint8_t config;
-    udc_recovery_command_fn command;
-    void *opaque;
-} recovery;
-
 static bool recovery_equal(const char *a,
                            const char *b)
 {
@@ -657,6 +641,8 @@ static void recovery_reset(void)
     recovery.failed = false;
     recovery.armed = false;
     recovery.size = 0;
+    recovery.reply[0] = '\0';
+    recovery.reply_len = 0;
 }
 
 static void recovery_descriptor(uint16_t value,
@@ -703,6 +689,12 @@ static void recovery_setup(uint64_t setup)
         recovery.active = true;
         recovery_arm();
         ep0_send(NULL, 0, 0);
+        return;
+    }
+
+    if(type == 0xC0 && request == 0 && !value && !index && recovery.config)
+    {
+        ep0_send(recovery.reply, recovery.reply_len, length);
         return;
     }
 
@@ -755,7 +747,7 @@ static void recovery_setup(uint64_t setup)
             recovery.active = false;
             udc_write(UDC_REG_EP_CTRL(RECOVERY_EP), 0);
             recovery.armed = false;
-            rc = recovery.command(cmd, recovery.image, recovery.size, recovery.opaque);
+            rc = recovery.command(cmd, recovery.image, recovery.size, recovery.reply, sizeof(recovery.reply), recovery.opaque);
         }
 
         if(rc < 0 || rc > 1)
@@ -763,9 +755,23 @@ static void recovery_setup(uint64_t setup)
             printf("[%T] recovery command rejected\n");
             ep0_stall();
         }
-        else if(ep0_send(NULL, 0, 0) && rc == 1)
+        else
         {
-            recovery.leave = true;
+            if(recovery.reply[0] != '\0')
+            {
+                size_t len = 0;
+                while(len < sizeof(recovery.reply) - 1 && recovery.reply[len] != '\0')
+                {
+                    len++;
+                }
+                recovery.reply[len] = '\0';
+                recovery.reply_len = (uint16_t)(len + 1);
+            }
+
+            if(ep0_send(NULL, 0, 0) && rc == 1)
+            {
+                recovery.leave = true;
+            }
         }
         return;
     }
@@ -808,7 +814,7 @@ static void recovery_setup(uint64_t setup)
             }
             break;
         case USB_REQ_SET_INTERFACE:
-            if(type == 1 && !value && !index && !length && recovery.config)
+            if(type == 1 && value <= 1 && !index && !length && recovery.config)
             {
                 ep0_send(NULL, 0, 0);
             }

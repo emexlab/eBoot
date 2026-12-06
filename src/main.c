@@ -452,6 +452,8 @@ struct recovery_context {
 static int recovery_command(const char *command,
                             const uint8_t *upload,
                             size_t size,
+                            char *reply,
+                            size_t reply_cap,
                             void *opaque)
 {
     if(verbose)

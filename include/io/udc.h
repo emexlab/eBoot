@@ -32,7 +32,23 @@ void udc_detach(void);
 bool udc_dfu_run(uint64_t load_addr, uint64_t max_size, size_t *out_size);
 
 #if __eBEC__
-typedef int (*udc_recovery_command_fn)(const char *command, const uint8_t *upload, size_t size, void *opaque);
+typedef int (*udc_recovery_command_fn)(const char *command, const uint8_t *upload, size_t size, char *reply, size_t reply_cap, void *opaque);
+
+static struct {
+    uint8_t *chunk;
+    uint8_t *image;
+    size_t capacity;
+    size_t size;
+    bool active;
+    bool failed;
+    bool armed;
+    bool leave;
+    uint8_t config;
+    char reply[256];
+    uint16_t reply_len;
+    udc_recovery_command_fn command;
+    void *opaque;
+} recovery;
 
 bool udc_recovery_run(uint64_t load_addr, uint64_t max_size, udc_recovery_command_fn command, void *opaque);
 #endif /* __eBEC__ */
