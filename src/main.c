@@ -948,15 +948,6 @@ fail:
     }
 }
 
-__attribute__((naked, section(".text.entry")))
-void _start(void)
-{
-    __asm__ __volatile__(
-        "add r2, pc, __stack_top@pcrel\n\t"
-        "mov sp, r2\n\t"
-        "bl eboot_main@plt");
-}
-
 #elif __LLB__ || __eBSS__
 
 #ifndef EMEX64_MC_REG_DRAM_BASE
@@ -1059,6 +1050,7 @@ static int dram_init(uint64_t *base_out,
     return 0;
 }
 
+void llb_main(struct e64_boot_info *info, struct eboot_info *eboot_info) __asm__("eboot_main");
 void llb_main(struct e64_boot_info *info,
               struct eboot_info *eboot_info)
 {
@@ -1196,15 +1188,6 @@ fail:
     {
         __asm__ __volatile__("hlt");
     }
-}
-
-__attribute__((naked, section(".text.entry")))
-void _start(void)
-{
-    __asm__ __volatile__(
-        "add r2, pc, __stack_top@pcrel\n\t"
-        "mov sp, r2\n\t"
-        "bl llb_main@plt");
 }
 
 #elif __SecureROM__

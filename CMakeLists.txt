@@ -369,6 +369,7 @@ add_custom_command(
 
 # LowLevelBootloader (LLB)
 set(COMMON_BOOT_SOURCES
+    src/boot.S
     src/io/blk.c
     src/io/disk.c
     src/io/pcie.c

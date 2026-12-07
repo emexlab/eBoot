@@ -40,6 +40,7 @@ early_stack_top:
 .global _start
 .type _start, @function
 _start:
+#ifdef __SecureROM__
     /* copy .data initializers from Mask ROM into SRAM */
     cpym __data_start, __data_load_start, __data_size
 
@@ -55,6 +56,12 @@ _start:
      * return)
      */
     bl securerom_main@pcrel
+#else
+    add r2, pc, __stack_top@pcrel
+    mov sp, r2
+    bl eboot_main@plt
+#endif /* __SecureROM__ */
 .poweroff:
     /* telling platform device to turn off */
     stq EMEX64_PLATFORM_REG_PWR, 0
+    b .poweroff@pcrel
