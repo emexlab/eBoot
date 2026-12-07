@@ -391,28 +391,9 @@ static const char *draw_logo(const uint8_t *data, size_t size)
 
 #endif /* __eBoot__ || __eBEC__ */
 
-#if !__SecureROM__
-
-extern const uint64_t __rela_dyn_start[] __attribute__((visibility("hidden")));
-extern const uint64_t __rela_dyn_end[] __attribute__((visibility("hidden")));
-extern const uint64_t __eboot_end[] __attribute__((visibility("hidden")));
-void _start(void);
-
-static void relocate_self(void)
-{
-    uint64_t base = (uint64_t)(uintptr_t)_start;
-    for(const uint64_t *r = __rela_dyn_start; r + 3 <= __rela_dyn_end; r += 3)
-    {
-        if((r[1] & 0xFFFFFFFF) == 10)   /* R_EMEX64_RELATIVE */
-        {
-            *(volatile uint64_t *)(base + r[0]) = base + r[2];
-        }
-    }
-}
-
-#endif /* !__SecureROM__ */
-
 #if __eBoot__ || __eBEC__
+
+extern const uint64_t __eboot_end[] __attribute__((visibility("hidden")));
 
 static void img4_handoff(struct eboot_info *einfo,
                          const struct img4_image *image,
@@ -781,8 +762,6 @@ static int recovery_command(const char *command,
 void eboot_main(struct e64_boot_info *info,
                 struct eboot_info *eboot_info)
 {
-    memset(__bss_start, 0, (uint64_t)__bss_end - (uint64_t)__bss_start);
-    relocate_self();
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
     put_set(uart_putc);
@@ -1054,8 +1033,6 @@ void llb_main(struct e64_boot_info *info, struct eboot_info *eboot_info) __asm__
 void llb_main(struct e64_boot_info *info,
               struct eboot_info *eboot_info)
 {
-    memset(__bss_start, 0, (uint64_t)__bss_end - (uint64_t)__bss_start);
-    relocate_self();
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
     put_set(uart_putc);
@@ -1260,6 +1237,7 @@ void securerom_boot_into_next_stage(struct img4_image *next_image,
     fw_jump(exec_start, &boot_info, &eboot_info);
 }
 
+void securerom_main(void) __asm__("eboot_main");
 void securerom_main(void)
 {
     interrupt_init();

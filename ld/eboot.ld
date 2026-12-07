@@ -58,6 +58,7 @@ SECTIONS
 		*(COMMON)
 		__bss_end = .;
 	}
+	HIDDEN(__bss_size = SIZEOF(.bss));
 	.stack (NOLOAD) : ALIGN(16) {
 		. += 0x10000;
 		__stack_top = . - 8;
