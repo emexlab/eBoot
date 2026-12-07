@@ -510,7 +510,6 @@ void udc_detach(void)
     udc_write(UDC_REG_CTRL, 0);
 }
 
-extern int verbose;
 bool udc_dfu_run(uint64_t load_addr,
                  uint64_t max_size,
                  size_t *out_size)
@@ -529,11 +528,8 @@ bool udc_dfu_run(uint64_t load_addr,
     udc_init();
     udc_write(UDC_REG_CTRL, UDC_CTRL_RUN);
 
-    /* hello imobiledeviceutils, it is me! */
-    if(verbose)
-    {
-        printf("[%T] waiting for USB DFU host (VID=0x05AC PID=0x1227 ECID=0x%llx)\n", (unsigned long long)img4_this_device.ecid);
-    }
+    /* hello irecovery, it is me! */
+    verbosef("[%T] waiting for USB DFU host (VID=0x05AC PID=0x1227 ECID=0x%llx)\n", (unsigned long long)img4_this_device.ecid);
 
     for(;;)
     {
@@ -565,10 +561,7 @@ bool udc_dfu_run(uint64_t load_addr,
                 }
             }
 
-            if(verbose)
-            {
-                printf("[%T] DFU download complete (%llu bytes, img4=%zu bytes)\n", (unsigned long long)dfu.offset, img4_len);
-            }
+            verbosef("[%T] DFU download complete (%llu bytes, img4=%zu bytes)\n", (unsigned long long)dfu.offset, img4_len);
             udc_detach();
 
             /* shift payload down over ep0_dma_buf so caller sees it right at load_addr */
@@ -916,10 +909,7 @@ bool udc_recovery_run(uint64_t load_addr,
     udc_init();
     recovery_reset();
     udc_write(UDC_REG_CTRL, UDC_CTRL_RUN);
-    if(verbose)
-    {
-        printf("[%T] USB recovery mode ready (PID=0x1281)\n");
-    }
+    verbosef("[%T] USB recovery mode ready (PID=0x1281)\n");
 
     while(!recovery.leave)
     {

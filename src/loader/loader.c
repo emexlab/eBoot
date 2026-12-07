@@ -29,8 +29,6 @@
 #include <stdio.h>
 #include <string.h>
 
-extern int verbose;
-
 extern const uint64_t __eboot_end[] __attribute__((visibility("hidden")));
 
 static uint64_t img4_load_cursor = 0;
@@ -50,10 +48,7 @@ bool loader_open_disk(uint64_t boot_device,
     err = disk_open(disk, boot_device, boot_port);
     if(err != DISK_OK)
     {
-        if(verbose)
-        {
-            printf(err == DISK_ERR_KIND ? "[%T] %T reads NVMe, SATA and USB disks only\n" : "[%T] the boot disk is not there\n");
-        }
+        verbosef(err == DISK_ERR_KIND ? "[%T] %T reads NVMe, SATA and USB disks only\n" : "[%T] the boot disk is not there\n");
         return false;
     }
 
@@ -75,10 +70,7 @@ bool loader_open_volume(struct disk *disk,
     err = universal_fs_mount_at(boot_volume, disk_read, disk, partition_lba);
     if(err != UNIVERSAL_FS_OK)
     {
-        if(verbose)
-        {
-            printf("[%T] the ESP has no FAT file system\n");
-        }
+        verbosef("[%T] the ESP has no FAT file system\n");
         return false;
     }
 
@@ -123,15 +115,15 @@ int loader_load_img4(struct universal_fs_volume *boot_volume,
     err = universal_fs_load(boot_volume, path, (void *)at, end - at, &size);
     if(err != UNIVERSAL_FS_OK)
     {
-        if(err != UNIVERSAL_FS_ERR_NOT_FOUND || verbose)
+        if(err != UNIVERSAL_FS_ERR_NOT_FOUND || verbose_get())
         {
             if(err == UNIVERSAL_FS_ERR_NOT_FOUND)
             {
-                printf("[%T] no '%s' on the ESP\n");
+                verbosef("[%T] no '%s' on the ESP\n");
             }
             else
             {
-                printf("[%T] '%s' could not be read\n");
+                verbosef("[%T] '%s' could not be read\n");
             }
         }
         return IMG4_ERR_FORMAT;
@@ -145,10 +137,7 @@ int loader_load_img4(struct universal_fs_volume *boot_volume,
     }
 
     img4_load_cursor = (at + size + 0x1FFF) & ~0x1FFFUL;
-    if(verbose)
-    {
-        printf("[%T] loaded '%s' (codesignature valid) at %p - %p\n", path, at, at + size);
-    }
+    verbosef("[%T] loaded '%s' (codesignature valid) at %p - %p\n", path, at, at + size);
 
     return err;
 }

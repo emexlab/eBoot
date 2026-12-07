@@ -26,11 +26,15 @@ static put_fn putc_fn = NULL;
 
 void putc(int c)
 {
-    if(putc_fn == NULL)
+    /*
+     * the one time defensive programming
+     * would make the code less clean
+     * lmfao.
+     */
+    if(putc_fn != NULL)
     {
-        return;
+        putc_fn(c);
     }
-    putc_fn(c);
 }
 
 void puts(const char *s)

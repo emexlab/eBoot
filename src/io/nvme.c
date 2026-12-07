@@ -26,8 +26,6 @@
 #include <stdio.h>
 #include <string.h>
 
-extern int verbose;
-
 #define NVME_DEPTH          16U
 #define DMA_ALIGN           8192U
 #define POLL_LIMIT          100000000UL
@@ -223,10 +221,7 @@ static int start(const struct pcie_dev *ctrl)
         return fail(err);
     }
 
-    if(verbose)
-    {
-        printf("[NVMe] controller at 00:%02x.%u, v%lu.%lu, %u queue entries\n", controller.dev, controller.fn, reg_read(NVME_REG_VS) >> 16, (reg_read(NVME_REG_VS) >> 8) & 0xff, depth);
-    }
+    verbosef("[NVMe] controller at 00:%02x.%u, v%lu.%lu, %u queue entries\n", controller.dev, controller.fn, reg_read(NVME_REG_VS) >> 16, (reg_read(NVME_REG_VS) >> 8) & 0xff, depth);
 
     struct nvme_command cmd = { .opcode = NVME_ADM_CREATE_CQ, .prp1 = (uint64_t)io_cq, .cdw10 = ((depth - 1) << 16) | 1, .cdw11 = 1 };
     err = submit(&admin, &cmd);

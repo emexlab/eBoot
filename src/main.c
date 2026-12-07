@@ -69,8 +69,6 @@ extern unsigned short gui_line, gui_column;
 void gui_putc(int c);
 #endif /* !__SecureROM__ */
 
-EBOOT_EXPORT int verbose = __SecureROM__;
-
 #if __eBoot__ || __eBEC__
 
 static uint8_t logo_storage[LOGO_STORAGE_SIZE];
@@ -503,10 +501,7 @@ static int recovery_command(const char *command,
                             size_t reply_cap,
                             void *opaque)
 {
-    if(verbose)
-    {
-        printf("[%T] command='%s', size=%llu\n", command, (unsigned long long)size);
-    }
+    verbosef("[%T] command='%s', size=%llu\n", command, (unsigned long long)size);
 
     if(strncmp(command, "boot-args", 9) == 0 && (command[9] == ' ' || command[9] == '\0'))
     {
@@ -541,10 +536,7 @@ static int recovery_command(const char *command,
         memset(ctx->info->cmdline, 0, sizeof(ctx->info->cmdline));
         memcpy(ctx->info->cmdline, args, args_len);
 
-        if(verbose)
-        {
-            printf("[%T] boot-args: '%s'\n", ctx->info->cmdline);
-        }
+        verbosef("[%T] boot-args: '%s'\n", ctx->info->cmdline);
 
         return 0;
     }
@@ -564,11 +556,7 @@ static int recovery_command(const char *command,
             printf("[%T] logo rejected: %s\n", img4_error(err));
             return -1;
         }
-
-        if(verbose)
-        {
-            printf("[%T] logo signature valid\n");
-        }
+        verbosef("[%T] logo signature valid\n");
 
         const char *why = draw_logo(image.data, image.size);
         if(why != NULL)
@@ -576,11 +564,7 @@ static int recovery_command(const char *command,
             printf("[%T] logo error: %s\n", why);
             return -1;
         }
-
-        if(verbose)
-        {
-            printf("[%T] logo displayed\n");
-        }
+        verbosef("[%T] logo displayed\n");
         return 0;
     }
     else if(strcmp(command, "boot-manifest") == 0)
@@ -602,10 +586,7 @@ static int recovery_command(const char *command,
 
         memcpy(ctx->einfo->install_im4m_digest, image.data, 64);
         ctx->einfo->im4m_flags |= EBOOT_IM4M_INSTALL;
-        if(verbose)
-        {
-            printf("[%T] install manifest authorized\n");
-        }
+        verbosef("[%T] install manifest authorized\n");
 
         return 0;
     }
@@ -626,11 +607,8 @@ static int recovery_command(const char *command,
             return -1;
         }
 
-         if(verbose)
-        {
-            printf("[%T] kernelcache signature valid\n");
-            printf("[%T] relocating kernelcache\n");
-        }
+        verbosef("[%T] kernelcache signature valid\n");
+        verbosef("[%T] relocating kernelcache\n");
 
         elf_image_t kernel_img;
         const char *missing_sym = 0;
@@ -652,12 +630,9 @@ static int recovery_command(const char *command,
             return -1;
         }
 
-        if(verbose)
-        {
-            printf("[%T] kernel base: 0x%llx\n", (unsigned long long)kernel_img.base);
-            printf("[%T] kernel entry: 0x%llx\n", (unsigned long long)kernel_img.entry);
-            printf("[%T] kernel span: 0x%llx\n", (unsigned long long)kernel_img.span);
-        }
+        verbosef("[%T] kernel base: 0x%llx\n", (unsigned long long)kernel_img.base);
+        verbosef("[%T] kernel entry: 0x%llx\n", (unsigned long long)kernel_img.entry);
+        verbosef("[%T] kernel span: 0x%llx\n", (unsigned long long)kernel_img.span);
 
         elf_symtab_add_image(ctx->symtab, &kernel_img);
 
@@ -666,16 +641,10 @@ static int recovery_command(const char *command,
 
         if(ctx->ramdisk_size != 0)
         {
-            if(verbose)
-            {
-                printf("[%T] passing ramdisk at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
-            }
+            verbosef("[%T] passing ramdisk at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
         }
     
-        if(verbose)
-        {
-            printf("[%T] booting kernelcache at %p\n", (void *)(uintptr_t)kernel_img.entry);
-        }
+        verbosef("[%T] booting kernelcache at %p\n", (void *)(uintptr_t)kernel_img.entry);
         img4_handoff(ctx->einfo, &image, true);
         udc_detach();
         fw_jump(kernel_img.entry, ctx->info, ctx->einfo);
@@ -709,10 +678,7 @@ static int recovery_command(const char *command,
             return -1;
         }
 
-        if(verbose)
-        {
-            printf("[%T] ramdisk signature valid\n");
-        }
+        verbosef("[%T] ramdisk signature valid\n");
 
         memmove((void *)(uintptr_t)ramdisk_base, image.data, image.size);
 
@@ -720,10 +686,7 @@ static int recovery_command(const char *command,
         ctx->ramdisk_size = image.size;
         ctx->mem_limit = ramdisk_base;
 
-        if(verbose)
-        {
-            printf("[%T] ramdisk loaded at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
-        }
+        verbosef("[%T] ramdisk loaded at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
         return 0;
     }
     else if(strncmp(command, "getenv", 6) == 0 && (command[6] == ' ' || command[6] == '\0'))
@@ -848,16 +811,13 @@ void eboot_main(struct e64_boot_info *info,
     memcpy(img4_this_device.nonce_hash, eboot_info->img4_nonce_hash, IMG4_NONCE_HASH_SIZE);
     memcpy(img4_this_device.im4m_digest, eboot_info->im4m_digest, IMG4_DIGEST_SIZE);
 
-    verbose = eboot_info->verbose;
+    verbose_set(eboot_info->verbose);
     bool success = screen_init(info);
     if(success)
     {
         put_set(screen_putc);
     }
-    if(verbose)
-    {
-        printf("%s (%s)\n", EBOOT_BUILD_TAG, EBOOT_BUILD_STYLE);
-    }
+    verbosef("%s (%s)\n", EBOOT_BUILD_TAG, EBOOT_BUILD_STYLE);
 
     void _start(void);
     extern const char __dynsym_start[] __attribute__((visibility("hidden")));
@@ -917,10 +877,8 @@ void eboot_main(struct e64_boot_info *info,
     struct img4_image logo_image;
     struct img4_image kernelcache_image;
 
-    if(verbose)
-    {
-        printf("[%T] loading img4 payloads\n");
-    }
+
+    verbosef("[%T] loading img4 payloads\n");
     if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_LOGO_PATH, EBOOT_LOADER_IMAGE_LOGO_TYPE, &logo_image, true) != IMG4_OK ||
        loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_KCACHE_PATH, EBOOT_LOADER_IMAGE_KCACHE_TYPE, &kernelcache_image, true) != IMG4_OK)
     {
@@ -928,16 +886,10 @@ void eboot_main(struct e64_boot_info *info,
     }
 
     /* acting uppon loaded images */
-    if(verbose)
-    {
-        printf("[%T] setting up img4 payloads\n");
-    }
+    verbosef("[%T] setting up img4 payloads\n");
     if(success)
     {
-        if(verbose)
-        {
-            printf("[%T] showing logo\n");
-        }
+        verbosef("[%T] showing logo\n");
         const char *why = draw_logo(logo_image.data, logo_image.size);
         if(why != 0)
         {
@@ -946,10 +898,7 @@ void eboot_main(struct e64_boot_info *info,
         }
     }
 
-    if(verbose)
-    {
-        printf("[%T] relocating kernelcache\n");
-    }
+    verbosef("[%T] relocating kernelcache\n");
 
     uint64_t kernel_cursor = kernel_load_base;
     elf_image_t kernel_img;
@@ -962,10 +911,7 @@ void eboot_main(struct e64_boot_info *info,
     }
     elf_symtab_add_image(&symtab, &kernel_img);
 
-    if(verbose)
-    {
-        printf("[%T] jumping to kernelcache entry\n");
-    }
+    verbosef("[%T] jumping to kernelcache entry\n");
     img4_handoff(eboot_info, &kernelcache_image, false);
     fw_jump(kernel_img.entry, info, eboot_info);
 
@@ -990,11 +936,8 @@ void eboot_main(struct e64_boot_info *info,
     uint64_t upload_capacity = recovery_buffer_end - recovery_buffer_base;
     struct recovery_context ctx = { .info = info, .einfo = eboot_info, .symtab = &symtab, .load_cursor = kernel_load_base, .mem_limit = recovery_buffer_base };
 
-    if(verbose)
-    {
-        printf("[%T] kernel load base: 0x%llx\n", (unsigned long long)ctx.load_cursor);
-        printf("[%T] upload buffer: 0x%llx\n", (unsigned long long)recovery_buffer_base);
-    }
+    verbosef("[%T] kernel load base: 0x%llx\n", (unsigned long long)ctx.load_cursor);
+    verbosef("[%T] upload buffer: 0x%llx\n", (unsigned long long)recovery_buffer_base);
 
     udc_recovery_run(recovery_buffer_base, upload_capacity, recovery_command, &ctx);
 #endif /* __eBoot__ */
@@ -1167,12 +1110,9 @@ void llb_main(struct e64_boot_info *info,
         put_set(gui_putc);
     }
 
-    verbose = eboot_info->verbose;
-    if(verbose)
-    {
-        printf("%T (%s)\n", EBOOT_BUILD_TAG);
-        printf("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
-    }
+    verbose_set(eboot_info->verbose);
+    verbosef("%T (%s)\n", EBOOT_BUILD_TAG);
+    verbosef("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
 
     /* for the eBoot stage */
     struct img4_image eboot_image;
@@ -1194,26 +1134,17 @@ void llb_main(struct e64_boot_info *info,
         goto fail;
     }
 
-    if(verbose)
-    {
-        printf("[%T] loading eBoot img4 payload\n");
-    }
+    verbosef("[%T] loading eBoot img4 payload\n");
 
     if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE, &eboot_image, true) != IMG4_OK)
     {
         goto fail;
     }
 
-    if(verbose)
-    {
-        printf("[%T] jumping to eBoot entry\n");
-    }
+    verbosef("[%T] jumping to eBoot entry\n");
 
 #elif __eBSS__
-    if(verbose)
-    {
-        printf("[%T] going back into download mode\n");
-    }
+    verbosef("[%T] going back into download mode\n");
 
     /* DFU download mode */
     for(;;)
@@ -1234,10 +1165,7 @@ void llb_main(struct e64_boot_info *info,
             continue;
         }
 
-        if(verbose)
-        {
-            printf("[%T] jumping to eBEC entry\n");
-        }
+        verbosef("[%T] jumping to eBEC entry\n");
 
         break;
     }
@@ -1357,6 +1285,7 @@ void securerom_main(void)
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
     put_set(uart_putc);
     put_tlabel_set(__libc_tlabel__);
+    verbose_set(true);  /* SecureROM shall be loud in UART */
 
     printf("%s\n", SECUREROM_BUILD_BANNER);
     printf("%s\n", SECUREROM_BUILD_STYLE);
