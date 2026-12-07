@@ -1,4 +1,4 @@
-# ToDo
+# eBoot
 
 ## Introduction
 eBoot is a bootloader inspired by Apple's iBoot using the same images and conventions iBoot does, just that this is completely open source and accessible and transparent unlike iBoot. eBoot is specifically made to run on emex64 as of now, since this is the CPU architecture we obviously are pushing, because we made that one.
