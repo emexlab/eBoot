@@ -48,7 +48,7 @@ bool loader_open_disk(uint64_t boot_device,
     err = disk_open(disk, boot_device, boot_port);
     if(err != DISK_OK)
     {
-        verbosef(err == DISK_ERR_KIND ? "[%T] %T reads NVMe, SATA and USB disks only\n" : "[%T] the boot disk is not there\n");
+        verbosef(err == DISK_ERR_KIND ? "[" __target_label__ "] " __target_label__ " reads NVMe, SATA and USB disks only\n" : "[" __target_label__ "] the boot disk is not there\n");
         return false;
     }
 
@@ -70,7 +70,7 @@ bool loader_open_volume(struct disk *disk,
     err = universal_fs_mount_at(boot_volume, disk_read, disk, partition_lba);
     if(err != UNIVERSAL_FS_OK)
     {
-        verbosef("[%T] the ESP has no FAT file system\n");
+        verbosef("[" __target_label__ "] the ESP has no FAT file system\n");
         return false;
     }
 
@@ -106,7 +106,7 @@ int loader_load_img4(struct universal_fs_volume *boot_volume,
     uint64_t end = fb_base > at ? fb_base : fw_ram_end();
     if(end <= at)
     {
-        printf("[%T] there is no memory to load img4 at '%s'\n", path);
+        printf("[" __target_label__ "] there is no memory to load img4 at '%s'\n", path);
         return IMG4_ERR_FORMAT;
     }
 
@@ -119,11 +119,11 @@ int loader_load_img4(struct universal_fs_volume *boot_volume,
         {
             if(err == UNIVERSAL_FS_ERR_NOT_FOUND)
             {
-                verbosef("[%T] no '%s' on the ESP\n");
+                verbosef("[" __target_label__ "] no '%s' on the ESP\n");
             }
             else
             {
-                verbosef("[%T] '%s' could not be read\n");
+                verbosef("[" __target_label__ "] '%s' could not be read\n");
             }
         }
         return IMG4_ERR_FORMAT;
@@ -132,12 +132,12 @@ int loader_load_img4(struct universal_fs_volume *boot_volume,
     err = img4_verify((const uint8_t *)at, size, type, &img4_root_master, &img4_this_device, image, verify_digest);
     if(err != IMG4_OK)
     {
-        printf("[%T] '%s' %s, not showing it\n", path, img4_error(err));
+        printf("[" __target_label__ "] '%s' %s, not showing it\n", path, img4_error(err));
         return IMG4_ERR_FORMAT;
     }
 
     img4_load_cursor = (at + size + 0x1FFF) & ~0x1FFFUL;
-    verbosef("[%T] loaded '%s' (codesignature valid) at %p - %p\n", path, at, at + size);
+    verbosef("[" __target_label__ "] loaded '%s' (codesignature valid) at %p - %p\n", path, at, at + size);
 
     return err;
 }

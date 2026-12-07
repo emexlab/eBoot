@@ -516,7 +516,7 @@ bool udc_dfu_run(uint64_t load_addr,
 {
     if(max_size <= 0x2000 || max_size > UINT64_MAX - load_addr)
     {
-        printf("[%T] UDC DFU: insufficient memory window\n");
+        printf("[" __target_label__ "] UDC DFU: insufficient memory window\n");
         return false;
     }
 
@@ -529,7 +529,7 @@ bool udc_dfu_run(uint64_t load_addr,
     udc_write(UDC_REG_CTRL, UDC_CTRL_RUN);
 
     /* hello irecovery, it is me! */
-    verbosef("[%T] waiting for USB DFU host (VID=0x05AC PID=0x1227 ECID=0x%llx)\n", (unsigned long long)img4_this_device.ecid);
+    verbosef("[" __target_label__ "] waiting for USB DFU host (VID=0x05AC PID=0x1227 ECID=0x%llx)\n", (unsigned long long)img4_this_device.ecid);
 
     for(;;)
     {
@@ -561,7 +561,7 @@ bool udc_dfu_run(uint64_t load_addr,
                 }
             }
 
-            verbosef("[%T] DFU download complete (%llu bytes, img4=%zu bytes)\n", (unsigned long long)dfu.offset, img4_len);
+            verbosef("[" __target_label__ "] DFU download complete (%llu bytes, img4=%zu bytes)\n", (unsigned long long)dfu.offset, img4_len);
             udc_detach();
 
             /* shift payload down over ep0_dma_buf so caller sees it right at load_addr */
@@ -640,7 +640,7 @@ static void recovery_bulk_done(void)
         recovery.failed = true;
         recovery.size = 0;
         udc_write(UDC_REG_EP_CTRL(RECOVERY_EP), 0);
-        printf("[%T] recovery upload exceeded its memory window\n");
+        printf("[" __target_label__ "] recovery upload exceeded its memory window\n");
         return;
     }
 
@@ -751,11 +751,11 @@ static void recovery_setup(uint64_t setup)
         int rc = 0;
         if(recovery_equal(cmd, "help"))
         {
-            printf("[%T] idk yet\n");
+            printf("[" __target_label__ "] idk yet\n");
         }
         else if(recovery_equal(cmd, "status"))
         {
-            printf("[%T] upload: %zu bytes, failed=%d\n", recovery.size, (int)recovery.failed);
+            printf("[" __target_label__ "] upload: %zu bytes, failed=%d\n", recovery.size, (int)recovery.failed);
         }
         else if(recovery.failed || !recovery.command)
         {
@@ -771,7 +771,7 @@ static void recovery_setup(uint64_t setup)
 
         if(rc < 0 || rc > 1)
         {
-            printf("[%T] recovery command rejected\n");
+            printf("[" __target_label__ "] recovery command rejected\n");
             ep0_stall();
         }
         else
@@ -909,7 +909,7 @@ bool udc_recovery_run(uint64_t load_addr,
     udc_init();
     recovery_reset();
     udc_write(UDC_REG_CTRL, UDC_CTRL_RUN);
-    verbosef("[%T] USB recovery mode ready (PID=0x1281)\n");
+    verbosef("[" __target_label__ "] USB recovery mode ready (PID=0x1281)\n");
 
     while(!recovery.leave)
     {

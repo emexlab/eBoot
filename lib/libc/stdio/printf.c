@@ -25,7 +25,6 @@
 #include <stdio.h>
 #include <stddef.h>
 
-static const char *tlabel = NULL;
 static bool verbose_enabled = false;
 
 static void out_str(const char *s,
@@ -173,16 +172,6 @@ void vprintf(const char *fmt,
                 out_str(s ? s : "(null)", width, left);
                 break;
             }
-            case 'T':
-                if(tlabel)
-                {
-                    out_str(tlabel, width, left);
-                }
-                else
-                {
-                    out_str("(null)", width, left);
-                }
-                break;
             case '%':
                 putc('%');
                 break;
@@ -213,11 +202,6 @@ void verbosef(const char *fmt,
         vprintf(fmt, ap);
         va_end(ap);
     }
-}
-
-void put_tlabel_set(const char *t)
-{
-    tlabel = t;
 }
 
 void verbose_set(bool enabled)

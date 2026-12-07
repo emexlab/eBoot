@@ -40,7 +40,6 @@ __libc_export void vprintf(const char *fmt, va_list ap);
 
 /* special non libc standard features */
 __libc_export void put_set(put_fn fn);
-__libc_export void put_tlabel_set(const char *t);
 __libc_export void verbose_set(bool enabled);
 __libc_export bool verbose_get(void);
 
