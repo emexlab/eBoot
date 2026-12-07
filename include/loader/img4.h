@@ -23,6 +23,7 @@
 #ifndef EBOOT_LOADER_IMG4_H
 #define EBOOT_LOADER_IMG4_H
 
+#include <stdbool.h>
 #include <config.h>
 #include <export.h>
 #include <loader/x509.h>
@@ -75,6 +76,7 @@ struct img4_device {
     uint64_t ecid;
     uint8_t nonce_hash[IMG4_NONCE_HASH_SIZE];
     uint64_t epoch;
+    uint8_t im4m_digest[IMG4_DIGEST_SIZE];
 };
 
 extern struct img4_device img4_this_device;
@@ -95,8 +97,7 @@ struct img4_image {
 EBOOT_EXPORT extern struct img4_root img4_root_master;
 #endif /* __eBootSource__ */
 
-EBOOT_EXPORT int img4_supply_im4m_digest(uint8_t *im4m_digest);
-EBOOT_EXPORT int img4_verify(const uint8_t *file, size_t size, const char *type, const struct img4_root *root, const struct img4_device *device, struct img4_image *image);
+EBOOT_EXPORT int img4_verify(const uint8_t *file, size_t size, const char *type, const struct img4_root *root, const struct img4_device *device, struct img4_image *image, bool verify_digest);
 EBOOT_EXPORT const char *img4_error(int error);
 
 /* does what the name suggests */

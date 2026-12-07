@@ -88,7 +88,8 @@ bool loader_open_volume(struct disk *disk,
 int loader_load_img4(struct universal_fs_volume *boot_volume,
                      const char *path,
                      const char *type,
-                     struct img4_image *image)
+                     struct img4_image *image,
+                     bool verify_digest)
 {
     if(boot_volume == NULL)
     {
@@ -136,7 +137,7 @@ int loader_load_img4(struct universal_fs_volume *boot_volume,
         return IMG4_ERR_FORMAT;
     }
 
-    err = img4_verify((const uint8_t *)at, size, type, &img4_root_master, &img4_this_device, image);
+    err = img4_verify((const uint8_t *)at, size, type, &img4_root_master, &img4_this_device, image, verify_digest);
     if(err != IMG4_OK)
     {
         printf("[%T] '%s' %s, not showing it\n", path, img4_error(err));

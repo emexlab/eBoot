@@ -683,7 +683,7 @@ static int verify_with(const char *folder,
         return 1;
     }
     struct img4_root key = { root.cert.public_key, root.cert.subject, root.cert.subject_size };
-    int result = img4_verify(file, size, type, &key, device, image);
+    int result = img4_verify(file, size, type, &key, device, image, false);
     free(root.der);
     return result;
 }

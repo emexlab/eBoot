@@ -557,7 +557,7 @@ static int recovery_command(const char *command,
         }
 
         struct img4_image image;
-        int err = img4_verify(upload, size, "logo", &img4_root_master, &img4_this_device, &image);
+        int err = img4_verify(upload, size, "logo", &img4_root_master, &img4_this_device, &image, true);
 
         if(err != IMG4_OK)
         {
@@ -594,7 +594,7 @@ static int recovery_command(const char *command,
 
         ctx->einfo->im4m_flags &= ~EBOOT_IM4M_INSTALL;
         memset(ctx->einfo->install_im4m_digest, 0, 64);
-        if(!upload || !size || img4_verify(upload, size, "bman", &img4_root_master, &img4_this_device, &image) != IMG4_OK || image.size != 64 || image.kbag_count != 0)
+        if(!upload || !size || img4_verify(upload, size, "bman", &img4_root_master, &img4_this_device, &image, true) != IMG4_OK || image.size != 64 || image.kbag_count != 0)
         {
             printf("[%T] install manifest authorization rejected\n");
             return -1;
@@ -619,7 +619,7 @@ static int recovery_command(const char *command,
         }
 
         struct img4_image image;
-        int err = img4_verify(upload, size, EBOOT_LOADER_IMAGE_RESTOREKCACHE_TYPE, &img4_root_master, &img4_this_device, &image);
+        int err = img4_verify(upload, size, EBOOT_LOADER_IMAGE_RESTOREKCACHE_TYPE, &img4_root_master, &img4_this_device, &image, true);
         if(err != IMG4_OK)
         {
             printf("[%T] kernelcache rejected: %s\n", img4_error(err));
@@ -692,7 +692,7 @@ static int recovery_command(const char *command,
         }
 
         struct img4_image image;
-        int err = img4_verify(upload, size, "rdsk", &img4_root_master, &img4_this_device, &image);
+        int err = img4_verify(upload, size, "rdsk", &img4_root_master, &img4_this_device, &image, true);
         if(err != IMG4_OK)
         {
             printf("[%T] ramdisk rejected: %s\n", img4_error(err));
@@ -846,7 +846,7 @@ void eboot_main(struct e64_boot_info *info,
     }
 
     memcpy(img4_this_device.nonce_hash, eboot_info->img4_nonce_hash, IMG4_NONCE_HASH_SIZE);
-    img4_supply_im4m_digest(eboot_info->im4m_digest);
+    memcpy(img4_this_device.im4m_digest, eboot_info->im4m_digest, IMG4_DIGEST_SIZE);
 
     verbose = eboot_info->verbose;
     bool success = screen_init(info);
@@ -921,8 +921,8 @@ void eboot_main(struct e64_boot_info *info,
     {
         printf("[%T] loading img4 payloads\n");
     }
-    if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_LOGO_PATH, EBOOT_LOADER_IMAGE_LOGO_TYPE, &logo_image) != IMG4_OK ||
-       loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_KCACHE_PATH, EBOOT_LOADER_IMAGE_KCACHE_TYPE, &kernelcache_image) != IMG4_OK)
+    if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_LOGO_PATH, EBOOT_LOADER_IMAGE_LOGO_TYPE, &logo_image, true) != IMG4_OK ||
+       loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_KCACHE_PATH, EBOOT_LOADER_IMAGE_KCACHE_TYPE, &kernelcache_image, true) != IMG4_OK)
     {
         goto fail;
     }
@@ -1148,7 +1148,7 @@ void llb_main(struct e64_boot_info *info,
     }
 
     memcpy(img4_this_device.nonce_hash, eboot_info->img4_nonce_hash, IMG4_NONCE_HASH_SIZE);
-    img4_supply_im4m_digest(eboot_info->im4m_digest);
+    memcpy(img4_this_device.im4m_digest, eboot_info->im4m_digest, IMG4_DIGEST_SIZE);
 
     uint64_t dram_base = 0;
     uint64_t dram_size = 0;
@@ -1199,7 +1199,7 @@ void llb_main(struct e64_boot_info *info,
         printf("[%T] loading eBoot img4 payload\n");
     }
 
-    if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE,  &eboot_image) != IMG4_OK)
+    if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE, &eboot_image, true) != IMG4_OK)
     {
         goto fail;
     }
@@ -1227,7 +1227,7 @@ void llb_main(struct e64_boot_info *info,
             continue;
         }
 
-        int err = img4_verify((const uint8_t *)dfu_load, dfu_size, EBOOT_LOADER_IMAGE_EBEC_TYPE, &img4_root_master, &img4_this_device, &eboot_image);
+        int err = img4_verify((const uint8_t *)dfu_load, dfu_size, EBOOT_LOADER_IMAGE_EBEC_TYPE, &img4_root_master, &img4_this_device, &eboot_image, true);
         if(err != IMG4_OK)
         {
             printf("[%T] DFU eBEC signature invalid: %s\n", img4_error(err));
@@ -1416,7 +1416,7 @@ void securerom_main(void)
             struct universal_fs_volume boot_volume;
             struct img4_image llb_image;
             if(!loader_open_volume(&disk, d->target.partitions[i].lba, &boot_volume) ||
-               loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_LLB_PATH, EBOOT_LOADER_IMAGE_LLB_TYPE, &llb_image) != IMG4_OK)
+               loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_LLB_PATH, EBOOT_LOADER_IMAGE_LLB_TYPE, &llb_image, false) != IMG4_OK)
             {
                 continue;
             }
@@ -1449,7 +1449,7 @@ void securerom_main(void)
         }
 
         struct img4_image ebss_image;
-        int err = img4_verify((const uint8_t *)load, dfu_size, EBOOT_LOADER_IMAGE_EBSS_TYPE, &img4_root_master, &img4_this_device, &ebss_image);
+        int err = img4_verify((const uint8_t *)load, dfu_size, EBOOT_LOADER_IMAGE_EBSS_TYPE, &img4_root_master, &img4_this_device, &ebss_image, false);
         if(err != IMG4_OK)
         {
             printf("[%T] DFU eBSS signature invalid: %s\n", img4_error(err));
