@@ -25,6 +25,7 @@
 
 #include <stddef.h>
 #include <stdarg.h>
+#include <stdbool.h>
 #include <sys/cdefs.h>
 
 typedef void (*put_fn)(int c);
@@ -34,10 +35,13 @@ __libc_export void puts(const char *s);
 
 /* TODO: shall return int, am aware */
 __libc_export void printf(const char *fmt, ...);
+__libc_export void verbosef(const char *fmt, ...);
 __libc_export void vprintf(const char *fmt, va_list ap);
 
 /* special non libc standard features */
 __libc_export void put_set(put_fn fn);
 __libc_export void put_tlabel_set(const char *t);
+__libc_export void verbose_set(bool enabled);
+__libc_export bool verbose_get(void);
 
 #endif /* __STDIO_H */

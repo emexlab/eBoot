@@ -26,6 +26,7 @@
 #include <stddef.h>
 
 static const char *tlabel = NULL;
+static bool verbose_enabled = false;
 
 static void out_str(const char *s,
                     int width,
@@ -202,7 +203,29 @@ void printf(const char *fmt,
     va_end(ap);
 }
 
+void verbosef(const char *fmt,
+              ...)
+{
+    if(verbose_enabled)
+    {
+        va_list ap;
+        va_start(ap, fmt);
+        vprintf(fmt, ap);
+        va_end(ap);
+    }
+}
+
 void put_tlabel_set(const char *t)
 {
     tlabel = t;
+}
+
+void verbose_set(bool enabled)
+{
+    verbose_enabled = enabled;
+}
+
+bool verbose_get(void)
+{
+    return verbose_enabled;
 }
