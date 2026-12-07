@@ -942,7 +942,7 @@ void eboot_main(struct e64_boot_info *info,
         if(why != 0)
         {
             printf("[%T] failed to show logo: '%s'\n", why);
-            return;
+            goto fail;
         }
     }
 
