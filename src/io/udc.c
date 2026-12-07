@@ -3,7 +3,7 @@
  *
  * Copyright (C) 2026 emexlab
  *
- * This file is part of emexOS.
+ * This file is part of eBoot.
  *
  * Licensed under the emexLabs Public Source License, version 1.2
  * (EPSL 1.2).
