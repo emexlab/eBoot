@@ -871,7 +871,7 @@ void eboot_main(struct e64_boot_info *info,
         goto fail;
     }
 
-    *loader_get_cursor_ptr() = boot_buffer_base;
+    loader_set_cursor(boot_buffer_base);
 
     /* now we load the images first, they must all be valid */
     struct img4_image logo_image;
@@ -1119,7 +1119,7 @@ void llb_main(struct e64_boot_info *info,
 
 #if __LLB__
     /* first override the base with dram_base */
-    *loader_get_cursor_ptr() = dram_base;
+    loader_set_cursor(dram_base);
 
     /* first open the boot disk */
     static struct disk boot_disk;
@@ -1319,7 +1319,7 @@ void securerom_main(void)
     uintptr_t load = ((uint64_t)__bss_end + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
 
     /* before doing anything we place the loader at our beloved address */
-    *loader_get_cursor_ptr() = load;
+    loader_set_cursor(load);
 
     /* trying to boot from each block device */
     uint64_t blkc = blk_count();

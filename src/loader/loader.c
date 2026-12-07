@@ -142,7 +142,12 @@ int loader_load_img4(struct universal_fs_volume *boot_volume,
     return err;
 }
 
-uint64_t *loader_get_cursor_ptr(void)
+uint64_t loader_get_cursor(void)
 {
-    return &img4_load_cursor;
+    return img4_load_cursor;
+}
+
+void loader_set_cursor(uint64_t pos)
+{
+    img4_load_cursor = pos;
 }
