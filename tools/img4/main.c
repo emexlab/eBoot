@@ -1238,6 +1238,7 @@ static int parse_kbag_arg(const char *s,
 }
 
 #include "tss.h"
+#include "epsw.h"
 
 int main(int argc, char **argv)
 {
@@ -1337,6 +1338,10 @@ int main(int argc, char **argv)
     {
         result = tss_serve(argv[argi + 1], argv[argi + 2], argv[argi + 3]);
     }
+    else if((rem == 8 || rem == 9) && strcmp(argv[argi], "epsw") == 0 && kbag_count == 0)
+    {
+        result = epsw_create(argv[argi + 1], argv[argi + 2], argv[argi + 3], argv[argi + 4], argv[argi + 5], argv[argi + 6], argv[argi + 7], rem == 9 ? argv[argi + 8] : NULL);
+    }
     else
     {
         fprintf(stderr,
@@ -1350,7 +1355,8 @@ int main(int argc, char **argv)
                 "       img4 register <database> <build> <epsw>\n"
                 "       img4 enable <database> <build>\n"
                 "       img4 disable <database> <build>\n"
-                "       img4 serve <keys> <database> <port>\n");
+                "       img4 serve <keys> <database> <port>\n"
+                "       img4 epsw <root> <os> <product> <version> <build> <device> <output> [system.im4p]\n");
     }
 
     crypto_wipe(kbags, sizeof(kbags));

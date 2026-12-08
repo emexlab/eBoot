@@ -174,7 +174,7 @@ execute_process(
     COMMAND "${CMAKE_COMMAND}" -E env
             PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1
             "${HOST_PKG_CONFIG}" --cflags
-            libmicrohttpd libplist-2.0 libzip
+            libmicrohttpd libplist-2.0 libzip libcrypto
     OUTPUT_VARIABLE IMG4_CFLAGS
     OUTPUT_STRIP_TRAILING_WHITESPACE
     COMMAND_ERROR_IS_FATAL ANY
@@ -184,7 +184,7 @@ execute_process(
     COMMAND "${CMAKE_COMMAND}" -E env
             PKG_CONFIG_ALLOW_SYSTEM_LIBS=1
             "${HOST_PKG_CONFIG}" --libs
-            libmicrohttpd libplist-2.0 libzip
+            libmicrohttpd libplist-2.0 libzip libcrypto
     OUTPUT_VARIABLE IMG4_LIBS
     OUTPUT_STRIP_TRAILING_WHITESPACE
     COMMAND_ERROR_IS_FATAL ANY
