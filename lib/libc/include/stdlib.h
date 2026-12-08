@@ -24,11 +24,13 @@
 #define __STDLIB_H
 
 #include <stddef.h>
+#include <stdint.h>
 #include <sys/cdefs.h>
 
 [[noreturn]] __libc_export void abort(void);
 
-__libc_export void malloc_init(void);
+/* heap mrrrrppp =3c */
+__libc_export void malloc_init(uintptr_t start, size_t size);
 __libc_export void *malloc(size_t size);
 __libc_export void *calloc(size_t nmemb, size_t size);
 __libc_export void *realloc(void *ptr, size_t size);
