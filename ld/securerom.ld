@@ -74,5 +74,11 @@ SECTIONS
     ASSERT(__data_start >= ORIGIN(SRAM), ".data starts before SRAM")
     ASSERT(__bss_end <= ORIGIN(SRAM) + LENGTH(SRAM), "SecureROM SRAM sections exceed 4 MiB")
 
+    /* ATTENTION YOU CANNOT USE HEAP YET, DO NOT USE THIS MEMORY UNTIL ALL APIS USE HEAP MEMORY */
+    _heap_start = .;
+    . = ORIGIN(SRAM) + LENGTH(SRAM) - 0x4000;
+    _heap_end = .;
+    ASSERT(_heap_end >= _heap_start + 0x1000, "SecureROM SRAM exhausted by .data/.bss")
+
     /DISCARD/ : { *(.comment) *(.note.GNU-stack) *(.llvm_addrsig) }
 }

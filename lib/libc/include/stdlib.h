@@ -24,7 +24,14 @@
 #define __STDLIB_H
 
 #include <stddef.h>
+#include <sys/cdefs.h>
 
-[[noreturn]] void abort(void);
+[[noreturn]] __libc_export void abort(void);
+
+__libc_export void malloc_init(void);
+__libc_export void *malloc(size_t size);
+__libc_export void *calloc(size_t nmemb, size_t size);
+__libc_export void *realloc(void *ptr, size_t size);
+__libc_export void free(void *ptr);
 
 #endif /* __STDLIB_H */
