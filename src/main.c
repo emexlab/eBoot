@@ -1279,6 +1279,13 @@ void securerom_main(void)
     /* before doing anything we place the loader at our beloved address */
     loader_set_cursor(load);
 
+    /* initializing installed boot personalization */
+    uint8_t nonce[NVRAM_NONCE_BYTES];
+    uint8_t hash[IMG4_NONCE_HASH_SIZE];
+    nvram_read_nonce(nonce);
+    shake256(hash, sizeof(hash), nonce, sizeof(nonce));
+    memcpy(img4_this_device.nonce_hash, hash, sizeof(hash));
+
     /* trying to boot from each block device */
     uint64_t blkc = blk_count();
     for(uint64_t i = 0; i < blkc; i++)
@@ -1316,9 +1323,7 @@ void securerom_main(void)
     /* ouweeeeee */
     printf("[" __target_label__ "] no bootable disk found, fallback into DFU download mode\n");
 
-    /* initializing IMG4 personalization =3 */
-    uint8_t nonce[NVRAM_NONCE_BYTES];
-    uint8_t hash[IMG4_NONCE_HASH_SIZE];
+    /* initializing DFU personalization =3 */
     nvram_generate_nonce();
     nvram_read_nonce(nonce);
     shake256(hash, sizeof(hash), nonce, sizeof(nonce));
