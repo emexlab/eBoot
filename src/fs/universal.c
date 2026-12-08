@@ -80,19 +80,17 @@ int universal_fs_size(struct universal_fs_volume *volume,
     }
 }
 
-
 int universal_fs_load(struct universal_fs_volume *volume,
                       const char *path,
-                      void *buffer,
-                      uint64_t room,
+                      void **buffer,
                       uint64_t *size)
 {
     switch(volume->type)
     {
         case kUniversalFSTypeEXT4:
-            return ext4_load(&volume->ext4, path, buffer, room, size);
+            return ext4_load(&volume->ext4, path, buffer, size);
         case kUniversalFSTypeFAT:
-            return fat_load(&volume->fat, path, buffer, room, size);
+            return fat_load(&volume->fat, path, buffer, size);
         default:
             return UNIVERSAL_FS_ERR_NO_VOLUME;
     }

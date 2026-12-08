@@ -25,6 +25,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdbool.h>
 #include <sys/cdefs.h>
 
 [[noreturn]] __libc_export void abort(void);
@@ -36,5 +37,7 @@ __libc_export void *malloc(size_t size);
 __libc_export void *calloc(size_t nmemb, size_t size);
 __libc_export void *realloc(void *ptr, size_t size);
 __libc_export void free(void *ptr);
+__libc_export void *memalign(size_t alignment, size_t size);
+__libc_export size_t malloc_max_aligned(size_t alignment);
 
 #endif /* __STDLIB_H */

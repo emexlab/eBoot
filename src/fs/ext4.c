@@ -21,6 +21,7 @@
  */
 
 #include <fs/ext4.h>
+#include <stdlib.h>
 
 #define SECTOR 512u
 #define MAX_BLOCK 4096u
@@ -517,12 +518,16 @@ int ext4_size(struct ext4_volume *v,
 
 int ext4_load(struct ext4_volume *v,
               const char *path,
-              void *buffer,
-              uint64_t room,
+              void **buffer,
               uint64_t *size)
 {
     struct inode in;
-    uint8_t *out = buffer;
+
+    if(!buffer)
+    {
+        return EXT4_ERR_TOO_LARGE;
+    }
+    *buffer = NULL;
 
     int err = path_find(v, path, &in);
     if(err)
@@ -533,20 +538,35 @@ int ext4_load(struct ext4_volume *v,
     {
         *size = in.size;
     }
-    if(in.size > room || in.size > SIZE_MAX || (!buffer && in.size))
+    if(in.size > SIZE_MAX)
     {
         return EXT4_ERR_TOO_LARGE;
     }
+    if(in.size == 0)
+    {
+        return EXT4_OK;
+    }
+
+    uint8_t *base = malloc((size_t)in.size);
+    if(!base)
+    {
+        return EXT4_ERR_TOO_LARGE;
+    }
+
+    uint8_t *out = base;
     for(uint64_t left = in.size, b = 0; left; b++)
     {
         size_t n = left < v->block_size ? (size_t)left : v->block_size;
         if((err = file_block(v, &in, b, data)))
         {
+            free(base);
             return err;
         }
         copy(out, data, n);
-        out += n; left -= n;
+        out += n;
+        left -= n;
     }
 
+    *buffer = base;
     return EXT4_OK;
 }

@@ -33,7 +33,4 @@ bool loader_open_volume(struct disk *disk, uint64_t partition_lba, struct univer
 
 int loader_load_img4(struct universal_fs_volume *boot_volume, const char *path, const char *type, struct img4_image *image, bool verify_digest);
 
-uint64_t loader_get_cursor(void);
-void loader_set_cursor(uint64_t pos);
-
 #endif /* EBOOT_LOADER_LOADER_H */

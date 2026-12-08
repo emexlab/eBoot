@@ -51,6 +51,7 @@
 #include <boot/header.h>
 #include <crypto/shake256.h>
 #include <boot/boot_args_policy.h>
+#include <stdlib.h>
 
 #define LINE_HEIGHT         16
 #define MARGIN              2
@@ -423,8 +424,8 @@ struct recovery_context {
     struct e64_boot_info *info;
     struct eboot_info *einfo;
     elf_symtab_t *symtab;
-    uint64_t load_cursor;
-    uint64_t mem_limit;
+    void *upload_buf;
+    void *ramdisk_buf;
     uint64_t ramdisk_base;
     uint64_t ramdisk_size;
     uint8_t im4m_digest[IMG4_DIGEST_SIZE];
@@ -591,25 +592,40 @@ static int recovery_command(const char *command,
         verbosef("[" __target_label__ "] kernelcache signature valid\n");
         verbosef("[" __target_label__ "] relocating kernelcache\n");
 
+        size_t arena_cap = malloc_max_aligned(EMEX64_PAGE_SIZE);
+        void *kernel_arena = memalign(EMEX64_PAGE_SIZE, arena_cap);
+        if(kernel_arena == NULL)
+        {
+            printf("[" __target_label__ "] out of memory for kernelcache\n");
+            return -1;
+        }
+
+        uint64_t kernel_load_start = (uint64_t)(uintptr_t)kernel_arena;
+        uint64_t kernel_cursor = kernel_load_start;
+        uint64_t kernel_limit = kernel_load_start + arena_cap;
+
         elf_image_t kernel_img;
         const char *missing_sym = 0;
-
-        uint64_t kernel_load_start = ctx->load_cursor;
-        const char *reloc_err = elfreloc_load_ex(image.data, image.size, &ctx->load_cursor, ctx->mem_limit, ctx->symtab, &kernel_img, &missing_sym);
+        const char *reloc_err = elfreloc_load_ex(image.data, image.size, &kernel_cursor, kernel_limit, ctx->symtab, &kernel_img, &missing_sym);
 
         if(reloc_err != NULL)
         {
+            free(kernel_arena);
             printf("[" __target_label__ "] relocation failed: %s (%s)\n", reloc_err, missing_sym ? missing_sym : "none");
             return -1;
         }
 
         if(kernel_img.span == 0 || kernel_img.base < kernel_load_start ||
-           kernel_img.base >= ctx->mem_limit || kernel_img.span > ctx->mem_limit - kernel_img.base ||
+           kernel_img.base >= kernel_limit || kernel_img.span > kernel_limit - kernel_img.base ||
            kernel_img.entry < kernel_img.base || kernel_img.entry - kernel_img.base >= kernel_img.span)
         {
+            free(kernel_arena);
             printf("[" __target_label__ "] invalid kernel memory layout\n");
             return -1;
         }
+
+        size_t used = (size_t)(kernel_cursor - kernel_load_start);
+        realloc(kernel_arena, used > 0 ? used : EMEX64_PAGE_SIZE);
 
         verbosef("[" __target_label__ "] kernel base: 0x%llx\n", (unsigned long long)kernel_img.base);
         verbosef("[" __target_label__ "] kernel entry: 0x%llx\n", (unsigned long long)kernel_img.entry);
@@ -617,6 +633,8 @@ static int recovery_command(const char *command,
 
         elf_symtab_add_image(ctx->symtab, &kernel_img);
 
+        ctx->info->image_start = kernel_img.base;
+        ctx->info->image_end = kernel_img.base + kernel_img.span;
         ctx->info->ramdisk_base = ctx->ramdisk_base;
         ctx->info->ramdisk_size = ctx->ramdisk_size;
 
@@ -624,9 +642,10 @@ static int recovery_command(const char *command,
         {
             verbosef("[" __target_label__ "] passing ramdisk at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
         }
-    
+
         verbosef("[" __target_label__ "] booting kernelcache at %p\n", (void *)(uintptr_t)kernel_img.entry);
         img4_handoff(ctx->einfo, &image, true);
+        free(ctx->upload_buf);
         udc_detach();
         fw_jump(kernel_img.entry, ctx->info, ctx->einfo);
 
@@ -649,11 +668,7 @@ static int recovery_command(const char *command,
             return -1;
         }
 
-        const uint64_t ramdisk_base = 0x20000000ULL;
-        const uint64_t ramdisk_limit = 0x40000000ULL;
-
-        if(image.size == 0 ||
-           image.size > ramdisk_limit - ramdisk_base)
+        if(image.size == 0 || image.size > SIZE_MAX)
         {
             printf("[" __target_label__ "] invalid ramdisk size\n");
             return -1;
@@ -661,13 +676,25 @@ static int recovery_command(const char *command,
 
         verbosef("[" __target_label__ "] ramdisk signature valid\n");
 
-        memmove((void *)(uintptr_t)ramdisk_base, image.data, image.size);
+        free(ctx->ramdisk_buf);
+        ctx->ramdisk_buf = NULL;
+        ctx->ramdisk_base = 0;
+        ctx->ramdisk_size = 0;
 
-        ctx->ramdisk_base = ramdisk_base;
+        void *rdsk_buf = memalign(EMEX64_PAGE_SIZE, (size_t)image.size);
+        if(rdsk_buf == NULL)
+        {
+            printf("[" __target_label__ "] out of memory for ramdisk (%llu bytes)\n", (unsigned long long)image.size);
+            return -1;
+        }
+
+        memmove(rdsk_buf, image.data, (size_t)image.size);
+
+        ctx->ramdisk_buf = rdsk_buf;
+        ctx->ramdisk_base = (uint64_t)(uintptr_t)rdsk_buf;
         ctx->ramdisk_size = image.size;
-        ctx->mem_limit = ramdisk_base;
 
-        verbosef("[" __target_label__ "] ramdisk loaded at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
+        verbosef("[" __target_label__ "] ramdisk loaded at %p, size=%llu\n", rdsk_buf, (unsigned long long)ctx->ramdisk_size);
         return 0;
     }
     else if(strncmp(command, "getenv", 6) == 0 && (command[6] == ' ' || command[6] == '\0'))
@@ -797,26 +824,24 @@ void eboot_main(struct e64_boot_info *info,
     }
     verbosef("%s (%s)\n", EBOOT_BUILD_TAG, EBOOT_BUILD_STYLE);
 
-    void _start(void);
-    extern const char __dynsym_start[] __attribute__((visibility("hidden")));
-    extern const char __dynsym_end[]   __attribute__((visibility("hidden")));
-    extern const char __dynstr_start[] __attribute__((visibility("hidden")));
-    extern const char __dynstr_end[]   __attribute__((visibility("hidden")));
-
-    elf_image_t eboot_img = {
-        .base         = (uint64_t)(uintptr_t)_start,
-        .span         = (uint64_t)((char *)__eboot_end - (char *)_start),
-        .load_bias    = (uint64_t)(uintptr_t)_start,
-        .entry        = (uint64_t)(uintptr_t)_start,
-        .dynsym       = __dynsym_start,
-        .dynsym_count = (size_t)(__dynsym_end - __dynsym_start) / 24, /* sizeof(Elf64_Sym) */
-        .dynstr       = __dynstr_start,
-        .dynstr_size  = (size_t)(__dynstr_end - __dynstr_start),
-    };
-
     elf_symtab_t symtab;
     elf_symtab_init(&symtab);
-    elf_symtab_add_image(&symtab, &eboot_img);
+
+    uint64_t heap_start = ((uint64_t)(uintptr_t)__eboot_end + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
+    uint64_t ram_end = info->memory_size;
+
+    if(info->fb_base != 0 && info->fb_base > heap_start && info->fb_base < ram_end)
+    {
+        ram_end = info->fb_base;
+    }
+
+    if(ram_end <= heap_start)
+    {
+        printf("[" __target_label__ "] invalid memory layout\n");
+        goto fail;
+    }
+
+    malloc_init((uintptr_t)heap_start, (size_t)(ram_end - heap_start));
 
 #if __eBoot__
     /* first open the boot disk */
@@ -832,29 +857,9 @@ void eboot_main(struct e64_boot_info *info,
         goto fail;
     }
 
-    const uint64_t kernel_load_base = 0x01000000ULL;
-    const uint64_t boot_buffer_base = 0x04000000ULL;
-
-    uint64_t firmware_end = ((uint64_t)__eboot_end + 0x1FFF) & ~0x1FFFULL;
-    uint64_t boot_buffer_end = info->memory_size;
-
-    if(info->fb_base != 0 && info->fb_base < boot_buffer_end)
-    {
-        boot_buffer_end = info->fb_base;
-    }
-
-    if(firmware_end > kernel_load_base || boot_buffer_end <= boot_buffer_base)
-    {
-        printf("[" __target_label__ "] invalid boot memory layout\n");
-        goto fail;
-    }
-
-    loader_set_cursor(boot_buffer_base);
-
     /* now we load the images first, they must all be valid */
     struct img4_image logo_image;
     struct img4_image kernelcache_image;
-
 
     verbosef("[" __target_label__ "] loading img4 payloads\n");
     if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_LOGO_PATH, EBOOT_LOADER_IMAGE_LOGO_TYPE, &logo_image, true) != IMG4_OK ||
@@ -863,7 +868,7 @@ void eboot_main(struct e64_boot_info *info,
         goto fail;
     }
 
-    /* acting uppon loaded images */
+    /* acting upon loaded images */
     verbosef("[" __target_label__ "] setting up img4 payloads\n");
     if(success)
     {
@@ -878,46 +883,58 @@ void eboot_main(struct e64_boot_info *info,
 
     verbosef("[" __target_label__ "] relocating kernelcache\n");
 
-    uint64_t kernel_cursor = kernel_load_base;
-    elf_image_t kernel_img;
-    const char *missing_sym = 0;
-    const char *reloc_err = elfreloc_load_ex(kernelcache_image.data, kernelcache_image.size,  &kernel_cursor, boot_buffer_base, &symtab, &kernel_img, &missing_sym);
-    if(reloc_err != 0)
+    size_t arena_cap = malloc_max_aligned(EMEX64_PAGE_SIZE);
+    void *kernel_arena = memalign(EMEX64_PAGE_SIZE, arena_cap);
+    if(kernel_arena == NULL)
     {
-        printf("[" __target_label__ "] failed to relocate kernelcache: %s (%s)\n", reloc_err, missing_sym);
+        printf("[" __target_label__ "] out of memory for kernelcache\n");
         goto fail;
     }
+
+    uint64_t kernel_load_start = (uint64_t)(uintptr_t)kernel_arena;
+    uint64_t kernel_cursor = kernel_load_start;
+    uint64_t kernel_limit = kernel_load_start + arena_cap;
+
+    elf_image_t kernel_img;
+    const char *missing_sym = 0;
+    const char *reloc_err = elfreloc_load_ex(kernelcache_image.data, kernelcache_image.size, &kernel_cursor, kernel_limit, &symtab, &kernel_img, &missing_sym);
+    if(reloc_err != 0)
+    {
+        printf("[" __target_label__ "] failed to relocate kernelcache: %s (%s)\n", reloc_err, missing_sym ? missing_sym : "none");
+        goto fail;
+    }
+
+    size_t used = (size_t)(kernel_cursor - kernel_load_start);
+    realloc(kernel_arena, used > 0 ? used : EMEX64_PAGE_SIZE);
     elf_symtab_add_image(&symtab, &kernel_img);
+
+    info->image_start = kernel_img.base;
+    info->image_end = kernel_img.base + kernel_img.span;
 
     verbosef("[" __target_label__ "] jumping to kernelcache entry\n");
     img4_handoff(eboot_info, &kernelcache_image, false);
     fw_jump(kernel_img.entry, info, eboot_info);
 
 #elif __eBEC__
-    const uint64_t kernel_load_base = 0x01000000ULL;
-    const uint64_t recovery_buffer_base = 0x04000000ULL;
-
-    uint64_t firmware_end = ((uint64_t)__eboot_end + 0x1FFF) & ~0x1FFFULL;
-    uint64_t recovery_buffer_end = info->memory_size;
-
-    if(info->fb_base != 0 && info->fb_base < recovery_buffer_end)
+    /* reserve half of free DRAM for USB uploads so ramdisk + kernel fit alongside it */
+    size_t upload_capacity = (malloc_max_aligned(EMEX64_PAGE_SIZE) / 2) & ~(size_t)(EMEX64_PAGE_SIZE - 1);
+    void *upload_buf = memalign(EMEX64_PAGE_SIZE, upload_capacity);
+    if(upload_buf == NULL)
     {
-        recovery_buffer_end = info->fb_base;
-    }
-
-    if(firmware_end > kernel_load_base || recovery_buffer_end <= recovery_buffer_base)
-    {
-        printf("[" __target_label__ "] invalid recovery memory layout\n");
+        printf("[" __target_label__ "] out of memory for recovery upload buffer\n");
         goto fail;
     }
 
-    uint64_t upload_capacity = recovery_buffer_end - recovery_buffer_base;
-    struct recovery_context ctx = { .info = info, .einfo = eboot_info, .symtab = &symtab, .load_cursor = kernel_load_base, .mem_limit = recovery_buffer_base };
+    struct recovery_context ctx = {
+        .info = info,
+        .einfo = eboot_info,
+        .symtab = &symtab,
+        .upload_buf = upload_buf,
+    };
 
-    verbosef("[" __target_label__ "] kernel load base: 0x%llx\n", (unsigned long long)ctx.load_cursor);
-    verbosef("[" __target_label__ "] upload buffer: 0x%llx\n", (unsigned long long)recovery_buffer_base);
+    verbosef("[" __target_label__ "] upload buffer: %p (capacity=%llu)\n", upload_buf, (unsigned long long)upload_capacity);
 
-    udc_recovery_run(recovery_buffer_base, upload_capacity, recovery_command, &ctx);
+    udc_recovery_run((uintptr_t)upload_buf, upload_capacity, recovery_command, &ctx);
 #endif /* __eBoot__ */
 
 fail:
@@ -1084,10 +1101,19 @@ void llb_main(struct e64_boot_info *info,
     /* for the eBoot stage */
     struct img4_image eboot_image;
 
-#if __LLB__
-    /* first override the base with dram_base */
-    loader_set_cursor(dram_base);
+    uint64_t heap_end = dram_base + dram_size;
+    if(gui_fb > dram_base && gui_fb < heap_end)
+    {
+        heap_end = gui_fb;
+    }
+    if(heap_end <= dram_base)
+    {
+        printf("[" __target_label__ "] invalid DRAM heap layout\n");
+        goto fail;
+    }
+    malloc_init(dram_base, heap_end - dram_base);
 
+#if __LLB__
     /* first open the boot disk */
     static struct disk boot_disk;
     if(!loader_open_disk(info->boot_device, info->boot_port, &boot_disk))
@@ -1237,6 +1263,9 @@ void securerom_boot_into_next_stage(struct img4_image *next_image,
     fw_jump(exec_start, &boot_info, &eboot_info);
 }
 
+#define SRAM_END   0x00400000UL
+#define STACK_SIZE 0x4000UL
+
 void securerom_main(void) __asm__("eboot_main");
 void securerom_main(void)
 {
@@ -1244,6 +1273,8 @@ void securerom_main(void)
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
     put_set(uart_putc);
     verbose_set(true);  /* SecureROM shall be loud in UART */
+
+    malloc_init((uintptr_t)__bss_end, (SRAM_END - STACK_SIZE) - (uintptr_t)__bss_end);
 
     printf("%s\n", SECUREROM_BUILD_BANNER);
     printf("%s\n", SECUREROM_BUILD_STYLE);
@@ -1275,9 +1306,6 @@ void securerom_main(void)
      * lives in SRAM.
      */
     uintptr_t load = ((uint64_t)__bss_end + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
-
-    /* before doing anything we place the loader at our beloved address */
-    loader_set_cursor(load);
 
     /* initializing installed boot personalization */
     uint8_t nonce[NVRAM_NONCE_BYTES];

@@ -23,11 +23,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <fs/fat.h>
-
-int fat_mount(struct fat_volume *volume, fat_read_fn read, void *context);
-int fat_mount_at(struct fat_volume *volume, fat_read_fn read, void *context, uint64_t start);
-int fat_size(struct fat_volume *volume, const char *path, uint64_t *size);
-int fat_load(struct fat_volume *volume, const char *path, void *buffer, uint64_t room, uint64_t *size);
+#include <stdlib.h>
 
 #define FAT_SECTOR          512
 #define FAT_MAX_SECTOR      4096
@@ -605,17 +601,22 @@ int fat_size(struct fat_volume *volume,
 
 int fat_load(struct fat_volume *volume,
              const char *path,
-             void *buffer,
-             uint64_t room,
+             void **buffer,
              uint64_t *size)
 {
     const struct fat_volume *v = volume;
     static uint8_t tail[FAT_MAX_SECTOR];
     struct fat_entry e;
-    uint8_t *out = buffer;
+    uint8_t *base, *out;
     uint64_t left, clusters = 0;
     uint32_t cluster;
     int error;
+
+    if(buffer == NULL)
+    {
+        return FAT_ERR_TOO_LARGE;
+    }
+    *buffer = NULL;
 
     error = path_find(v, path, &e);
     if(error != FAT_OK)
@@ -630,11 +631,18 @@ int fat_load(struct fat_volume *volume,
     {
         *size = e.size;
     }
-    if(e.size > room)
+    if(e.size == 0)
+    {
+        return FAT_OK;
+    }
+
+    base = malloc((size_t)e.size);
+    if(base == NULL)
     {
         return FAT_ERR_TOO_LARGE;
     }
 
+    out = base;
     left = e.size;
     cluster = e.cluster;
     while(left > 0)
@@ -644,6 +652,7 @@ int fat_load(struct fat_volume *volume,
 
         if(cluster < 2 || cluster >= v->clusters + 2 || ++clusters > v->clusters)
         {
+            free(base);
             return FAT_ERR_CORRUPT;
         }
         first = cluster_sector(v, cluster);
@@ -653,6 +662,7 @@ int fat_load(struct fat_volume *volume,
             error = fs_read(v, first, v->cluster_sectors, out);
             if(error != FAT_OK)
             {
+                free(base);
                 return error;
             }
             out += v->cluster_size;
@@ -666,6 +676,7 @@ int fat_load(struct fat_volume *volume,
                 error = fs_read(v, first, whole, out);
                 if(error != FAT_OK)
                 {
+                    free(base);
                     return error;
                 }
                 out += (uint64_t)whole * v->sector_size;
@@ -676,6 +687,7 @@ int fat_load(struct fat_volume *volume,
                 error = fs_read(v, first + whole, 1, tail);
                 if(error != FAT_OK)
                 {
+                    free(base);
                     return error;
                 }
                 copy(out, tail, (size_t)left);
@@ -689,5 +701,7 @@ int fat_load(struct fat_volume *volume,
             cluster = fat_next(v, cluster);
         }
     }
+
+    *buffer = base;
     return FAT_OK;
 }

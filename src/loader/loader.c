@@ -28,10 +28,9 @@
 #endif /* !__SecureROM__ */
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 
 extern const uint64_t __eboot_end[] __attribute__((visibility("hidden")));
-
-static uint64_t img4_load_cursor = 0;
 
 bool loader_open_disk(uint64_t boot_device,
                       uint64_t boot_port,
@@ -83,71 +82,53 @@ int loader_load_img4(struct universal_fs_volume *boot_volume,
                      struct img4_image *image,
                      bool verify_digest)
 {
-    if(boot_volume == NULL)
+    if(boot_volume == NULL || path == NULL || image == NULL)
     {
         return IMG4_ERR_FORMAT;
     }
 
-    /* dynaically setting img4 start bound */
-    if(img4_load_cursor == 0)
-    {
-        img4_load_cursor = ((uint64_t)__eboot_end + 0x1FFF) & ~0x1FFFUL;
-    }
-
-    /*
-     * since we don't use info, we need to get the
-     * fb DMA bounds directly from MMIO from the GPU.
-     */
-    uint64_t fb_base = 0;
-#if !__SecureROM__
-    display_get_fb(&fb_base, NULL);
-#endif /* !__SecureROM__ */
-    uint64_t at = img4_load_cursor;
-    uint64_t end = fb_base > at ? fb_base : fw_ram_end();
-    if(end <= at)
-    {
-        printf("[" __target_label__ "] there is no memory to load img4 at '%s'\n", path);
-        return IMG4_ERR_FORMAT;
-    }
-
-    uint64_t size;
+    void *buf = NULL;
+    uint64_t size = 0;
     int err;
-    err = universal_fs_load(boot_volume, path, (void *)at, end - at, &size);
+
+    err = universal_fs_load(boot_volume, path, &buf, &size);
     if(err != UNIVERSAL_FS_OK)
     {
         if(err != UNIVERSAL_FS_ERR_NOT_FOUND || verbose_get())
         {
             if(err == UNIVERSAL_FS_ERR_NOT_FOUND)
             {
-                verbosef("[" __target_label__ "] no '%s' on the ESP\n");
+                verbosef("[" __target_label__ "] no '%s' on the ESP\n", path);
             }
             else
             {
-                verbosef("[" __target_label__ "] '%s' could not be read\n");
+                verbosef("[" __target_label__ "] '%s' could not be read\n", path);
             }
         }
         return IMG4_ERR_FORMAT;
     }
 
-    err = img4_verify((const uint8_t *)at, size, type, &img4_root_master, &img4_this_device, image, verify_digest);
+    err = img4_verify((const uint8_t *)buf, size, type, &img4_root_master, &img4_this_device, image, verify_digest);
     if(err != IMG4_OK)
     {
+        free(buf);
         printf("[" __target_label__ "] '%s' %s, not showing it\n", path, img4_error(err));
         return IMG4_ERR_FORMAT;
     }
 
-    img4_load_cursor = (at + size + 0x1FFF) & ~0x1FFFUL;
-    verbosef("[" __target_label__ "] loaded '%s' (codesignature valid) at %p - %p\n", path, at, at + size);
+    image->raw_buf = buf;
+    verbosef("[" __target_label__ "] loaded '%s' (codesignature valid) at %p - %p\n", path, buf, (void *)((uint8_t *)buf + size));
 
     return err;
 }
 
-uint64_t loader_get_cursor(void)
+void loader_unload_img4(struct img4_image *image)
 {
-    return img4_load_cursor;
-}
+    if(image == NULL)
+    {
+        return;
+    }
 
-void loader_set_cursor(uint64_t pos)
-{
-    img4_load_cursor = pos;
+    free(image->raw_buf);
+    memset(image, 0, sizeof(*image));
 }
