@@ -6,7 +6,7 @@ eBoot is a bootloader inspired by Apple's iBoot using the same images and conven
 eBoot initially was based on emexFirmware and SecureROM's source was separate from eBoot's and now SecureROM's source and eBoot's source are the same source(So just like Apple's SecureROM, ours is a stripped down version of eBoot instead of a stripped down version of iBoot). eBoot surpassed emexFirmware obviously. Originally emexFirmware was written in emex64 assembly entirely, later it was rewritten in C and now it is the precessor of eBoot, some of eBoot's code is still the same as in emexFirmware. If you see some API duplication's that is because some SecureROM source is not yet the same with one convention of eBoot.
 
 ## ToDo
-- [ ] heap allocation API in eBoot's libc
+- [x] heap allocation API in eBoot's libc
 
 ### SecureROM (Stage 1) (truely read-only through Mask ROM)
 - [x] Asymetric code signing + validation without OpenSSL

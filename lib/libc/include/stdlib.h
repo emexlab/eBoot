@@ -31,6 +31,7 @@
 
 /* heap mrrrrppp =3c */
 __libc_export void malloc_init(uintptr_t start, size_t size);
+__libc_export bool malloc_is_initialized(void);
 __libc_export void *malloc(size_t size);
 __libc_export void *calloc(size_t nmemb, size_t size);
 __libc_export void *realloc(void *ptr, size_t size);

@@ -36,10 +36,17 @@ typedef struct heap_block {
 } __attribute__((aligned(HEAP_ALIGN))) heap_block_t;
 
 static heap_block_t *heap_head = NULL;
+static bool malloc_is_initialized_state = false;
 
 void malloc_init(uintptr_t start,
                  size_t size)
 {
+    if(malloc_is_initialized_state)
+    {
+        /* bruh */
+        __builtin_trap();
+    }
+
     uintptr_t end = (uintptr_t)(start + size) & ~(HEAP_ALIGN - 1UL);
 
     if(end <= start + sizeof(heap_block_t) + HEAP_ALIGN)
@@ -53,10 +60,23 @@ void malloc_init(uintptr_t start,
     heap_head->free = true;
     heap_head->next = NULL;
     heap_head->prev = NULL;
+
+    malloc_is_initialized_state = true;
+}
+
+bool malloc_is_initialized(void)
+{
+    return malloc_is_initialized_state;
 }
 
 void *malloc(size_t size)
 {
+    if(!malloc_is_initialized_state)
+    {
+        /* bruh */
+        __builtin_trap();
+    }
+
     if(!heap_head || size == 0)
     {
         /*
@@ -101,6 +121,12 @@ void *malloc(size_t size)
 
 void free(void *ptr)
 {
+    if(!malloc_is_initialized_state)
+    {
+        /* bruh */
+        __builtin_trap();
+    }
+
     if(!ptr)
     {
         return;
@@ -142,6 +168,12 @@ void free(void *ptr)
 void *calloc(size_t nmemb,
              size_t size)
 {
+    if(!malloc_is_initialized_state)
+    {
+        /* bruh */
+        __builtin_trap();
+    }
+
     size_t total;
     if(__builtin_mul_overflow(nmemb, size, &total))
     {
@@ -160,6 +192,12 @@ void *calloc(size_t nmemb,
 void *realloc(void *ptr,
               size_t size)
 {
+    if(!malloc_is_initialized_state)
+    {
+        /* bruh */
+        __builtin_trap();
+    }
+
     if(!ptr)
     {
         return malloc(size);
