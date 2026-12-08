@@ -121,11 +121,6 @@ static inline void fw_hlt(void)
     __asm__ __volatile__("hlt" ::: "memory");
 }
 
-static inline void fw_brk(void)
-{
-    __asm__ __volatile__("brk 0" ::: "memory");
-}
-
 /* fwlib.c */
 EBOOT_EXPORT uint32_t fw_crc32_update(uint32_t crc, const void *data, uint64_t len);
 EBOOT_EXPORT void fw_put_size(uint64_t bytes);

@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 3.22)
 file(GLOB_RECURSE LIBC_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/string/*.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/stdio/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/stdlib/*.c"
 )
 
 add_library(eboot_libc STATIC)

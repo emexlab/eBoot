@@ -92,7 +92,7 @@ void exception_handler(struct fw_frame *frame)
 void panic(const char *why)
 {
     exception_str = why;
-    fw_brk();
+    __builtin_trap();
     __builtin_unreachable();
 }
 
