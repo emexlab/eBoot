@@ -23,6 +23,8 @@
 #ifndef __STDLIB_H
 #define __STDLIB_H
 
+#include <stddef.h>
+
 [[noreturn]] void abort(void);
 
 #endif /* __STDLIB_H */
