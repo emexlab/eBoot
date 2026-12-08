@@ -170,6 +170,29 @@ set(COMMON_INCLUDE_DIRS
 file(GLOB_RECURSE PROJECT_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
 
 # Host tools
+execute_process(
+    COMMAND "${CMAKE_COMMAND}" -E env
+            PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1
+            "${HOST_PKG_CONFIG}" --cflags
+            libmicrohttpd libplist-2.0 libzip
+    OUTPUT_VARIABLE IMG4_CFLAGS
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    COMMAND_ERROR_IS_FATAL ANY
+)
+
+execute_process(
+    COMMAND "${CMAKE_COMMAND}" -E env
+            PKG_CONFIG_ALLOW_SYSTEM_LIBS=1
+            "${HOST_PKG_CONFIG}" --libs
+            libmicrohttpd libplist-2.0 libzip
+    OUTPUT_VARIABLE IMG4_LIBS
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    COMMAND_ERROR_IS_FATAL ANY
+)
+
+separate_arguments(IMG4_CFLAGS NATIVE_COMMAND "${IMG4_CFLAGS}")
+separate_arguments(IMG4_LIBS NATIVE_COMMAND "${IMG4_LIBS}")
+
 set(IMG4_TOOL "${TOOLS_DIR}/img4")
 set(IMG4_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/tools/img4/main.c"
@@ -188,9 +211,10 @@ add_custom_command(
             "-I${MLDSA_DIR}"
             "-I${EMEX64_TOOLCHAIN}/EmexToolchain/include/public"
             -DMLD_CONFIG_PARAMETER_SET=87
-            -O2 -Wall
-            -o "${IMG4_TOOL}" ${IMG4_SOURCES}
+            -O2 -Wall ${IMG4_CFLAGS}
+            -o "${IMG4_TOOL}" ${IMG4_SOURCES} ${IMG4_LIBS}
     DEPENDS ${IMG4_SOURCES} ${PROJECT_HEADERS}
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/img4/tss.h"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     COMMENT "Building host tool ${IMG4_TOOL}"
     VERBATIM

@@ -1237,6 +1237,8 @@ static int parse_kbag_arg(const char *s,
     return 0;
 }
 
+#include "tss.h"
+
 int main(int argc, char **argv)
 {
     struct img4_device device = img4_this_device;
@@ -1319,6 +1321,22 @@ int main(int argc, char **argv)
     {
         result = verify(argv[argi + 1], argv[argi + 2], argv[argi + 3], &device);
     }
+    else if(rem == 4 && strcmp(argv[argi], "register") == 0)
+    {
+        result = tss_register(argv[argi + 1], argv[argi + 2], argv[argi + 3]);
+    }
+    else if(rem == 3 && strcmp(argv[argi], "enable") == 0)
+    {
+        result = tss_set_enabled(argv[argi + 1], argv[argi + 2], 1);
+    }
+    else if(rem == 3 && strcmp(argv[argi], "disable") == 0)
+    {
+        result = tss_set_enabled(argv[argi + 1], argv[argi + 2], 0);
+    }
+    else if(rem == 4 && strcmp(argv[argi], "serve") == 0)
+    {
+        result = tss_serve(argv[argi + 1], argv[argi + 2], argv[argi + 3]);
+    }
     else
     {
         fprintf(stderr,
@@ -1328,7 +1346,11 @@ int main(int argc, char **argv)
                 "       img4 [--ecid <value>] [--nonce <hex>] [--kbag <prod|dev|n>:<iv_hex>:<key_hex>] sign <key folder> <type> <description> <payload> <out.img4>\n"
                 "       img4 [--ecid <value>] [--nonce <hex>] manifest <key folder> <out.im4m> <payload.im4p>...\n"
                 "       img4 [--ecid <value>] [--nonce <hex>] stitch <key folder> <payload.im4p> <manifest.im4m> <out.img4>\n"
-                "       img4 [--ecid <value>] [--nonce <hex>] verify <key folder> <type> <file.img4>\n");
+                "       img4 [--ecid <value>] [--nonce <hex>] verify <key folder> <type> <file.img4>\n"
+                "       img4 register <database> <build> <epsw>\n"
+                "       img4 enable <database> <build>\n"
+                "       img4 disable <database> <build>\n"
+                "       img4 serve <keys> <database> <port>\n");
     }
 
     crypto_wipe(kbags, sizeof(kbags));
