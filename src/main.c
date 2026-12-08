@@ -1282,7 +1282,7 @@ void securerom_main(void)
     /* initializing installed boot personalization */
     uint8_t nonce[NVRAM_NONCE_BYTES];
     uint8_t hash[IMG4_NONCE_HASH_SIZE];
-    nvram_read_nonce(nonce);
+    nvram_read_boot_nonce(nonce);
     shake256(hash, sizeof(hash), nonce, sizeof(nonce));
     memcpy(img4_this_device.nonce_hash, hash, sizeof(hash));
 
@@ -1324,7 +1324,11 @@ void securerom_main(void)
     printf("[" __target_label__ "] no bootable disk found, fallback into DFU download mode\n");
 
     /* initializing DFU personalization =3 */
-    nvram_generate_nonce();
+    if(nvram_generate_nonce())
+    {
+        printf("[%T] ApNonce generation failed\n");
+        return;
+    }
     nvram_read_nonce(nonce);
     shake256(hash, sizeof(hash), nonce, sizeof(nonce));
     memcpy(img4_this_device.nonce_hash, hash, sizeof(hash));

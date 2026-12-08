@@ -143,11 +143,12 @@ void nvram_read_boot_args(char *out,
     out[value_size] = 0;
 }
 
-void nvram_read_nonce(uint8_t nonce[NVRAM_NONCE_BYTES])
+static void nvram_read_nonce_at(uint8_t nonce[NVRAM_NONCE_BYTES],
+                                uint64_t reg)
 {
     for(int i = 0; i < NVRAM_NONCE_BYTES; i += 8)
     {
-        uint64_t value = mmio_read64(NVRAM_BASE + NVRAM_REG_NONCE_0 + i);
+        uint64_t value = mmio_read64(NVRAM_BASE + reg + i);
         for(int j = 0; j < 8; j++)
         {
             nonce[i + j] = (uint8_t)(value >> (j * 8));
@@ -155,9 +156,20 @@ void nvram_read_nonce(uint8_t nonce[NVRAM_NONCE_BYTES])
     }
 }
 
-void nvram_generate_nonce(void)
+void nvram_read_nonce(uint8_t nonce[NVRAM_NONCE_BYTES])
+{
+    nvram_read_nonce_at(nonce, NVRAM_REG_AP_NONCE);
+}
+
+void nvram_read_boot_nonce(uint8_t nonce[NVRAM_NONCE_BYTES])
+{
+    nvram_read_nonce_at(nonce, NVRAM_REG_BOOT_NONCE);
+}
+
+int nvram_generate_nonce(void)
 {
     mmio_write64(NVRAM_BASE + NVRAM_REG_NONCE_CTRL, NVRAM_NONCE_GENERATE);
+    return mmio_read64(NVRAM_BASE + NVRAM_REG_NONCE_CTRL) ? -1 : 0;
 }
 
 #endif /* __eBootSource__ */
