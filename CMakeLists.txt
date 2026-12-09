@@ -170,6 +170,15 @@ set(COMMON_INCLUDE_DIRS
 file(GLOB_RECURSE PROJECT_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
 
 # Host tools
+find_program(HOST_PKG_CONFIG NAMES pkg-config
+    HINTS
+        /opt/homebrew/bin
+        /usr/local/bin
+    REQUIRED
+)
+
+set(ENV{PKG_CONFIG_PATH} "/opt/homebrew/opt/openssl@3/lib/pkgconfig:/usr/local/opt/openssl@3/lib/pkgconfig:$ENV{PKG_CONFIG_PATH}")
+
 execute_process(
     COMMAND "${CMAKE_COMMAND}" -E env
             PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1
