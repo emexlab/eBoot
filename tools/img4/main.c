@@ -1237,6 +1237,62 @@ static int parse_kbag_arg(const char *s,
     return 0;
 }
 
+
+static int admin_signature(const char *folder,
+                           const char *message_path,
+                           const char *signature_path,
+                           int sign_message)
+{
+    static const uint8_t context[] = "emexLabs-TSS-Admin-v1";
+    struct cert_file cert = {0};
+    uint8_t secret[SECRET_KEY_SIZE] = {0};
+    uint8_t public_key[X509_KEY_SIZE];
+    uint8_t signature[X509_SIGNATURE_SIZE];
+    uint8_t *message = NULL, *input = NULL;
+    size_t n = 0, input_size = 0;
+    int rc = 1;
+    struct stat st;
+    if(stat(message_path, &st) || st.st_size <= 0 || st.st_size > 1024)
+    {
+        goto done;
+    }
+    message = read_file(message_path, &n);
+    if(!message || !n || n > 1024 || read_cert(folder, "signing.der", &cert))
+    {
+        goto done;
+    }
+    if(sign_message)
+    {
+        if(read_key(folder, "signing.key", secret) || PQCP_MLDSA_NATIVE_MLDSA87_pk_from_sk(public_key, secret) || memcmp(public_key, cert.cert.public_key, sizeof(public_key)))
+        {
+            goto done;
+        }
+        if(PQCP_MLDSA_NATIVE_MLDSA87_signature(signature, message, n, context, sizeof(context)-1, secret))
+        {
+            goto done;
+        }
+        rc = write_file(signature_path, signature, sizeof(signature), 1);
+    }
+    else
+    {
+        if(stat(signature_path, &st) || st.st_size != sizeof(signature))
+        {
+            goto done;
+        }
+        input = read_file(signature_path, &input_size);
+        if(input && input_size == sizeof(signature) && !PQCP_MLDSA_NATIVE_MLDSA87_verify(input, message, n, context, sizeof(context)-1, cert.cert.public_key))
+        {
+            rc = 0;
+        }
+    }
+done:
+    crypto_wipe(secret, sizeof(secret));
+    free(cert.der);
+    free(message);
+    free(input);
+    return rc;
+}
+
 #include "tss.h"
 #include "epsw.h"
 
@@ -1321,6 +1377,14 @@ int main(int argc, char **argv)
     else if(rem == 4 && strcmp(argv[argi], "verify") == 0 && kbag_count == 0)
     {
         result = verify(argv[argi + 1], argv[argi + 2], argv[argi + 3], &device);
+    }
+    else if(rem == 4 && !strcmp(argv[argi], "admin-sign"))
+    {
+        result = admin_signature(argv[argi + 1], argv[argi + 2], argv[argi + 3], 1);
+    }
+    else if(rem == 4 && !strcmp(argv[argi], "admin-verify"))
+    {
+        result = admin_signature(argv[argi + 1], argv[argi + 2], argv[argi + 3], 0);
     }
     else if(rem == 4 && strcmp(argv[argi], "register") == 0)
     {

@@ -298,15 +298,19 @@ static int epsw_create(const char *root,
     }
 
     const struct epsw_component components[] = {
-        { "eBSS", ebss, "Firmware/dfu/eBSS.im4p", "ebss", "Restore" },
-        { "eBEC", ebec, "Firmware/dfu/eBEC.im4p", "ebec", "Restore" },
-        { "LLB", llb, "Firmware/all_flash/llb.im4p", "illb", "Boot" },
-        { "eBoot", eboot, "Firmware/all_flash/eboot.im4p", "ebot", "Boot" },
-        { "BootLogo", boot_logo, "Firmware/all_flash/emexlogo.im4p", "logo", "Boot" },
-        { "RestoreLogo", restore_logo, "Restore/emexlogo.im4p", "logo", "Restore" },
-        { "RestoreRamDisk", ramdisk, "Restore/ramdisk.im4p", "rdsk", "Restore" },
-        { "RestoreKernelCache", restore_kernel, "Restore/linux.im4p", "rkrn", "Restore" },
-        { "KernelCache", kernel, "kernelcache.im4p", "krnl", "Boot" },
+        { "eBSS", ebss, "Firmware/dfu/eBSS.e642500.im4p", "ebss", "Restore" },
+        { "eBEC", ebec, "Firmware/dfu/eBEC.e642500.im4p", "ebec", "Restore" },
+
+        { "LLB", llb, "Firmware/all_flash/LLB.e642500.im4p", "illb", "Boot" },
+        { "eBoot", eboot, "Firmware/all_flash/eBoot.e642500.im4p", "ebot", "Boot" },
+
+        { "BootLogo", boot_logo, "Firmware/all_flash/EmexLogo.e642500.im4p", "logo", "Boot" },
+        { "RestoreLogo", restore_logo, "Restore/EmexLogo.e642500.im4p", "logo", "Restore" },
+
+        { "RestoreRamDisk", ramdisk, "Restore/RestoreRamDisk.e642500.im4p", "rdsk", "Restore" },
+        { "RestoreKernelCache", restore_kernel, "Restore/kernelcache.restore.e642500.im4p", "rkrn", "Restore" },
+
+        { "KernelCache", kernel, "kernelcache.release.e642500.im4p", "krnl", "Boot" },
         { "System", system_override ? system_override : system, "System.im4p", "syst", "Boot" }
     };
 
