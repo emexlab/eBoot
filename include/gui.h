@@ -38,6 +38,7 @@
 #define GUI_LINE_HEIGHT     16
 #define GUI_MARGIN          2
 
+/* only allowed to have one backing variable */
 typedef struct {
     volatile uint8_t *fb;
     uint64_t width;
@@ -49,6 +50,7 @@ typedef struct {
     uint64_t gpu;
 } gui_t;
 
+/* only allowed to have one backing variable */
 typedef struct {
     const uint8_t *pixels;
     uint64_t width;

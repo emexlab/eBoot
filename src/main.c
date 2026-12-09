@@ -54,8 +54,6 @@
 #include <stdlib.h>
 #include <gui.h>
 
-extern unsigned short gui_line, gui_column;
-
 #if __eBoot__ || __eBEC__
 
 extern const uint64_t __eboot_end[] __attribute__((visibility("hidden")));
@@ -838,7 +836,7 @@ void llb_main(struct e64_boot_info *info,
     info->image_end = dram_base + eboot_image.size;
     if(gui_fb)
     {
-        info->screen_y = (uint64_t)(gui_line + (gui_column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
+        info->screen_y = (uint64_t)(gui.line + (gui.column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
         info->fb_base = gui_fb;
         info->fb_width = gui_width;
         info->fb_height = gui_height;

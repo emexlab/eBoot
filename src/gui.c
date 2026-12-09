@@ -32,7 +32,6 @@ extern uint64_t gui_fb;
 extern uint16_t gui_width;
 extern uint16_t gui_height;
 extern uint64_t display_bar;
-uint16_t gui_line, gui_column;
 
 extern unsigned char iso_font[256 * 16];
 
