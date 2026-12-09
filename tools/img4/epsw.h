@@ -200,6 +200,7 @@ static plist_t epsw_metadata(const char *os,
                              const char *version,
                              const char *build,
                              const char *release_type,
+                             const char *build_train,
                              const char *device,
                              int system)
 {
@@ -212,6 +213,7 @@ static plist_t epsw_metadata(const char *os,
     plist_dict_set_item(metadata, "ProductName", plist_new_string(product));
     plist_dict_set_item(metadata, "ProductVersion", plist_new_string(version));
     plist_dict_set_item(metadata, "ProductBuildVersion", plist_new_string(build));
+    plist_dict_set_item(metadata, "BuildTrain", plist_new_string(build_train));
     plist_dict_set_item(metadata, "ReleaseType", plist_new_string(release_type));
     plist_dict_set_item(metadata, "SupportedProductTypes", devices);
     plist_dict_set_item(metadata, "SystemImageIncluded", plist_new_bool(system));
@@ -247,6 +249,7 @@ static int epsw_create(const char *root,
                        const char *version,
                        const char *build,
                        const char *release_type,
+                       const char *build_train,
                        const char *device,
                        const char *output,
                        const char *system_override)
@@ -254,6 +257,12 @@ static int epsw_create(const char *root,
     if(!release_type)
     {
         fprintf(stderr, "epsw: missing release type\n");
+        return 1;
+    }
+
+    if(!build_train || !*build_train)
+    {
+        fprintf(stderr, "epsw: missing build train\n");
         return 1;
     }
 
@@ -369,7 +378,7 @@ static int epsw_create(const char *root,
 
     int result = 1;
 
-    plist_t manifest = epsw_metadata(os, product, version, build, release_type, device, linux_os);
+    plist_t manifest = epsw_metadata(os, product, version, build, release_type, build_train, device, linux_os);
     plist_t restore = plist_copy(manifest);
     plist_t entries = plist_new_dict();
     plist_t partitions = plist_new_array();
