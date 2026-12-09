@@ -287,7 +287,19 @@ static int recovery_command(const char *command,
         }
 
         size_t used = (size_t)(kernel_cursor - kernel_load_start);
-        realloc(kernel_arena, used > 0 ? used : EMEX64_PAGE_SIZE);
+        void *ptr = realloc(kernel_arena, used > 0 ? used : EMEX64_PAGE_SIZE);
+        if(ptr == NULL)
+        {
+            free(kernel_arena);
+            printf("[" __target_label__ "] failed to reallocate kernel arena\n");
+            return -1;
+        }
+        if(ptr != kernel_arena)
+        {
+            free(ptr);
+            printf("[" __target_label__ "] kernel arena relocated unexpectedly\n");
+            return -1;
+        }
 
         verbosef("[" __target_label__ "] kernel base: 0x%llx\n", (unsigned long long)kernel_img.base);
         verbosef("[" __target_label__ "] kernel entry: 0x%llx\n", (unsigned long long)kernel_img.entry);
@@ -567,7 +579,20 @@ void eboot_main(struct e64_boot_info *info,
     }
 
     size_t used = (size_t)(kernel_cursor - kernel_load_start);
-    realloc(kernel_arena, used > 0 ? used : EMEX64_PAGE_SIZE);
+    void *ptr = realloc(kernel_arena, used > 0 ? used : EMEX64_PAGE_SIZE);
+    if(ptr == NULL)
+    {
+        free(kernel_arena);
+        printf("[" __target_label__ "] failed to reallocate kernel arena\n");
+        goto fail;
+    }
+    if(ptr != kernel_arena)
+    {
+        free(ptr);
+        printf("[" __target_label__ "] kernel arena relocated unexpectedly\n");
+        goto fail;
+    }
+
     elf_symtab_add_image(&symtab, &kernel_img);
 
     info->image_start = kernel_img.base;
