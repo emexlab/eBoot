@@ -52,345 +52,9 @@
 #include <crypto/shake256.h>
 #include <boot/boot_args_policy.h>
 #include <stdlib.h>
-
-#define LINE_HEIGHT         16
-#define MARGIN              2
-#define GLYPH_WIDTH         8
-#define GLYPH_BYTES         16
-
-#define COLOR_BACK          0
-#define GPU_PALETTE         0x1000
-
-#define GUI_LINE_HEIGHT     16
-#define GUI_MARGIN          2
+#include <gui.h>
 
 extern unsigned short gui_line, gui_column;
-
-#if !__SecureROM__
-void gui_putc(int c);
-#endif /* !__SecureROM__ */
-
-#if __eBoot__ || __eBEC__
-
-static uint8_t logo_storage[LOGO_STORAGE_SIZE];
-
-extern unsigned char iso_font[256 * 16];
-
-static struct {
-    volatile uint8_t *fb;
-    uint64_t width;
-    uint64_t height;
-    uint64_t stride;
-    uint64_t line;
-    uint64_t column;
-    uint8_t color;
-    uint64_t gpu;
-} screen;
-
-static struct {
-    const uint8_t *pixels;
-    uint64_t width;
-    uint64_t x0, y0;
-    uint64_t x1, y1;
-    uint64_t sx, sy;
-} logo;
-
-static int is_logo(uint8_t pixel)
-{
-    return pixel != COLOR_BACK && pixel != screen.color;
-}
-
-static uint8_t logo_at(uint64_t x,
-                       uint64_t y)
-{
-    if(logo.pixels == 0 || x < logo.x0 || x >= logo.x1 || y < logo.y0 || y >= logo.y1)
-    {
-        return 0;
-    }
-    return logo.pixels[(y - logo.y0 + logo.sy) * logo.width + (x - logo.x0 + logo.sx)];
-}
-
-static uint8_t compose(int text,
-                       uint8_t under)
-{
-    if(under != 0)
-    {
-        return text ? COLOR_BACK : under;
-    }
-    return text ? screen.color : COLOR_BACK;
-}
-
-static int is_text(uint8_t pixel,
-                   uint8_t under)
-{
-    return under != 0 ? pixel == COLOR_BACK : pixel == screen.color;
-}
-
-static void screen_scroll(void)
-{
-    uint8_t *fb = (uint8_t *)screen.fb;
-    uint64_t rows = screen.height - LINE_HEIGHT;
-    uint64_t stride = screen.stride;
-
-    if(logo.pixels == NULL)
-    {
-        memmove(fb, fb + LINE_HEIGHT * stride, rows * stride);
-        memset(fb + rows * stride, COLOR_BACK, LINE_HEIGHT * stride);
-        return;
-    }
-
-    for(uint64_t y = 0; y < screen.height; y++)
-    {
-        uint8_t *to = fb + y * stride;
-        bool has_from = y < rows;
-        uint8_t *from = has_from ? to + LINE_HEIGHT * stride : NULL;
-
-        bool near_logo = (y >= logo.y0 && y < logo.y1) || (y + LINE_HEIGHT >= logo.y0 && y + LINE_HEIGHT < logo.y1);
-        if(!near_logo)
-        {
-            if(has_from)
-            {
-                memmove(to, from, screen.width);
-            }
-            else
-            {
-                memset(to, COLOR_BACK, screen.width);
-            }
-
-            continue;
-        }
-
-        if(has_from)
-        {
-            memmove(to, from, logo.x0);
-            memmove(to + logo.x1, from + logo.x1, screen.width - logo.x1);
-        }
-        else
-        {
-            memset(to, COLOR_BACK, logo.x0);
-            memset(to + logo.x1, COLOR_BACK, screen.width - logo.x1);
-        }
-
-        for(uint64_t x = logo.x0; x < logo.x1; x++)
-        {
-            int text = has_from ? is_text(from[x], logo_at(x, y + LINE_HEIGHT)) : 0;
-            to[x] = compose(text, logo_at(x, y));
-        }
-    }
-}
-
-static void screen_draw_glyph(unsigned char c,
-                              uint64_t x,
-                              uint64_t y)
-{
-    const uint8_t *glyph = &iso_font[c * GLYPH_BYTES];
-    for(uint64_t row = 0; row < GLYPH_BYTES && y + row < screen.height; row++)
-    {
-        volatile uint8_t *line = screen.fb + (y + row) * screen.stride;
-        for(uint64_t col = 0; col < GLYPH_WIDTH && x + col < screen.width; col++)
-        {
-            uint8_t under = line[x + col];
-            if((glyph[row] >> col) & 1)
-            {
-                line[x + col] = is_logo(under) ? COLOR_BACK : screen.color;
-            }
-            else if(!is_logo(under))
-            {
-                line[x + col] = COLOR_BACK;
-            }
-        }
-    }
-}
-
-static void screen_putc(int c)
-{
-    unsigned char ch = (unsigned char)c;
-    if(screen.fb == 0 || ch == 0)
-    {
-        return;
-    }
-
-    if(ch == '\n')
-    {
-        while((screen.column + 1) * GLYPH_WIDTH + MARGIN <= screen.width)
-        {
-            uint64_t x = screen.column * GLYPH_WIDTH + MARGIN;
-            uint64_t y = screen.line * LINE_HEIGHT + MARGIN;
-            screen.column++;
-            screen_draw_glyph(' ', x, y);
-        }
-        screen.column = 0;
-        if(screen.line + 1 >= screen.height / LINE_HEIGHT)
-        {
-            screen_scroll();
-        }
-        else
-        {
-            screen.line++;
-        }
-        return;
-    }
-    if(ch == '\r')
-    {
-        screen.column = 0;
-        return;
-    }
-
-    /* the next glyph would not fit, wrap */
-    if((screen.column + 1) * GLYPH_WIDTH + MARGIN > screen.width)
-    {
-        screen_putc('\n');
-    }
-
-    uint64_t x = screen.column * GLYPH_WIDTH + MARGIN;
-    uint64_t y = screen.line * LINE_HEIGHT + MARGIN;
-    screen.column++;
-    screen_draw_glyph(ch, x, y);
-}
-
-static void palette_set(int entry,
-                        uint32_t rgb)
-{
-    if(screen.gpu == 0)
-    {
-        return;
-    }
-    /*
-     * for white mode:
-     *
-     * rgb ^= 0xFFFFFF;
-     */
-    rgb ^= 0x000000;
-    *(volatile uint64_t *)(screen.gpu + GPU_PALETTE + (uint64_t)entry * 8) = rgb;
-}
-
-static bool screen_init(struct e64_boot_info *info)
-{
-    if(info->fb_base == 0)
-    {
-        printf("[" __target_label__ "] error: no frame buffer base was provided by SecureROM\n");
-        return false;
-    }
-    if(info->fb_format != 1)
-    {
-        printf("[" __target_label__ "] error: framebuffer format is not the one expected\n");
-        return false;
-    }
-    if(info->fb_height < LINE_HEIGHT)
-    {
-        printf("[" __target_label__ "] error: framebuffer is to small\n");
-        return false;
-    }
-
-    screen.fb = (volatile uint8_t *)info->fb_base;
-    screen.width = info->fb_width;
-    screen.height = info->fb_height;
-    screen.stride = info->fb_stride;
-    screen.gpu = info->gpu_regs;
-    screen.column = 0;
-
-    screen.line = info->screen_y > MARGIN ? (info->screen_y - MARGIN) / LINE_HEIGHT : 0;
-
-    screen.color = 0xFF;
-    uint64_t above = screen.line * LINE_HEIGHT + MARGIN;
-    if(above > screen.height)
-    {
-        above = screen.height;
-    }
-    for(uint64_t i = above * screen.stride; i-- > 0;)
-    {
-        if(screen.fb[i] != COLOR_BACK)
-        {
-            screen.color = screen.fb[i];
-            break;
-        }
-    }
-
-    while(screen.line >= screen.height / LINE_HEIGHT)
-    {
-        screen_scroll();
-        screen.line--;
-    }
-
-    for(int i = 0; i < 256; i++)
-    {
-        palette_set(i, (uint32_t)i * 0x010101);
-    }
-    return true;
-}
-
-static uint32_t le32(const uint8_t *p)
-{
-    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
-}
-
-static const char *draw_logo(const uint8_t *data, size_t size)
-{
-    if(size < LOGO_HEADER_SIZE)
-    {
-        return "is too short";
-    }
-    for(int i = 0; i < 8; i++)
-    {
-        if(data[i] != (uint8_t)LOGO_MAGIC[i])
-        {
-            return "is no logo";
-        }
-    }
-    uint64_t width = le32(data + 8);
-    uint64_t height = le32(data + 12);
-    uint64_t colors = le32(data + 16);
-    if(width == 0 || height == 0 || width > LOGO_MAX_SIDE || height > LOGO_MAX_SIDE ||
-       colors == 0 || colors > LOGO_MAX_COLORS || size != LOGO_HEADER_SIZE + colors * 3 + width * height)
-    {
-        return "is a logo with a wrong size";
-    }
-
-    const uint8_t *palette = data + LOGO_HEADER_SIZE;
-    const uint8_t *pixels = palette + colors * 3;
-    for(uint64_t i = 0; i < width * height; i++)
-    {
-        if(pixels[i] > colors)
-        {
-            return "uses a color it does not have";
-        }
-    }
-    for(uint64_t k = 0; k < colors; k++)
-    {
-        palette_set((int)k + 1, ((uint32_t)palette[k * 3] << 16) | ((uint32_t)palette[k * 3 + 1] << 8) | palette[k * 3 + 2]);
-    }
-
-    uint64_t x0 = width < screen.width ? (screen.width - width) / 2 : 0;
-    uint64_t y0 = height < screen.height ? (screen.height - height) / 2 : 0;
-    uint64_t sx = width > screen.width ? (width - screen.width) / 2 : 0;
-    uint64_t sy = height > screen.height ? (height - screen.height) / 2 : 0;
-
-    memcpy(logo_storage, pixels, width * height);
-    logo.pixels = logo_storage;
-    logo.width = width;
-    logo.x0 = x0;
-    logo.y0 = y0;
-    logo.sx = sx;
-    logo.sy = sy;
-    logo.x1 = x0 + (width - sx < screen.width - x0 ? width - sx : screen.width - x0);
-    logo.y1 = y0 + (height - sy < screen.height - y0 ? height - sy : screen.height - y0);
-
-    for(uint64_t y = logo.y0; y < logo.y1; y++)
-    {
-        volatile uint8_t *line = screen.fb + y * screen.stride;
-        for(uint64_t x = logo.x0; x < logo.x1; x++)
-        {
-            uint8_t under = logo_at(x, y);
-            if(under != 0)
-            {
-                line[x] = compose(line[x] == screen.color, under);
-            }
-        }
-    }
-    return 0;
-}
-
-#endif /* __eBoot__ || __eBEC__ */
 
 #if __eBoot__ || __eBEC__
 
@@ -540,7 +204,7 @@ static int recovery_command(const char *command,
         }
         verbosef("[" __target_label__ "] logo signature valid\n");
 
-        const char *why = draw_logo(image.data, image.size);
+        const char *why = gui_draw_logo(image.data, image.size);
         if(why != NULL)
         {
             printf("[" __target_label__ "] logo error: %s\n", why);
@@ -817,10 +481,10 @@ void eboot_main(struct e64_boot_info *info,
     memcpy(img4_this_device.im4m_digest, eboot_info->im4m_digest, IMG4_DIGEST_SIZE);
 
     verbose_set(eboot_info->verbose);
-    bool success = screen_init(info);
+    bool success = gui_init_with_header(info);
     if(success)
     {
-        put_set(screen_putc);
+        put_set(gui_putc);
     }
     verbosef("%s (%s)\n", EBOOT_BUILD_TAG, EBOOT_BUILD_STYLE);
 
@@ -873,7 +537,7 @@ void eboot_main(struct e64_boot_info *info,
     if(success)
     {
         verbosef("[" __target_label__ "] showing logo\n");
-        const char *why = draw_logo(logo_image.data, logo_image.size);
+        const char *why = gui_draw_logo(logo_image.data, logo_image.size);
         if(why != 0)
         {
             printf("[" __target_label__ "] failed to show logo: '%s'\n", why);
@@ -1088,8 +752,8 @@ void llb_main(struct e64_boot_info *info,
     }
 
     /* hello framebuffer basically */
-    bool display_is_up = display_init();
-    if(display_is_up)
+    bool gui_is_up = gui_init();
+    if(gui_is_up)
     {
         put_set(gui_putc);
     }
