@@ -1016,7 +1016,7 @@ void securerom_main(void)
     /* initializing DFU personalization =3 */
     if(nvram_generate_nonce())
     {
-        printf("[%T] ApNonce generation failed\n");
+        printf("[" __target_label__ "] ApNonce generation failed\n");
         return;
     }
     nvram_read_nonce(nonce);
