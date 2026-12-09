@@ -596,6 +596,9 @@ void eboot_main(struct e64_boot_info *info,
 
     verbosef("[" __target_label__ "] upload buffer: %p (capacity=%llu)\n", upload_buf, (unsigned long long)upload_capacity);
 
+    /* zero out cmdline before doing anything */
+    memset(info->cmdline, 0, sizeof(info->cmdline));
+
     udc_recovery_run((uintptr_t)upload_buf, upload_capacity, recovery_command, &ctx);
 #endif /* __eBoot__ */
 
