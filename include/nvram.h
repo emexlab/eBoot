@@ -36,16 +36,17 @@
 #define NVRAM_NAME_COMMON       "common"
 
 #if __eBootSource__
-#define NVRAM_BASE              (EMEX64_MMIO_BASE + EMEX64_PAGE_SIZE * 11)
-#define NVRAM_BYTES             0x10000UL
+#define NVRAM_BASE                      (EMEX64_MMIO_BASE + EMEX64_PAGE_SIZE * 11)
+#define NVRAM_BYTES                     0x10000UL
 
-#define NVRAM_REG_NONCE_CTRL    0x10008
-#define NVRAM_REG_AP_NONCE      0x10010
-#define NVRAM_REG_BOOT_NONCE    0x10030
+#define NVRAM_REG_NONCE_CTRL            0x10008
+#define NVRAM_REG_AP_NONCE              0x10010
+#define NVRAM_REG_BOOT_NONCE            0x10030
+#define NVRAM_REG_AP_NONCE_GENERATOR    0x10050
 
-#define NVRAM_NONCE_BYTES       32
-#define NVRAM_NONCE_GENERATE    1
-#define NVRAM_NONCE_COMMIT      2
+#define NVRAM_NONCE_BYTES               32
+#define NVRAM_NONCE_GENERATE            1
+#define NVRAM_NONCE_COMMIT              2
 #endif /* __eBootSource__ */
 
 EBOOT_EXPORT uint8_t nvram_checksum(const uint8_t header[NVRAM_HEADER_SIZE]);

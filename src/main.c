@@ -995,6 +995,22 @@ void securerom_main(void)
     sata_init();
     usb_init();
 
+    /* initializing ApNonce generator if needed */
+    uint64_t nonce_generator = mmio_read64(NVRAM_BASE + NVRAM_REG_AP_NONCE_GENERATOR);
+    if(nonce_generator == 0)
+    {
+        printf("[" __target_label__ "] ApNonce generator is 0, trying to generate\n");
+        __asm__ __volatile__("rdrnd %0" : "=r"(nonce_generator));
+        mmio_write64(NVRAM_BASE + NVRAM_REG_AP_NONCE_GENERATOR, nonce_generator);
+
+        nonce_generator = mmio_read64(NVRAM_BASE + NVRAM_REG_AP_NONCE_GENERATOR);
+        if(nonce_generator == 0)
+        {
+            printf("[" __target_label__ "] ApNonce generator is still 0 which is illegal\n");
+            return;
+        }
+    }
+
     /* initializing installed boot personalization */
     uint8_t nonce[NVRAM_NONCE_BYTES];
     uint8_t hash[IMG4_NONCE_HASH_SIZE];
