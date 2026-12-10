@@ -1295,6 +1295,7 @@ done:
 
 #include "tss.h"
 #include "epsw.h"
+#include "ota.h"
 
 int main(int argc, char **argv)
 {
@@ -1402,6 +1403,10 @@ int main(int argc, char **argv)
     {
         result = tss_serve(argv[argi + 1], argv[argi + 2], argv[argi + 3]);
     }
+    else if((rem == 10 || rem == 12) && strcmp(argv[argi], "ota") == 0 && kbag_count == 0)
+    {
+        result = ota_create(argv[argi + 1], argv[argi + 2], argv[argi + 3], argv[argi + 4], argv[argi + 5], argv[argi + 6], argv[argi + 7], argv[argi + 8], argv[argi + 9], rem == 12 ? argv[argi + 10] : NULL, rem == 12 ? argv[argi + 11] : NULL);
+    }
     else if((rem == 10 || rem == 11) && strcmp(argv[argi], "epsw") == 0 && kbag_count == 0)
     {
         result = epsw_create(argv[argi + 1], argv[argi + 2], argv[argi + 3], argv[argi + 4], argv[argi + 5], argv[argi + 6], argv[argi + 7], argv[argi + 8], argv[argi + 9], rem == 11 ? argv[argi + 10] : NULL);
@@ -1420,6 +1425,7 @@ int main(int argc, char **argv)
                 "       img4 enable <database> <build>\n"
                 "       img4 disable <database> <build>\n"
                 "       img4 serve <keys> <database> <port>\n"
+                "       img4 ota <root> <os> <product> <version> <build> <release type> <build-train> <device> <output> [update-kernel.im4p update-ramdisk.im4p]\n"
                 "       img4 epsw <root> <os> <product> <version> <build> <release type> <build-train> <device> <output> [system.im4p]\n");
     }
 
