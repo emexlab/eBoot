@@ -830,18 +830,23 @@ void llb_main(struct e64_boot_info *info,
     verbosef("[" __target_label__ "] going back into download mode\n");
 
     /* DFU download mode */
+    size_t dfu_max = malloc_max_aligned(EMEX64_PAGE_SIZE);
+    void *dfu_buf = memalign(EMEX64_PAGE_SIZE, dfu_max);
+    if(dfu_buf == NULL)
+    {
+        printf("[" __target_label__ "] out of memory for DFU download buffer\n");
+        goto fail;
+    }
+
     for(;;)
     {
-        uint64_t dfu_load = dram_base;
-        uint64_t dfu_max = dram_size;
         size_t dfu_size = 0;
-
-        if(!udc_dfu_run(dfu_load, dfu_max, &dfu_size))
+        if(!udc_dfu_run((uint64_t)(uintptr_t)dfu_buf, dfu_max, &dfu_size))
         {
             continue;
         }
 
-        int err = img4_verify((const uint8_t *)dfu_load, dfu_size, EBOOT_LOADER_IMAGE_EBEC_TYPE, &img4_root_master, &img4_this_device, &eboot_image, true);
+        int err = img4_verify((const uint8_t *)dfu_buf, dfu_size, EBOOT_LOADER_IMAGE_EBEC_TYPE, &img4_root_master, &img4_this_device, &eboot_image, true);
         if(err != IMG4_OK)
         {
             printf("[" __target_label__ "] DFU eBEC signature invalid: %s\n", img4_error(err));
@@ -884,6 +889,8 @@ fail:
 }
 
 #elif __SecureROM__
+
+#define STACK_SIZE 0x4000UL
 
 void securerom_boot_into_next_stage(struct img4_image *next_image,
                                     struct blkdev *blk,
@@ -953,9 +960,6 @@ void securerom_boot_into_next_stage(struct img4_image *next_image,
     fw_jump(exec_start, &boot_info, &eboot_info);
 }
 
-#define SRAM_END   0x00400000UL
-#define STACK_SIZE 0x4000UL
-
 void securerom_main(void) __asm__("eboot_main");
 void securerom_main(void)
 {
@@ -964,7 +968,7 @@ void securerom_main(void)
     put_set(uart_putc);
     verbose_set(true);  /* SecureROM shall be loud in UART */
 
-    malloc_init((uintptr_t)__bss_end, (SRAM_END - STACK_SIZE) - (uintptr_t)__bss_end);
+    malloc_init((uintptr_t)__bss_end, (EMEX64_SRAM_END - STACK_SIZE) - (uintptr_t)__bss_end);
 
     printf("%s\n", SECUREROM_BUILD_BANNER);
     printf("%s\n", SECUREROM_BUILD_STYLE);
@@ -988,14 +992,6 @@ void securerom_main(void)
     nvme_init();
     sata_init();
     usb_init();
-
-    /*
-     * calculating load address of the LLB image
-     * and __bss_end is perfect for this purpose
-     * since the bss section of the SecureROM
-     * lives in SRAM.
-     */
-    uintptr_t load = ((uint64_t)__bss_end + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
 
     /* initializing installed boot personalization */
     uint8_t nonce[NVRAM_NONCE_BYTES];
@@ -1052,18 +1048,24 @@ void securerom_main(void)
     memcpy(img4_this_device.nonce_hash, hash, sizeof(hash));
 
     /* DFU download mode */
+    size_t dfu_max = malloc_max_aligned(EMEX64_PAGE_SIZE);
+    void *dfu_buf = memalign(EMEX64_PAGE_SIZE, dfu_max);
+    if(dfu_buf == NULL)
+    {
+        printf("[" __target_label__ "] out of memory for DFU download buffer\n");
+        return;
+    }
+
     for(;;)
     {
-        uint64_t dfu_max = fw_ram_end() - load;
         size_t dfu_size = 0;
-
-        if(!udc_dfu_run(load, dfu_max, &dfu_size))
+        if(!udc_dfu_run((uint64_t)(uintptr_t)dfu_buf, dfu_max, &dfu_size))
         {
             continue;
         }
 
         struct img4_image ebss_image;
-        int err = img4_verify((const uint8_t *)load, dfu_size, EBOOT_LOADER_IMAGE_EBSS_TYPE, &img4_root_master, &img4_this_device, &ebss_image, false);
+        int err = img4_verify((const uint8_t *)dfu_buf, dfu_size, EBOOT_LOADER_IMAGE_EBSS_TYPE, &img4_root_master, &img4_this_device, &ebss_image, false);
         if(err != IMG4_OK)
         {
             printf("[" __target_label__ "] DFU eBSS signature invalid: %s\n", img4_error(err));
