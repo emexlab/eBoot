@@ -54,6 +54,7 @@ EBOOT_EXPORT int nvram_common(const uint8_t *nvram, size_t size, size_t *offset,
 EBOOT_EXPORT int nvram_get(const uint8_t *vars, size_t size, const char *name, const char **value, size_t *value_size);
 #if __eBootSource__
 EBOOT_EXPORT void nvram_read_boot_args(char *out, uint64_t size);
+EBOOT_EXPORT int nvram_ota_update_requested(void);
 EBOOT_EXPORT void nvram_read_nonce(uint8_t nonce[NVRAM_NONCE_BYTES]);
 EBOOT_EXPORT void nvram_read_boot_nonce(uint8_t nonce[NVRAM_NONCE_BYTES]);
 EBOOT_EXPORT int nvram_generate_nonce(void);

@@ -143,6 +143,33 @@ void nvram_read_boot_args(char *out,
     out[value_size] = 0;
 }
 
+int nvram_ota_update_requested(void)
+{
+    const char *value;
+    size_t value_size, offset, length;
+    uint64_t bytes = mmio_read64(NVRAM_BASE + NVRAM_BYTES);
+    if(bytes == 0 || bytes > NVRAM_BYTES)
+    {
+        bytes = NVRAM_BYTES;
+    }
+
+    static uint8_t nvram_buf[NVRAM_BYTES];
+    for(uint64_t i = 0; i < bytes; i += 8)
+    {
+        uint64_t word = mmio_read64(NVRAM_BASE + i);
+        size_t n = bytes - i < 8 ? bytes - i : 8;
+        memcpy(nvram_buf + i, &word, n);
+    }
+
+    if(nvram_common(nvram_buf, bytes, &offset, &length) != 0 ||
+       nvram_get(nvram_buf + offset, length, "ota-update", &value, &value_size) != 0)
+    {
+        return 0;
+    }
+
+    return value_size == 1 && value[0] == '1';
+}
+
 static void nvram_read_nonce_at(uint8_t nonce[NVRAM_NONCE_BYTES],
                                 uint64_t reg)
 {
