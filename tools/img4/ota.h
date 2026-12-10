@@ -81,10 +81,14 @@ static int ota_check_im4p(FILE *f,
     off_t outer, end, pos;
     char value[4];
 
-    if(strlen(type) != 4 || fseeko(f, 0, SEEK_SET) || ota_der_element(f, 0x30, size, &outer) || outer != size || ota_der_element(f, 0x16, outer, &end) ||
-       (pos = ftello(f)) < 0 || end - pos != 4 || fread(value, 1, 4, f) != 4 || memcmp(value, "IM4P", 4) || ota_der_element(f, 0x16, outer, &end) ||
-       (pos = ftello(f)) < 0 || end - pos != 4 || fread(value, 1, 4, f) != 4 || memcmp(value, type, 4) || ota_der_element(f, 0x16, outer, &end) || fseeko(f, end, SEEK_SET) || ota_der_element(f, 0x04, outer, &end) ||
-       (pos = ftello(f)) < 0 || end <= pos || fseeko(f, end, SEEK_SET))
+    if(strlen(type) != 4 || fseeko(f, 0, SEEK_SET) ||
+       ota_der_element(f, 0x30, size, &outer) || outer != size ||
+       ota_der_element(f, 0x16, outer, &end) || (pos = ftello(f)) < 0 || end - pos != 4 ||
+       fread(value, 1, 4, f) != 4 || memcmp(value, "IM4P", 4) ||
+       ota_der_element(f, 0x16, outer, &end) || (pos = ftello(f)) < 0 || end - pos != 4 ||
+       fread(value, 1, 4, f) != 4 || memcmp(value, type, 4) ||
+       ota_der_element(f, 0x16, outer, &end) || fseeko(f, end, SEEK_SET) ||
+       ota_der_element(f, 0x04, outer, &end) || (pos = ftello(f)) < 0 || end <= pos || fseeko(f, end, SEEK_SET))
     {
         return -1;
     }
@@ -93,7 +97,6 @@ static int ota_check_im4p(FILE *f,
     {
         return -1;
     }
-
     return fseeko(f, 0, SEEK_SET) ? -1 : 0;
 }
 
@@ -116,7 +119,6 @@ static int ota_add_component(zip_t *archive,
     {
         goto cleanup;
     }
-
     if(stat(output, &output_stat) == 0 && input_stat.st_dev == output_stat.st_dev && input_stat.st_ino == output_stat.st_ino)
     {
         fprintf(stderr, "ota: output overlaps input\n");
@@ -137,9 +139,7 @@ static int ota_add_component(zip_t *archive,
         }
         size += count;
     }
-    if(ferror(input) || size != (uint64_t)input_stat.st_size ||
-       EVP_DigestFinal_ex(ctx, digest, &digest_size) != 1 ||
-       digest_size != sizeof(digest) || fflush(snapshot))
+    if(ferror(input) || size != (uint64_t)input_stat.st_size || EVP_DigestFinal_ex(ctx, digest, &digest_size) != 1 || digest_size != sizeof(digest) || fflush(snapshot))
     {
         goto cleanup;
     }
@@ -209,9 +209,9 @@ static int ota_create(const char *root,
                       const char *update_kernel,
                       const char *update_ramdisk)
 {
-    if(strcmp(os, "linux") || !*root || !*product || !*version || !*build || !*build_train || !*device || !*output || (!!update_kernel != !!update_ramdisk))
+    if(strcmp(os, "linux") || !*root || !*product || !*version || !*build || !*build_train || !*device || !*output || (!update_kernel || !*update_kernel || !update_ramdisk || !*update_ramdisk))
     {
-        fprintf(stderr, "ota: Linux build metadata and a complete optional update environment required\n");
+        fprintf(stderr, "ota: Linux build metadata and a complete UpdateBrain pair required\n");
         return 1;
     }
     if(!strcmp(release_type, "Internal") || !strcmp(release_type, "internal"))
@@ -242,15 +242,15 @@ static int ota_create(const char *root,
     }
 
     const struct epsw_component components[] = {
-        { "LLB", llb, "Firmware/all_flash/LLB.e642500.im4p", "illb", "Boot" },
-        { "eBoot", eboot, "Firmware/all_flash/eBoot.e642500.im4p", "ebot", "Boot" },
-        { "BootLogo", logo, "Firmware/all_flash/EmexLogo.e642500.im4p", "logo", "Boot" },
-        { "KernelCache", kernel, "kernelcache.release.e642500.im4p", "krnl", "Boot" },
-        { "System", system, "System.im4p", "syst", "Boot" },
-        { "UpdateKernelCache", update_kernel, "Update/kernelcache.update.e642500.im4p", "rkrn", "Update" },
-        { "UpdateRamDisk", update_ramdisk, "Update/UpdateRamDisk.e642500.im4p", "rdsk", "Update" },
+        { "LLB", llb, "AssetData/boot/LLB.e642500.im4p", "illb", "Boot" },
+        { "eBoot", eboot, "AssetData/boot/eBoot.e642500.im4p", "ebot", "Boot" },
+        { "BootLogo", logo, "AssetData/boot/EmexLogo.e642500.im4p", "logo", "Boot" },
+        { "KernelCache", kernel, "AssetData/boot/kernelcache.release.e642500.im4p", "krnl", "Boot" },
+        { "System", system, "AssetData/payloadv2/System.im4p", "syst", "Boot" },
+        { "UpdateKernelCache", update_kernel, "AssetData/UpdateBrain/kernelcache.update.e642500.im4p", "rkrn", "Update" },
+        { "UpdateRamDisk", update_ramdisk, "AssetData/UpdateBrain/UpdateRamDisk.e642500.im4p", "rdsk", "Update" },
     };
-    const size_t count = update_kernel ? 7 : 5;
+    const size_t count = sizeof(components) / sizeof(components[0]);
 
     char temporary[PATH_MAX];
     int length = snprintf(temporary, sizeof(temporary), "%s.XXXXXX", output);
@@ -277,10 +277,39 @@ static int ota_create(const char *root,
     int result = 1;
     plist_t manifest = epsw_metadata(os, product, version, build, release_type, build_train, device, 1);
     plist_dict_set_item(manifest, "PackageType", plist_new_string("OTA"));
+    plist_dict_set_item(manifest, "PackageVersion", plist_new_uint(1));
     plist_dict_set_item(manifest, "UpdateType", plist_new_string("Full"));
     plist_dict_set_item(manifest, "PreserveData", plist_new_bool(1));
-    plist_dict_set_item(manifest, "UpdateEnvironmentIncluded", plist_new_bool(!!update_kernel));
-    plist_t update = plist_copy(manifest);
+    plist_dict_set_item(manifest, "UpdateEnvironmentIncluded", plist_new_bool(1));
+    plist_dict_set_item(manifest, "PathBase", plist_new_string("ArchiveRoot"));
+
+    plist_t info = plist_new_dict();
+    plist_t devices = plist_new_array();
+    plist_array_append_item(devices, plist_new_string(device));
+    plist_dict_set_item(info, "AssetType", plist_new_string("com.emexlabs.MobileAsset.ShiraSoftwareUpdate"));
+    plist_dict_set_item(info, "OSVersion", plist_new_string(version));
+    plist_dict_set_item(info, "Build", plist_new_string(build));
+    plist_dict_set_item(info, "ReleaseType", plist_new_string(release_type));
+    plist_dict_set_item(info, "SupportedDevices", devices);
+    plist_dict_set_item(info, "UpdateType", plist_new_string("Full"));
+
+    plist_t update = plist_new_dict();
+    plist_dict_set_item(update, "PackageVersion", plist_new_uint(1));
+    plist_dict_set_item(update, "UpdateType", plist_new_string("Full"));
+    plist_dict_set_item(update, "RequiresPersonalization", plist_new_bool(1));
+    plist_dict_set_item(update, "PreserveData", plist_new_bool(1));
+    plist_dict_set_item(update, "RequiresReboot", plist_new_bool(1));
+    plist_dict_set_item(update, "SystemImageIncluded", plist_new_bool(1));
+    plist_dict_set_item(update, "UpdateBrainIncluded", plist_new_bool(1));
+    plist_dict_set_item(update, "BuildManifest", plist_new_string("BuildManifest.plist"));
+
+    plist_t metadata = plist_new_dict();
+    plist_dict_set_item(metadata, "PackageFormat", plist_new_string("ShiraOTA"));
+    plist_dict_set_item(metadata, "PackageVersion", plist_new_uint(1));
+    plist_dict_set_item(metadata, "BuildManifest", plist_new_string("AssetData/BuildManifest.plist"));
+    plist_dict_set_item(metadata, "ComponentCount", plist_new_uint(count));
+    plist_dict_set_item(metadata, "DigestAlgorithm", plist_new_string("SHA256"));
+
     plist_t entries = plist_new_dict();
     plist_dict_set_item(manifest, "Manifest", entries);
 
@@ -291,10 +320,14 @@ static int ota_create(const char *root,
             goto cleanup;
         }
     }
-    if(epsw_add_plist(archive, "BuildManifest.plist", manifest) || epsw_add_plist(archive, "Update.plist", update))
+    if(epsw_add_plist(archive, "Info.plist", info) ||
+       epsw_add_plist(archive, "META-INF/com.emexlabs.ZipMetadata.plist", metadata) ||
+       epsw_add_plist(archive, "AssetData/Info.plist", update) ||
+       epsw_add_plist(archive, "AssetData/BuildManifest.plist", manifest))
     {
         goto cleanup;
     }
+
     if(zip_close(archive))
     {
         fprintf(stderr, "ota: %s\n", zip_strerror(archive));
@@ -320,6 +353,8 @@ cleanup:
     }
     plist_free(manifest);
     plist_free(update);
+    plist_free(info);
+    plist_free(metadata);
     return result;
 }
 

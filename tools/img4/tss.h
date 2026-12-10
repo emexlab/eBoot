@@ -26,31 +26,76 @@
 #include <microhttpd.h>
 #include <plist/plist.h>
 #include <zip.h>
+#include <openssl/evp.h>
 #include <signal.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
-#define TSS_COMPONENT_COUNT 10
+#define TSS_RESTORE_COUNT   10
+#define TSS_OTA_COUNT       7
 #define TSS_BOOT_COUNT      5
 #define TSS_MAX_REQUEST     65536
 
-static const struct {
+struct tss_component {
     const char *name;
     const char *type;
-} tss_components[TSS_COMPONENT_COUNT] = {
-    /* installed shenanigans =3 */
-    { "LLB",                "illb" },
-    { "eBoot",              "ebot" },
-    { "BootLogo",           "logo" },
-    { "KernelCache",        "krnl" },
-    { "System",             "syst" },
+    const char *path;
+};
 
-    /* dfu shenanigans =3 */
-    { "eBSS",               "ebss" },
-    { "eBEC",               "ebec" },
-    { "RestoreLogo",        "logo" },
-    { "RestoreRamDisk",     "rdsk" },
-    { "RestoreKernelCache", "rkrn" }
+static const struct tss_component tss_restore_components[TSS_RESTORE_COUNT] = {
+    /* installed shenanigans =3 */
+    { "LLB",                "illb", NULL },
+    { "eBoot",              "ebot", NULL },
+    { "BootLogo",           "logo", NULL },
+    { "KernelCache",        "krnl", NULL },
+    { "System",             "syst", NULL },
+
+    /* DFU shenanigans =3 */
+    { "eBSS",               "ebss", NULL },
+    { "eBEC",               "ebec", NULL },
+    { "RestoreLogo",        "logo", NULL },
+    { "RestoreRamDisk",     "rdsk", NULL },
+    { "RestoreKernelCache", "rkrn", NULL }
+};
+
+static const struct tss_component tss_ota_components[TSS_OTA_COUNT] = {
+    { "LLB",               "illb", "AssetData/boot/LLB.e642500.im4p" },
+    { "eBoot",             "ebot", "AssetData/boot/eBoot.e642500.im4p" },
+    { "BootLogo",          "logo", "AssetData/boot/EmexLogo.e642500.im4p" },
+    { "KernelCache",       "krnl", "AssetData/boot/kernelcache.release.e642500.im4p" },
+    { "System",            "syst", "AssetData/payloadv2/System.im4p" },
+    { "UpdateKernelCache", "rkrn", "AssetData/UpdateBrain/kernelcache.update.e642500.im4p" },
+    { "UpdateRamDisk",     "rdsk", "AssetData/UpdateBrain/UpdateRamDisk.e642500.im4p" }
+};
+
+struct tss_package {
+    const char *name;
+    const char *manifest_path;
+    const char *record_suffix;
+    const char *session_group;
+    const char *binding_key;
+    const struct tss_component *components;
+    int count;
+};
+
+static const struct tss_package tss_epsw = {
+    "EPSW",
+    "BuildManifest.plist",
+    ".plist",
+    "Restore",
+    "RestoreBootManifest",
+    tss_restore_components,
+    TSS_RESTORE_COUNT
+};
+
+static const struct tss_package tss_ota = {
+    "OTA",
+    "AssetData/BuildManifest.plist",
+    "+ota.plist",
+    "Update",
+    "UpdateBootManifest",
+    tss_ota_components,
+    TSS_OTA_COUNT
 };
 
 static int tss_valid_build(const char *build)
@@ -73,9 +118,93 @@ static int tss_path(char *out,
     {
         return -1;
     }
-
     int n = snprintf(out, size, "%s/%s%s", db, build, suffix);
     return n >= 0 && (size_t)n < size ? 0 : -1;
+}
+
+static int tss_zip_count(zip_t *zip,
+                         const char *path)
+{
+    zip_int64_t count = zip_get_num_entries(zip, 0);
+    if(count < 0)
+    {
+        return -1;
+    }
+    int found = 0;
+    for(zip_uint64_t i = 0; i < (zip_uint64_t)count; i++)
+    {
+        const char *name = zip_get_name(zip, i, 0);
+        if(!name)
+        {
+            return -1;
+        }
+        if(!strcmp(name, path) && ++found > 1)
+        {
+            return 2;
+        }
+    }
+    return found;
+}
+
+static int tss_string_is(plist_t dict,
+                         const char *key,
+                         const char *expected)
+{
+    plist_t node = plist_dict_get_item(dict, key);
+    if(!node || plist_get_node_type(node) != PLIST_STRING)
+    {
+        return 0;
+    }
+    char *value = NULL;
+    plist_get_string_val(node, &value);
+    int equal = value && !strcmp(value, expected);
+    free(value);
+    return equal;
+}
+
+static int tss_uint_is(plist_t dict,
+                       const char *key,
+                       uint64_t expected)
+{
+    plist_t node = plist_dict_get_item(dict, key);
+    uint64_t value = 0;
+    if(!node || plist_get_node_type(node) != PLIST_UINT)
+    {
+        return 0;
+    }
+    plist_get_uint_val(node, &value);
+    return value == expected;
+}
+
+static int tss_true(plist_t dict,
+                    const char *key)
+{
+    plist_t node = plist_dict_get_item(dict, key);
+    uint8_t value = 0;
+    if(!node || plist_get_node_type(node) != PLIST_BOOLEAN)
+    {
+        return 0;
+    }
+    plist_get_bool_val(node, &value);
+    return value == 1;
+}
+
+static int tss_transport_ok(plist_t entry,
+                            const struct buf *im4p)
+{
+    plist_t node = plist_dict_get_item(entry, "SHA256");
+    if(!tss_uint_is(entry, "Size", im4p->n) || !node || plist_get_node_type(node) != PLIST_DATA)
+    {
+        return 0;
+    }
+    char *expected = NULL;
+    uint64_t size = 0;
+    uint8_t digest[32];
+    unsigned int length = 0;
+    plist_get_data_val(node, &expected, &size);
+    int ok = expected && size == sizeof(digest) && EVP_Digest(im4p->p, im4p->n, digest, &length, EVP_sha256(), NULL) == 1 && length == sizeof(digest) && !memcmp(expected, digest, sizeof(digest));
+    free(expected);
+    return ok;
 }
 
 static uint8_t *tss_zip_read(zip_t *zip,
@@ -85,7 +214,10 @@ static uint8_t *tss_zip_read(zip_t *zip,
 {
     zip_stat_t st;
     zip_stat_init(&st);
-
+    if(tss_zip_count(zip, path) != 1)
+    {
+        return NULL;
+    }
     if(zip_stat(zip, path, 0, &st) != 0 || !(st.valid & ZIP_STAT_SIZE) || st.size == 0 || st.size > limit || st.size > SIZE_MAX)
     {
         return NULL;
@@ -134,11 +266,9 @@ static uint8_t *tss_zip_read(zip_t *zip,
 
 static int tss_register(const char *db,
                         const char *build,
-                        const char *epsw)
+                        const char *archive)
 {
-    char output[4096];
-
-    if(tss_path(output, sizeof(output), db, build, ".plist"))
+    if(!tss_valid_build(build))
     {
         return 1;
     }
@@ -149,7 +279,7 @@ static int tss_register(const char *db,
     }
 
     int error;
-    zip_t *zip = zip_open(epsw, ZIP_RDONLY, &error);
+    zip_t *zip = zip_open(archive, ZIP_RDONLY, &error);
     if(!zip)
     {
         return 1;
@@ -161,89 +291,113 @@ static int tss_register(const char *db,
     plist_t manifest = NULL;
     plist_t record = NULL;
     char *xml = NULL;
-    char *version = NULL;
     uint32_t xml_size = 0;
+    char output[4096];
+    const struct tss_package *package = NULL;
 
-    data = tss_zip_read(zip, "BuildManifest.plist", &size, TSS_MAX_REQUEST);
+    int restore_count = tss_zip_count(zip, tss_epsw.manifest_path);
+    int ota_count = tss_zip_count(zip, tss_ota.manifest_path);
+    if(restore_count == 1 && ota_count == 0)
+    {
+        package = &tss_epsw;
+    }
+    else if(restore_count == 0 && ota_count == 1)
+    {
+        package = &tss_ota;
+    }
+    else
+    {
+        goto done;
+    }
+
+    if(tss_path(output, sizeof(output), db, build, package->record_suffix))
+    {
+        goto done;
+    }
+    data = tss_zip_read(zip, package->manifest_path, &size, TSS_MAX_REQUEST);
     if(!data)
     {
         goto done;
     }
-
     plist_from_xml((const char *)data, (uint32_t)size, &manifest);
-
     free(data);
     data = NULL;
-
-    if(!manifest)
+    if(!manifest || plist_get_node_type(manifest) != PLIST_DICT || !tss_string_is(manifest, "ProductBuildVersion", build))
     {
         goto done;
     }
 
-    plist_get_string_val(plist_dict_get_item(manifest, "ProductBuildVersion"), &version);
-    if(!version || strcmp(version, build))
+    if(package == &tss_ota && (!tss_string_is(manifest, "PackageType", "OTA") ||
+                               !tss_uint_is(manifest, "PackageVersion", 1) ||
+                               !tss_uint_is(manifest, "ManifestVersion", 2) ||
+                               !tss_string_is(manifest, "PathBase", "ArchiveRoot") ||
+                               !tss_string_is(manifest, "UpdateType", "Full") ||
+                               !tss_string_is(manifest, "OperatingSystem", "linux") ||
+                               !tss_true(manifest, "PreserveData") ||
+                               !tss_true(manifest, "SystemImageIncluded") ||
+                               !tss_true(manifest, "UpdateEnvironmentIncluded") ||
+                               !tss_true(manifest, "RequiresPersonalization")))
     {
         goto done;
     }
 
     plist_t entries = plist_dict_get_item(manifest, "Manifest");
-    if(!entries || plist_get_node_type(entries) != PLIST_DICT || plist_dict_get_size(entries) != TSS_COMPONENT_COUNT)
+    if(!entries || plist_get_node_type(entries) != PLIST_DICT || plist_dict_get_size(entries) != (uint32_t)package->count)
     {
         goto done;
     }
 
     record = plist_new_dict();
     plist_dict_set_item(record, "BuildVersion", plist_new_string(build));
-
+    if(package == &tss_ota)
+    {
+        plist_dict_set_item(record, "PackageType", plist_new_string("OTA"));
+    }
     plist_t approved = plist_new_dict();
     plist_dict_set_item(record, "Manifest", approved);
 
-    for(int i = 0; i < TSS_COMPONENT_COUNT; i++)
+    for(int i = 0; i < package->count; i++)
     {
-        plist_t entry = plist_dict_get_item(entries, tss_components[i].name);
-        if(!entry)
+        const struct tss_component *spec = &package->components[i];
+        plist_t entry = plist_dict_get_item(entries, spec->name);
+        const char *expected_group = i < TSS_BOOT_COUNT ? "Boot" : package->session_group;
+        if(!entry || plist_get_node_type(entry) != PLIST_DICT || !tss_string_is(entry, "ManifestGroup", expected_group))
+        {
+            goto done;
+        }
+        if(package == &tss_ota && (!tss_string_is(entry, "Path", spec->path) || !tss_string_is(entry, "Type", spec->type)))
         {
             goto done;
         }
 
         char *path = NULL;
-        char *group = NULL;
-
         plist_get_string_val(plist_dict_get_item(entry, "Path"), &path);
-        plist_get_string_val(plist_dict_get_item(entry, "ManifestGroup"), &group);
-
-        const char *expected_group = i < TSS_BOOT_COUNT ? "Boot" : "Restore";
-
-        if(!path || !group || strcmp(group, expected_group))
+        if(!path)
         {
-            free(path);
-            free(group);
             goto done;
         }
 
-        free(group);
-
         struct buf im4p = {0};
         struct manifest_component component = {0};
-
         im4p.p = tss_zip_read(zip, path, &im4p.n, 3ULL * 1024 * 1024 * 1024);
         free(path);
-
         if(!im4p.p)
         {
             goto done;
         }
 
         int rc = measure_im4p(&im4p, &component);
+        if(package == &tss_ota && !tss_transport_ok(entry, &im4p))
+        {
+            rc = 1;
+        }
         free(im4p.p);
-
-        if(rc || strcmp(component.type, tss_components[i].type))
+        if(rc || strcmp(component.type, spec->type))
         {
             goto done;
         }
-
-        plist_dict_set_item(approved, tss_components[i].name, plist_new_data((const char *)component.digest, IMG4_DIGEST_SIZE));
-        printf("Registered %.4s (%s)\n", component.type, tss_components[i].name);
+        plist_dict_set_item(approved, spec->name, plist_new_data((const char *)component.digest, IMG4_DIGEST_SIZE));
+        printf("Measured %.4s (%s)\n", component.type, spec->name);
     }
 
     plist_to_xml(record, &xml, &xml_size);
@@ -252,15 +406,18 @@ static int tss_register(const char *db,
         goto done;
     }
 
-    /*
-     * exclusive creation... never silently replace
-     * an already registered firmware build.
-     */
     result = write_file(output, xml, xml_size, 1);
+    if(!result)
+    {
+        printf("Registered %s %s\n", package->name, build);
+    }
 
 done:
+    if(result)
+    {
+        fprintf(stderr, "TSS: registration failed for %s\n", archive);
+    }
     free(data);
-    free(version);
     free(xml);
     plist_free(manifest);
     plist_free(record);
@@ -274,15 +431,17 @@ static int tss_set_enabled(const char *db,
                            int enabled)
 {
     char record[4096];
+    char ota_record[4096];
     char disabled[4096];
 
-    if(tss_path(record, sizeof(record), db, build, ".plist") ||
+    if(tss_path(record, sizeof(record), db, build, tss_epsw.record_suffix) ||
+       tss_path(ota_record, sizeof(ota_record), db, build, tss_ota.record_suffix) ||
        tss_path(disabled, sizeof(disabled), db, build, ".disabled"))
     {
         return 1;
     }
 
-    if(access(record, R_OK) != 0)
+    if(access(record, R_OK) != 0 && access(ota_record, R_OK) != 0)
     {
         fprintf(stderr, "img4: unknown firmware build\n");
         return 1;
@@ -348,15 +507,26 @@ static plist_t tss_sign_request(const char *keys,
     plist_t response = NULL;
 
     struct buf boot = {0};
-    struct buf restore = {0};
+    struct buf session = {0};
     struct buf bman = {0};
-
-    struct manifest_component components[TSS_COMPONENT_COUNT + 1] = {0};
+    struct manifest_component components[TSS_RESTORE_COUNT + 1] = {0};
+    const struct tss_package *package = &tss_epsw;
     if(!request || plist_get_node_type(request) != PLIST_DICT)
     {
         goto done;
     }
 
+    if(plist_dict_get_item(request, "PackageType"))
+    {
+        if(tss_string_is(request, "PackageType", "OTA"))
+        {
+            package = &tss_ota;
+        }
+        else if(!tss_string_is(request, "PackageType", "EPSW"))
+        {
+            goto done;
+        }
+    }
     plist_t ecid_node = plist_dict_get_item(request, "ApECID");
     plist_t nonce_node = plist_dict_get_item(request, "ApNonce");
     if(!ecid_node || !nonce_node || plist_get_node_type(ecid_node) != PLIST_UINT || plist_get_node_type(nonce_node) != PLIST_DATA)
@@ -381,8 +551,7 @@ static plist_t tss_sign_request(const char *keys,
 
     char path[4096];
     char disabled[4096];
-
-    if(tss_path(path, sizeof(path), db, build, ".plist") ||
+    if(tss_path(path, sizeof(path), db, build, package->record_suffix) ||
        tss_path(disabled, sizeof(disabled), db, build, ".disabled"))
     {
         goto done;
@@ -415,7 +584,9 @@ static plist_t tss_sign_request(const char *keys,
     }
 
     free(record_data);
-    if(!record)
+    if(!record || plist_get_node_type(record) != PLIST_DICT ||
+       !tss_string_is(record, "BuildVersion", build) ||
+       (package == &tss_ota && !tss_string_is(record, "PackageType", "OTA")))
     {
         goto done;
     }
@@ -426,27 +597,24 @@ static plist_t tss_sign_request(const char *keys,
     if(!approved || !requested ||
        plist_get_node_type(approved) != PLIST_DICT ||
        plist_get_node_type(requested) != PLIST_DICT ||
-       plist_dict_get_size(approved) != TSS_COMPONENT_COUNT ||
-       plist_dict_get_size(requested) != TSS_COMPONENT_COUNT)
+       plist_dict_get_size(approved) != (uint32_t)package->count ||
+       plist_dict_get_size(requested) != (uint32_t)package->count)
     {
         goto done;
     }
-
-    for(int i = 0; i < TSS_COMPONENT_COUNT; i++)
+    for(int i = 0; i < package->count; i++)
     {
         uint8_t supplied[IMG4_DIGEST_SIZE];
-
-        memcpy(components[i].type, tss_components[i].type, 5);
-
-        if(tss_digest(plist_dict_get_item(approved, tss_components[i].name), components[i].digest) ||
-           tss_digest(plist_dict_get_item(requested, tss_components[i].name), supplied))
+        memcpy(components[i].type, package->components[i].type, 5);
+        if(tss_digest(plist_dict_get_item(approved, package->components[i].name), components[i].digest) ||
+           tss_digest(plist_dict_get_item(requested, package->components[i].name), supplied))
         {
             goto done;
         }
 
         if(memcmp(supplied, components[i].digest, IMG4_DIGEST_SIZE))
         {
-            fprintf(stderr, "TSS: digest mismatch: %s\n", tss_components[i].name);
+            fprintf(stderr, "TSS: digest mismatch: %s\n", package->components[i].name);
             goto done;
         }
     }
@@ -455,15 +623,11 @@ static plist_t tss_sign_request(const char *keys,
     device.ecid = ecid;
 
     mld_shake256(device.nonce_hash, sizeof(device.nonce_hash), (const uint8_t *)nonce, nonce_size);
-
-    /* generate persistent boot authorization */
-    if(make_im4m(keys, &device, components,
-                  TSS_BOOT_COUNT, &boot))
+    if(make_im4m(keys, &device, components, TSS_BOOT_COUNT, &boot))
     {
         goto done;
     }
 
-    /* bind the restore session to the boot ticket */
     uint8_t digest[IMG4_DIGEST_SIZE];
     mld_shake256(digest, sizeof(digest), boot.p, boot.n);
 
@@ -476,13 +640,11 @@ static plist_t tss_sign_request(const char *keys,
     tlv(&fields, DER_UNIVERSAL, 0, DER_OCTET_STRING, digest, sizeof(digest));
 
     sequence(&bman, &fields);
-
-    if(measure_im4p(&bman, &components[TSS_COMPONENT_COUNT]))
+    if(measure_im4p(&bman, &components[package->count]))
     {
         goto done;
     }
-
-    if(make_im4m(keys, &device, &components[TSS_BOOT_COUNT], TSS_COMPONENT_COUNT - TSS_BOOT_COUNT + 1, &restore))
+    if(make_im4m(keys, &device, &components[TSS_BOOT_COUNT], package->count - TSS_BOOT_COUNT + 1, &session))
     {
         goto done;
     }
@@ -491,16 +653,18 @@ static plist_t tss_sign_request(const char *keys,
 
     plist_dict_set_item(response, "Status", plist_new_uint(0));
     plist_dict_set_item(response, "BootManifest", plist_new_data((const char *)boot.p, boot.n));
-    plist_dict_set_item(response, "ApImg4Ticket", plist_new_data((const char *)restore.p, restore.n));
-    plist_dict_set_item(response, "RestoreBootManifest", plist_new_data((const char *)bman.p, bman.n));
-
-    printf("TSS: authorized build %s\n", build);
-
+    plist_dict_set_item(response, "ApImg4Ticket", plist_new_data((const char *)session.p, session.n));
+    plist_dict_set_item(response, package->binding_key, plist_new_data((const char *)bman.p, bman.n));
+    if(package == &tss_ota)
+    {
+        plist_dict_set_item(response, "PackageType", plist_new_string("OTA"));
+    }
+    printf("TSS: authorized %s build %s\n", package->name, build);
 done:
     free(build);
     free(nonce);
     free(boot.p);
-    free(restore.p);
+    free(session.p);
     free(bman.p);
     plist_free(record);
 
@@ -518,68 +682,49 @@ struct tss_request {
     int oversized;
 };
 
-static enum MHD_Result tss_reply(
-    struct MHD_Connection *connection,
-    unsigned int status,
-    const char *type,
-    const void *data,
-    size_t size)
+static enum MHD_Result tss_reply(struct MHD_Connection *connection,
+                                 unsigned int status,
+                                 const char *type,
+                                 const void *data,
+                                 size_t size)
 {
-    struct MHD_Response *response =
-        MHD_create_response_from_buffer(
-            size, (void *)data, MHD_RESPMEM_MUST_COPY);
-
+    struct MHD_Response *response = MHD_create_response_from_buffer(size, (void *)data, MHD_RESPMEM_MUST_COPY);
     if(!response)
     {
         return MHD_NO;
     }
 
-    MHD_add_response_header(response,
-                            "Content-Type", type);
-
-    MHD_add_response_header(response,
-                            "Cache-Control", "no-store");
-
-    enum MHD_Result rc =
-        MHD_queue_response(connection, status, response);
-
+    MHD_add_response_header(response, "Content-Type", type);
+    MHD_add_response_header(response, "Cache-Control", "no-store");
+    enum MHD_Result rc = MHD_queue_response(connection, status, response);
     MHD_destroy_response(response);
 
     return rc;
 }
 
-static enum MHD_Result tss_http(
-    void *cls,
-    struct MHD_Connection *connection,
-    const char *url,
-    const char *method,
-    const char *version,
-    const char *upload_data,
-    size_t *upload_data_size,
-    void **con_cls)
+static enum MHD_Result tss_http(void *cls,
+                                struct MHD_Connection *connection,
+                                const char *url,
+                                const char *method,
+                                const char *version,
+                                const char *upload_data,
+                                size_t *upload_data_size,
+                                void **con_cls)
 {
     struct tss_server *server = cls;
 
     if(!strcmp(method, "GET") && !strcmp(url, "/health"))
     {
-        return tss_reply(connection, 200,
-                         "text/plain", "OK\n", 3);
+        return tss_reply(connection, 200, "text/plain", "OK\n", 3);
     }
-
-    if(strcmp(method, "POST") ||
-       strcmp(url, "/tss/controller"))
+    if(strcmp(method, "POST") || strcmp(url, "/tss/controller"))
     {
-        return tss_reply(connection, 404,
-                         "text/plain", "Not found\n", 10);
+        return tss_reply(connection, 404, "text/plain", "Not found\n", 10);
     }
-
-    const char *action = MHD_lookup_connection_value(
-        connection, MHD_GET_ARGUMENT_KIND, "action");
-
+    const char *action = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "action");
     if(!action || strcmp(action, "2"))
     {
-        return tss_reply(connection, 400,
-                         "text/plain", "Bad action\n", 11);
+        return tss_reply(connection, 400, "text/plain", "Bad action\n", 11);
     }
 
     struct tss_request *request = *con_cls;
@@ -607,9 +752,7 @@ static enum MHD_Result tss_http(
 
         if(!request->oversized)
         {
-            memcpy(request->data + request->size,
-                   upload_data, *upload_data_size);
-
+            memcpy(request->data + request->size, upload_data, *upload_data_size);
             request->size += *upload_data_size;
         }
 
@@ -619,20 +762,13 @@ static enum MHD_Result tss_http(
 
     if(request->oversized)
     {
-        return tss_reply(connection, 413,
-                         "text/plain",
-                         "Request too large\n", 18);
+        return tss_reply(connection, 413, "text/plain", "Request too large\n", 18);
     }
 
     plist_t input = NULL;
 
-    plist_from_xml(request->data,
-                   (uint32_t)request->size,
-                   &input);
-
-    plist_t output = tss_sign_request(
-        server->keys, server->database, input);
-
+    plist_from_xml(request->data, (uint32_t)request->size, &input);
+    plist_t output = tss_sign_request(server->keys, server->database, input);
     plist_free(input);
 
     unsigned int status = 200;
@@ -642,12 +778,8 @@ static enum MHD_Result tss_http(
         status = 403;
         output = plist_new_dict();
 
-        plist_dict_set_item(output, "Status",
-                            plist_new_uint(94));
-
-        plist_dict_set_item(output, "Message",
-            plist_new_string(
-                "Firmware is not eligible for signing"));
+        plist_dict_set_item(output, "Status", plist_new_uint(94));
+        plist_dict_set_item(output, "Message", plist_new_string("Firmware is not eligible for signing"));
     }
 
     char *xml = NULL;
@@ -661,18 +793,15 @@ static enum MHD_Result tss_http(
         return MHD_NO;
     }
 
-    enum MHD_Result rc = tss_reply(
-        connection, status, "application/xml", xml, size);
-
+    enum MHD_Result rc = tss_reply(connection, status, "application/xml", xml, size);
     free(xml);
     return rc;
 }
 
-static void tss_completed(
-    void *cls,
-    struct MHD_Connection *connection,
-    void **con_cls,
-    enum MHD_RequestTerminationCode code)
+static void tss_completed(void *cls,
+                          struct MHD_Connection *connection,
+                          void **con_cls,
+                          enum MHD_RequestTerminationCode code)
 {
     free(*con_cls);
     *con_cls = NULL;
