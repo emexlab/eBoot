@@ -853,7 +853,7 @@ void llb_main(struct e64_boot_info *info,
             continue;
         }
 
-        verbosef("[" __target_label__ "] jumping to eBEC entry\n");
+        verbosef("[" __target_label__ "] loaded eBEC (codesignature valid) at %p - %p\n", dfu_buf, (void *)((uint8_t *)dfu_buf + dfu_size));
 
         break;
     }
@@ -877,6 +877,8 @@ void llb_main(struct e64_boot_info *info,
         info->fb_format = 1;
         info->gpu_regs = display_bar;
     }
+
+    verbosef("[" __target_label__ "] jumping to 0x%lx\n", dram_base);
 
     /* boot's into next stage hopefully */
     fw_jump(dram_base, info, eboot_info);
@@ -1071,6 +1073,8 @@ void securerom_main(void)
             printf("[" __target_label__ "] DFU eBSS signature invalid: %s\n", img4_error(err));
             continue;
         }
+
+        verbosef("[" __target_label__ "] loaded eBSS (codesignature valid) at %p - %p\n", dfu_buf, (void *)((uint8_t *)dfu_buf + dfu_size));
 
         /* booting into eBSS */
         securerom_boot_into_next_stage(&ebss_image, NULL, 0);
