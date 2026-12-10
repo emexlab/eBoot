@@ -75,6 +75,14 @@ void fw_jump(uint64_t entry,
     register uint64_t r0 __asm__("r0") = (uint64_t)boot_header;
     register uint64_t r1 __asm__("r1") = (uint64_t)eboot_header;
 
+    /*
+     * for safety reasons this has to stay assembly
+     * since this is handoff into a other img4
+     * payload basically, which is a separate file
+     * when SecureROM uses a other call convention
+     * than the img4 payload then it would clash so
+     * this protects from exactly that.
+     */
     __asm__ __volatile__(
         "b %2"
         :
