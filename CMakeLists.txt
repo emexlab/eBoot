@@ -466,7 +466,7 @@ target_link_libraries(ebss.elf PRIVATE
 img4_pack_elf(ebss ebss "eBSS")
 
 # eBoot
-add_executable(eboot.elf ${COMMON_BOOT_SOURCES} src/loader/elfreloc.c src/loader/loader.c)
+add_executable(eboot.elf ${COMMON_BOOT_SOURCES} src/loader/elfreloc.c src/loader/loader.c src/nvram.c)
 add_dependencies(eboot.elf version_header)
 set_target_properties(eboot.elf PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"

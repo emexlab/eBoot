@@ -460,6 +460,118 @@ static int recovery_command(const char *command,
 
 #endif /* __eBEC__ */
 
+#if __eBoot__
+
+static bool ota_open_data_volume(struct disk *disk,
+                                 struct e64_boot_info *info,
+                                 struct universal_fs_volume *volume)
+{
+    for(uint64_t i = 0; i < blk_count(); i++)
+    {
+        struct blkdev *d = blk_get(i);
+        if(d == NULL ||
+           d->target.device != info->boot_device ||
+           d->target.port != info->boot_port)
+        {
+            continue;
+        }
+
+        if(d->target.partitions[0].lba != info->partition_lba ||
+           d->target.partitions[2].sectors == 0)
+        {
+            return false;
+        }
+
+        return loader_open_volume(disk, d->target.partitions[2].lba, volume);
+    }
+
+    return false;
+}
+
+static bool ota_load_images(struct universal_fs_volume *volume,
+                            struct e64_boot_info *info,
+                            struct eboot_info *einfo,
+                            struct img4_image *kernelcache)
+{
+    struct img4_image ramdisk;
+    struct img4_image bman;
+
+    printf("[eBoot] Entering OTA Update Mode\n");
+
+    uint8_t nonce[NVRAM_NONCE_BYTES];
+    nvram_read_nonce(nonce);
+    shake256(img4_this_device.nonce_hash, IMG4_NONCE_HASH_SIZE, nonce, sizeof(nonce));
+
+    /*
+     * authenticate the new update manifest against the root,
+     * device identity and pending nonce.
+     */
+    if(loader_load_img4(volume, "/SoftwareUpdate/prepared/UpdateBootManifest.img4", "bman", &bman, false) != IMG4_OK)
+    {
+        printf("[eBoot] OTA manifest rejected\n");
+        return false;
+    }
+
+    if(bman.size != IMG4_DIGEST_SIZE || bman.kbag_count != 0)
+    {
+        printf("[eBoot] Invalid OTA manifest authorization\n");
+        return false;
+    }
+
+    /*
+     * pin subsequent update images to the authenticated
+     * UpdateManifest rather than the installed BootManifest.
+     */
+    memcpy(img4_this_device.im4m_digest, bman.im4m_digest, IMG4_DIGEST_SIZE);
+    if(loader_load_img4(volume, "/SoftwareUpdate/prepared/UpdateKernelCache.img4", EBOOT_LOADER_IMAGE_RESTOREKCACHE_TYPE, kernelcache, true) != IMG4_OK)
+    {
+        printf("[eBoot] UpdateKernelCache rejected\n");
+        return false;
+    }
+
+    if(loader_load_img4(volume, "/SoftwareUpdate/prepared/UpdateRamDisk.img4", "rdsk", &ramdisk, true) != IMG4_OK)
+    {
+        printf("[eBoot] UpdateRamDisk rejected\n");
+        return false;
+    }
+
+    if(memcmp(kernelcache->im4m_digest, bman.im4m_digest, IMG4_DIGEST_SIZE) != 0 ||
+       memcmp(ramdisk.im4m_digest, bman.im4m_digest, IMG4_DIGEST_SIZE) != 0)
+    {
+        printf("[eBoot] OTA manifest mismatch\n");
+        return false;
+    }
+
+    if(ramdisk.size == 0 ||
+       ramdisk.size > SIZE_MAX)
+    {
+        return false;
+    }
+
+    void *rdsk_buf = memalign(EMEX64_PAGE_SIZE, (size_t)ramdisk.size);
+    if(rdsk_buf == NULL)
+    {
+        printf("[eBoot] Cannot allocate UpdateRamDisk\n");
+        return false;
+    }
+
+    memmove(rdsk_buf, ramdisk.data, (size_t)ramdisk.size);
+
+    info->ramdisk_base = (uint64_t)(uintptr_t)rdsk_buf;
+    info->ramdisk_size = ramdisk.size;
+
+    memset(info->cmdline, 0, sizeof(info->cmdline));
+    memcpy(einfo->install_im4m_digest, bman.data, IMG4_DIGEST_SIZE);
+
+    einfo->im4m_flags |= EBOOT_IM4M_INSTALL;
+
+    verbosef("[eBoot] UpdateRamDisk loaded at %p, size=%llu\n", rdsk_buf, (unsigned long long)ramdisk.size);
+
+    return true;
+}
+
+#endif /* __eBoot__ */
+
 void eboot_main(struct e64_boot_info *info,
                 struct eboot_info *eboot_info)
 {
@@ -536,10 +648,39 @@ void eboot_main(struct e64_boot_info *info,
     struct img4_image kernelcache_image;
 
     verbosef("[" __target_label__ "] loading img4 payloads\n");
-    if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_LOGO_PATH, EBOOT_LOADER_IMAGE_LOGO_TYPE, &logo_image, true) != IMG4_OK ||
-       loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_KCACHE_PATH, EBOOT_LOADER_IMAGE_KCACHE_TYPE, &kernelcache_image, true) != IMG4_OK)
+
+    if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_LOGO_PATH, EBOOT_LOADER_IMAGE_LOGO_TYPE, &logo_image, true) != IMG4_OK)
     {
         goto fail;
+    }
+
+    bool ota_mode = nvram_ota_update_requested();
+
+    info->ramdisk_base = 0;
+    info->ramdisk_size = 0;
+
+    if(ota_mode)
+    {
+        /* insane, now to see the OTA path OWO */
+        static struct universal_fs_volume data_volume;
+        if(!ota_open_data_volume(&boot_disk, info, &data_volume))
+        {
+            printf("[eBoot] Cannot open Data volume\n");
+            goto fail;
+        }
+
+        if(!ota_load_images(&data_volume, info, eboot_info, &kernelcache_image))
+        {
+            printf("[eBoot] OTA boot failed\n");
+            goto fail;
+        }
+    }
+    else
+    {
+        if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_KCACHE_PATH, EBOOT_LOADER_IMAGE_KCACHE_TYPE, &kernelcache_image, true) != IMG4_OK)
+        {
+            goto fail;
+        }
     }
 
     /* acting upon loaded images */
@@ -599,7 +740,7 @@ void eboot_main(struct e64_boot_info *info,
     info->image_end = kernel_img.base + kernel_img.span;
 
     verbosef("[" __target_label__ "] jumping to kernelcache entry\n");
-    img4_handoff(eboot_info, &kernelcache_image, false);
+    img4_handoff(eboot_info, &kernelcache_image, ota_mode);
     fw_jump(kernel_img.entry, info, eboot_info);
 
 #elif __eBEC__
