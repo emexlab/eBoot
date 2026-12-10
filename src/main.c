@@ -502,7 +502,7 @@ void eboot_main(struct e64_boot_info *info,
     elf_symtab_init(&symtab);
 
     uint64_t heap_start = ((uint64_t)(uintptr_t)__eboot_end + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
-    uint64_t ram_end = info->memory_size;
+    uint64_t ram_end = fw_ram_end();
 
     if(info->fb_base != 0 && info->fb_base > heap_start && info->fb_base < ram_end)
     {
@@ -791,7 +791,7 @@ void llb_main(struct e64_boot_info *info,
     /* for the eBoot stage */
     struct img4_image eboot_image;
 
-    uint64_t heap_end = dram_base + dram_size;
+    uint64_t heap_end = fw_ram_end();
     if(gui_fb > dram_base && gui_fb < heap_end)
     {
         heap_end = gui_fb;
