@@ -20,14 +20,13 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_CRYPTO_SHAKE256_H
-#define EBOOT_CRYPTO_SHAKE256_H
+#include <loader/root.h>
+#if __eBootSource__
+#include <loader/img4_root.h>
 
-#include <stddef.h>
-#include <stdint.h>
-
-#define SHAKE256_RATE 136
-
-void shake256(uint8_t *out, size_t outlen, const uint8_t *in, size_t inlen);
-
-#endif /* EBOOT_CRYPTO_SHAKE256_H */
+struct img4_root img4_root_master = {
+    .public_key = img4_root_public_key,
+    .subject = img4_root_subject,
+    .subject_size = sizeof(img4_root_subject),
+};
+#endif /* __eBootSource__ */

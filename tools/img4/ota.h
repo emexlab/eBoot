@@ -209,7 +209,9 @@ static int ota_create(const char *root,
                       const char *update_kernel,
                       const char *update_ramdisk)
 {
-    if(strcmp(os, "linux") || !*root || !*product || !*version || !*build || !*build_train || !*device || !*output || (!update_kernel || !*update_kernel || !update_ramdisk || !*update_ramdisk))
+    if(strcmp(os, "linux") || !*root || !*product || !*version ||
+       !*build || !*build_train || !*device || !*output ||
+       (!update_kernel || !*update_kernel || !update_ramdisk || !*update_ramdisk))
     {
         fprintf(stderr, "ota: Linux build metadata and a complete UpdateBrain pair required\n");
         return 1;

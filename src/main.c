@@ -27,9 +27,10 @@
 #include <fw.h>
 #include <config.h>
 #include <logo.h>
+#include <loader/root.h>
 #include <loader/loader.h>
 #include <loader/image.h>
-#include <loader/img4.h>
+#include <libimg4pq/img4.h>
 #include <loader/elfreloc.h>
 #include <io/udc.h>
 #include <io/disk.h>
@@ -49,7 +50,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <boot/header.h>
-#include <crypto/shake256.h>
+#include <libimg4pq/crypto/shake256.h>
 #include <boot/boot_args_policy.h>
 #include <stdlib.h>
 #include <gui.h>

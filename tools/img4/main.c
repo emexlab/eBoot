@@ -33,8 +33,8 @@
 
 #include <mldsa_native.h>
 #include <src/fips202/fips202.h>
-#include <loader/img4.h>
-#include <loader/der.h>
+#include <libimg4pq/img4.h>
+#include <libimg4pq/der.h>
 
 #define SECRET_KEY_SIZE MLDSA87_SECRETKEYBYTES
 
@@ -623,8 +623,8 @@ static int rom(const char *folder,
             "#ifndef IMG4_ROOT_H\n"
             "#define IMG4_ROOT_H\n"
             "\n"
-            "#include <loader/img4.h>\n"
-            "#include <loader/der.h>\n"
+            "#include <libimg4pq/img4.h>\n"
+            "#include <libimg4pq/der.h>\n"
             "\n"
             "/* ML-DSA-87 */\n"
             "static const uint8_t img4_root_public_key[2592] = {\n");
@@ -1294,6 +1294,7 @@ done:
 }
 
 #include "tss.h"
+#include "remote.h"
 #include "epsw.h"
 #include "ota.h"
 
@@ -1401,7 +1402,51 @@ int main(int argc, char **argv)
     }
     else if(rem == 4 && strcmp(argv[argi], "serve") == 0)
     {
-        result = tss_serve(argv[argi + 1], argv[argi + 2], argv[argi + 3]);
+        result = tss_serve(argv[argi + 1], argv[argi + 2], argv[argi + 3], 0);
+    }
+    else if(rem == 3 && !strcmp(argv[argi],"admin-init"))
+    {
+        result=admin_init_identity(argv[argi+1],argv[argi+2]);
+    }
+    else if(rem == 4 && !strcmp(argv[argi],"admin-trust"))
+    {
+        result=admin_trust(argv[argi+1],argv[argi+2],argv[argi+3]);
+    }
+    else if(rem == 5 && !strcmp(argv[argi],"admin-bind-server"))
+    {
+        result=admin_bind_server(argv[argi+1],argv[argi+2],argv[argi+3],argv[argi+4]);
+    }
+    else if(rem == 8 && !strcmp(argv[argi],"serve-secure"))
+    {
+        result=tss_serve_ex(argv[argi+1],argv[argi+2],argv[argi+3],1,argv[argi+4],argv[argi+5],argv[argi+6],argv[argi+7]);
+    }
+    else if(rem >= 5 && !strcmp(argv[argi],"remote"))
+    {
+        result=remote_run(rem-1,argv+argi+1);
+    }
+    else if(rem == 2 && !strcmp(argv[argi], "release-init"))
+    {
+        result = cat_init(argv[argi+1]);
+    }
+    else if(rem == 5 && !strcmp(argv[argi], "release-import"))
+    {
+        result = cat_import(argv[argi+1], argv[argi+2], argv[argi+3], argv[argi+4], tss_catalog_measure);
+    }
+    else if(rem == 4 && (!strcmp(argv[argi], "release-publish") || !strcmp(argv[argi], "release-unpublish")))
+    {
+        result = cat_publish(argv[argi+1], argv[argi+2], argv[argi+3], !strcmp(argv[argi], "release-publish"));
+    }
+    else if(rem == 3 && (!strcmp(argv[argi], "release-enable") || !strcmp(argv[argi], "release-disable")))
+    {
+        result = cat_enable(argv[argi+1], argv[argi+2], !strcmp(argv[argi], "release-enable"));
+    }
+    else if(rem == 2 && !strcmp(argv[argi], "release-list"))
+    {
+        result = cat_print(argv[argi+1]);
+    }
+    else if(rem == 4 && !strcmp(argv[argi], "serve-store"))
+    {
+        result = tss_serve(argv[argi+1], argv[argi+2], argv[argi+3], 1);
     }
     else if(rem == 12 && strcmp(argv[argi], "ota") == 0 && kbag_count == 0)
     {
@@ -1425,6 +1470,17 @@ int main(int argc, char **argv)
                 "       img4 enable <database> <build>\n"
                 "       img4 disable <database> <build>\n"
                 "       img4 serve <keys> <database> <port>\n"
+                "       img4 admin-init <offline-root-keys> <new-identity-dir>\n"
+                "       img4 admin-trust <root-keys> <store> <public-grant-dir>\n"
+                "       img4 admin-bind-server <offline-root-keys> <identity-dir> <tls-cert.pem> <audience>\n"
+                "       img4 serve-secure <keys> <store> <port> <bind-ip> <tls-cert.pem> <tls-key.pem> <audience>\n"
+                "       img4 remote <https-origin> <audience> <identity-dir> <action> [build] [file]\n"
+                "       img4 release-init <store>\n"
+                "       img4 release-import <store> <firmware|ota|rom> <build> <file>\n"
+                "       img4 release-publish|release-unpublish <store> <kind> <build>\n"
+                "       img4 release-enable|release-disable <store> <build>\n"
+                "       img4 release-list <store>\n"
+                "       img4 serve-store <keys> <store> <port>\n"
                 "       img4 ota <root> <os> <product> <version> <build> <release type> <build-train> <device> <output> <update-kernel.im4p> <update-ramdisk.im4p>\n"
                 "       img4 epsw <root> <os> <product> <version> <build> <release type> <build-train> <device> <output> [system.im4p]\n");
     }

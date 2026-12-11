@@ -20,6 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
+#include <loader/root.h>
 #include <loader/loader.h>
 #include <io/disk.h>
 #include <config.h>

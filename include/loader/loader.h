@@ -24,7 +24,7 @@
 #define EBOOT_LOADER_LOADER_H
 
 #include <fw.h>
-#include <loader/img4.h>
+#include <libimg4pq/img4.h>
 #include <io/disk.h>
 #include <fs/universal.h>
 

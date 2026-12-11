@@ -30,6 +30,9 @@
 #include <signal.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include "catalog.h"
+#include "admin_identity.h"
+#include "admin_protocol.h"
 
 #define TSS_RESTORE_COUNT   10
 #define TSS_OTA_COUNT       7
@@ -264,16 +267,13 @@ static uint8_t *tss_zip_read(zip_t *zip,
     return data;
 }
 
-static int tss_register(const char *db,
-                        const char *build,
-                        const char *archive)
+static int tss_measure_archive(const char *archive,
+                               const char *build,
+                               const struct tss_package *expected,
+                               struct cat_measurement *out,
+                               const struct tss_package **detected)
 {
     if(!tss_valid_build(build))
-    {
-        return 1;
-    }
-
-    if(mkdir(db, 0700) && errno != EEXIST)
     {
         return 1;
     }
@@ -292,7 +292,6 @@ static int tss_register(const char *db,
     plist_t record = NULL;
     char *xml = NULL;
     uint32_t xml_size = 0;
-    char output[4096];
     const struct tss_package *package = NULL;
 
     int restore_count = tss_zip_count(zip, tss_epsw.manifest_path);
@@ -310,7 +309,7 @@ static int tss_register(const char *db,
         goto done;
     }
 
-    if(tss_path(output, sizeof(output), db, build, package->record_suffix))
+    if(expected && expected != package)
     {
         goto done;
     }
@@ -328,15 +327,15 @@ static int tss_register(const char *db,
     }
 
     if(package == &tss_ota && (!tss_string_is(manifest, "PackageType", "OTA") ||
-                               !tss_uint_is(manifest, "PackageVersion", 1) ||
-                               !tss_uint_is(manifest, "ManifestVersion", 2) ||
-                               !tss_string_is(manifest, "PathBase", "ArchiveRoot") ||
-                               !tss_string_is(manifest, "UpdateType", "Full") ||
-                               !tss_string_is(manifest, "OperatingSystem", "linux") ||
-                               !tss_true(manifest, "PreserveData") ||
-                               !tss_true(manifest, "SystemImageIncluded") ||
-                               !tss_true(manifest, "UpdateEnvironmentIncluded") ||
-                               !tss_true(manifest, "RequiresPersonalization")))
+       !tss_uint_is(manifest, "PackageVersion", 1) ||
+       !tss_uint_is(manifest, "ManifestVersion", 2) ||
+       !tss_string_is(manifest, "PathBase", "ArchiveRoot") ||
+       !tss_string_is(manifest, "UpdateType", "Full") ||
+       !tss_string_is(manifest, "OperatingSystem", "linux") ||
+       !tss_true(manifest, "PreserveData") ||
+       !tss_true(manifest, "SystemImageIncluded") ||
+       !tss_true(manifest, "UpdateEnvironmentIncluded") ||
+       !tss_true(manifest, "RequiresPersonalization")))
     {
         goto done;
     }
@@ -387,7 +386,7 @@ static int tss_register(const char *db,
         }
 
         int rc = measure_im4p(&im4p, &component);
-        if(package == &tss_ota && !tss_transport_ok(entry, &im4p))
+        if((package == &tss_ota || expected) && !tss_transport_ok(entry, &im4p))
         {
             rc = 1;
         }
@@ -405,12 +404,31 @@ static int tss_register(const char *db,
     {
         goto done;
     }
-
-    result = write_file(output, xml, xml_size, 1);
-    if(!result)
+    if(xml_size > CAT_MAX_RECORD)
     {
-        printf("Registered %s %s\n", package->name, build);
+        goto done;
     }
+    plist_t product = plist_dict_get_item(manifest, "ProductName");
+    plist_t version = plist_dict_get_item(manifest, "ProductVersion");
+    if(product && plist_get_node_type(product) == PLIST_STRING)
+    {
+        plist_get_string_val(product, &out->product);
+    }
+    if(version && plist_get_node_type(version) == PLIST_STRING)
+    {
+        plist_get_string_val(version, &out->version);
+    }
+    if((out->product && strlen(out->product)>256) || (out->version && strlen(out->version)>128))
+    {
+        goto done;
+    }
+    out->record = xml; out->record_size = xml_size; xml = NULL;
+    if(detected)
+    {
+        *detected = package;
+    }
+
+    result = 0;
 
 done:
     if(result)
@@ -424,6 +442,51 @@ done:
     zip_discard(zip);
 
     return result;
+}
+
+static int tss_register(const char *db,
+                        const char *build,
+                        const char *archive)
+{
+    struct cat_measurement m = {0};
+    const struct tss_package *package = NULL;
+    char path[4096]; int rc = 1;
+    if(!tss_valid_build(build) || (mkdir(db, 0700) && errno != EEXIST))
+    {
+        return 1;
+    }
+
+    if(!tss_measure_archive(archive,build, NULL, &m, &package) && !tss_path(path, sizeof(path), db, build, package->record_suffix))
+    {
+        rc = write_file(path, m.record, m.record_size, 1);
+        if(!rc)
+        {
+            printf("Registered %s %s\n", package->name,build);
+        }
+    }
+
+    free(m.record);
+    free(m.product);
+    free(m.version);
+
+    return rc;
+}
+
+static int tss_catalog_measure(const char *archive,
+                               const char *kind,
+                               const char *build,
+                               struct cat_measurement *out)
+{
+    if(!strcmp(kind,"ota"))
+    {
+        return tss_measure_archive(archive, build, &tss_ota, out, NULL);
+    }
+    if(!strcmp(kind,"firmware"))
+    {
+        return tss_measure_archive(archive, build, &tss_epsw, out, NULL);
+    }
+
+    return 1;
 }
 
 static int tss_set_enabled(const char *db,
@@ -496,7 +559,7 @@ static int tss_digest(plist_t node,
 
 static plist_t tss_sign_request(const char *keys,
                                 const char *db,
-                                plist_t request)
+                                plist_t request, int unified)
 {
     char *build = NULL;
     char *nonce = NULL;
@@ -549,41 +612,50 @@ static plist_t tss_sign_request(const char *keys,
         goto done;
     }
 
-    char path[4096];
-    char disabled[4096];
-    if(tss_path(path, sizeof(path), db, build, package->record_suffix) ||
-       tss_path(disabled, sizeof(disabled), db, build, ".disabled"))
+    if(unified)
     {
-        goto done;
+        size_t n = 0;
+        char *data = cat_record(db, package == &tss_ota ? "ota" : "firmware", build, &n);
+        if(!data)
+        {
+            fprintf(stderr,"TSS: %s %s not published or not signing-enabled\n", package->name,build);
+            goto done;
+        }
+        plist_from_xml(data, (uint32_t)n, &record);
+        free(data);
+    }
+    else
+    {
+        char path[4096];
+        char disabled[4096];
+        if(tss_path(path, sizeof(path), db, build, package->record_suffix) || tss_path(disabled, sizeof(disabled), db, build, ".disabled"))
+        {
+            goto done;
+        }
+        struct stat st;
+        if(lstat(disabled, &st) == 0 || errno != ENOENT)
+        {
+            fprintf(stderr, "TSS: build %s is disabled\n", build);
+            goto done;
+        }
+        if(stat(path, &st) != 0 || !S_ISREG(st.st_mode) ||
+           st.st_size <= 0 || st.st_size > TSS_MAX_REQUEST)
+        {
+            goto done;
+        }
+        size_t record_size = 0;
+        uint8_t *record_data = read_file(path, &record_size);
+        if(!record_data)
+        {
+            goto done;
+        }
+        if(record_size <= TSS_MAX_REQUEST)
+        {
+            plist_from_xml((const char *)record_data, (uint32_t)record_size, &record);
+        }
+        free(record_data);
     }
 
-    struct stat st;
-    if(lstat(disabled, &st) == 0 || errno != ENOENT)
-    {
-        fprintf(stderr, "TSS: build %s is disabled\n", build);
-        goto done;
-    }
-
-    if(stat(path, &st) != 0 || !S_ISREG(st.st_mode) ||
-       st.st_size <= 0 || st.st_size > TSS_MAX_REQUEST)
-    {
-        goto done;
-    }
-
-    size_t record_size = 0;
-
-    uint8_t *record_data = read_file(path, &record_size);
-    if(!record_data)
-    {
-        goto done;
-    }
-
-    if(record_size <= TSS_MAX_REQUEST)
-    {
-        plist_from_xml((const char *)record_data, (uint32_t)record_size, &record);
-    }
-
-    free(record_data);
     if(!record || plist_get_node_type(record) != PLIST_DICT ||
        !tss_string_is(record, "BuildVersion", build) ||
        (package == &tss_ota && !tss_string_is(record, "PackageType", "OTA")))
@@ -671,12 +743,17 @@ done:
     return response;
 }
 
+struct admin_state;
+
 struct tss_server {
     const char *keys;
     const char *database;
+    int unified;
+    struct admin_state *admin;
 };
 
 struct tss_request {
+    int is_admin;
     char data[TSS_MAX_REQUEST];
     size_t size;
     int oversized;
@@ -702,6 +779,100 @@ static enum MHD_Result tss_reply(struct MHD_Connection *connection,
     return rc;
 }
 
+#include "wire.h"
+#include "admin_server.h"
+
+static enum MHD_Result tss_catalog_http(struct tss_server *server,
+                                        struct MHD_Connection *connection,
+                                        const char *url)
+{
+    /* server API paths =3 (minecraft philosophy... client and server in one.. kind off) */
+    const char *prefixes[] = {
+        "/api/v1/firmware",
+        "/api/v1/ota",
+        "/api/v1/roms"
+    };
+
+    const char *kinds[]={
+        "firmware",
+        "ota",
+        "rom"
+    };
+
+    for(int i=0;i<3;i++)
+    {
+        size_t n = strlen(prefixes[i]);
+        if(!strncmp(url, prefixes[i], n) && (!url[n] || url[n] == '/'))
+        {
+            return wire_catalog(connection,server->database, kinds[i], url+n);
+        }
+    }
+
+    if(!strcmp(url, "/api/v1/releases"))
+    {
+        char *json = cat_list(server->database, NULL, 1);
+        if(!json)
+        {
+            return wire_error(connection, 503, "unavailable");
+        }
+        enum MHD_Result rc = tss_reply(connection, 200, "application/json", json, strlen(json));
+        sqlite3_free(json);
+        return rc;
+    }
+
+    char filename[256], disposition[320];
+    uint64_t size=0;
+    int fd=-1;
+    if(!strncmp(url, "/assets/", 8))
+    {
+        const char *p = url + 8, *slash = strchr(p, '/'); char kind[16];
+        if(slash && slash > p && (size_t)(slash-p) < sizeof(kind))
+        {
+            memcpy(kind, p, (size_t)(slash-p));
+            kind[slash - p] = 0;
+            fd = cat_asset(server->database, kind, slash + 1, &size, filename);
+        }
+    }
+    else
+    {
+        const char *ps[] = {
+            "/firmware/",
+            "/ota/",
+            "/roms/"
+        };
+
+        for(int i = 0; i < 3; i++)
+        {
+            if(!strncmp(url, ps[i], strlen(ps[i])))
+            {
+                fd=wire_asset(server->database, kinds[i], url + strlen(ps[i]), &size, filename);
+            }
+        }
+    }
+
+    if(fd<0)
+    {
+        return wire_error(connection,404,"unknown endpoint");
+    }
+
+    struct MHD_Response *r = MHD_create_response_from_fd64(size, fd);
+    if(!r)
+    {
+        close(fd);
+        return MHD_NO;
+    }
+
+    snprintf(disposition, sizeof(disposition), "attachment; filename=\"%s\"", filename);
+    MHD_add_response_header(r, "Content-Type", "application/octet-stream");
+    MHD_add_response_header(r, "Content-Disposition", disposition);
+    MHD_add_response_header(r, "Cache-Control", "no-store");
+
+    enum MHD_Result rc = MHD_queue_response(connection, 200, r);
+    MHD_destroy_response(r);
+
+    return rc;
+}
+
 static enum MHD_Result tss_http(void *cls,
                                 struct MHD_Connection *connection,
                                 const char *url,
@@ -712,10 +883,17 @@ static enum MHD_Result tss_http(void *cls,
                                 void **con_cls)
 {
     struct tss_server *server = cls;
-
+    if(!strncmp(url, "/admin/", 7))
+    {
+        return admin_http(server, connection, url, method, upload_data, upload_data_size, con_cls);
+    }
     if(!strcmp(method, "GET") && !strcmp(url, "/health"))
     {
         return tss_reply(connection, 200, "text/plain", "OK\n", 3);
+    }
+    if(server->unified && (!strcmp(method,"GET") || !strcmp(method,"HEAD")))
+    {
+        return tss_catalog_http(server,connection,url);
     }
     if(strcmp(method, "POST") || strcmp(url, "/tss/controller"))
     {
@@ -768,7 +946,7 @@ static enum MHD_Result tss_http(void *cls,
     plist_t input = NULL;
 
     plist_from_xml(request->data, (uint32_t)request->size, &input);
-    plist_t output = tss_sign_request(server->keys, server->database, input);
+    plist_t output = tss_sign_request(server->keys, server->database, input, server->unified);
     plist_free(input);
 
     unsigned int status = 200;
@@ -803,7 +981,14 @@ static void tss_completed(void *cls,
                           void **con_cls,
                           enum MHD_RequestTerminationCode code)
 {
-    free(*con_cls);
+    if(*con_cls && *(int*)*con_cls == 1)
+    {
+        admin_request_free(*con_cls);
+    }
+    else
+    {
+        free(*con_cls);
+    }
     *con_cls = NULL;
 }
 
@@ -814,9 +999,14 @@ static void tss_stop(int signal)
     tss_running = 0;
 }
 
-static int tss_serve(const char *keys,
-                     const char *database,
-                     const char *port_string)
+static int tss_serve_ex(const char *keys,
+                        const char *database,
+                        const char *port_string,
+                        int unified,
+                        const char *bind_ip,
+                        const char *cert,
+                        const char *tls_key,
+                        const char *audience)
 {
     char *end = NULL;
 
@@ -828,28 +1018,89 @@ static int tss_serve(const char *keys,
         return 1;
     }
 
+    if(unified)
+    {
+        sqlite3 *db=cat_open(database,0,0);
+        if(!db)
+        {
+            return 1;
+        }
+        sqlite3_close(db);
+    }
+
     struct tss_server server = {
         .keys = keys,
-        .database = database
+        .database = database,
+        .unified = unified
     };
 
     struct sockaddr_in address = {0};
 
     address.sin_family = AF_INET;
     address.sin_port = htons((uint16_t)port);
-    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-
-    struct MHD_Daemon *daemon = MHD_start_daemon(MHD_USE_INTERNAL_POLLING_THREAD, (uint16_t)port, NULL, NULL, tss_http, &server, MHD_OPTION_SOCK_ADDR, &address, MHD_OPTION_NOTIFY_COMPLETED, tss_completed, NULL, MHD_OPTION_CONNECTION_LIMIT, (unsigned int)32, MHD_OPTION_CONNECTION_TIMEOUT, (unsigned int)10, MHD_OPTION_END);
-    if(!daemon)
+    if(inet_pton(AF_INET, bind_ip, &address.sin_addr) != 1)
     {
-        fprintf(stderr, "img4: cannot start TSS\n");
         return 1;
     }
 
+    struct admin_state *admin = NULL;
+    char *pem = NULL, *private_pem = NULL;
+    size_t pn = 0, kn = 0;
+    struct MHD_Daemon *daemon = NULL;
+    if(cert)
+    {
+        if(!unified || !tls_key || !admin_audience(audience))
+        {
+            return 1;
+        }
+
+        admin = calloc(1, sizeof(*admin));
+        if(!admin)
+        {
+            return 1;
+        }
+
+        if(admin_load_public(keys,database,admin->pk))
+        {
+            goto finish;
+        }
+
+        admin->audience = audience;
+        server.admin = admin;
+        pem = (char*)read_file(cert, &pn);
+        private_pem = (char*)read_file(tls_key, &kn);
+        if(!pem || !private_pem || !pn || !kn || pn > 1024 * 1024 || kn > 1024 * 1024)
+        {
+            goto finish;
+        }
+        char *p = realloc(pem, pn + 1);
+        if(!p)
+        {
+            goto finish;
+        }
+        pem = p;
+        pem[pn] = 0;
+        p = realloc(private_pem, kn + 1);
+        if(!p)
+        {
+            goto finish;
+        }
+        private_pem = p;
+        private_pem[kn] = 0;
+        daemon = MHD_start_daemon(MHD_USE_INTERNAL_POLLING_THREAD | MHD_USE_TLS, (uint16_t)port, NULL, NULL, tss_http, &server, MHD_OPTION_SOCK_ADDR, &address, MHD_OPTION_NOTIFY_COMPLETED, tss_completed, NULL, MHD_OPTION_CONNECTION_LIMIT, (unsigned int)32, MHD_OPTION_CONNECTION_TIMEOUT, (unsigned int)60, MHD_OPTION_HTTPS_MEM_CERT, pem, MHD_OPTION_HTTPS_MEM_KEY, private_pem, MHD_OPTION_HTTPS_PRIORITIES, "NORMAL:-VERS-ALL:+VERS-TLS1.3", MHD_OPTION_END);
+    }
+    else
+    {
+        daemon = MHD_start_daemon(MHD_USE_INTERNAL_POLLING_THREAD, (uint16_t)port, NULL, NULL, tss_http, &server, MHD_OPTION_SOCK_ADDR, &address, MHD_OPTION_NOTIFY_COMPLETED, tss_completed, NULL, MHD_OPTION_CONNECTION_LIMIT, (unsigned int)32, MHD_OPTION_CONNECTION_TIMEOUT, (unsigned int)10, MHD_OPTION_END);
+    }
+    if(!daemon)
+    {
+        fprintf(stderr, "img4: cannot start TSS\n");
+        goto finish;
+    }
     signal(SIGINT, tss_stop);
     signal(SIGTERM, tss_stop);
-    printf("IMG4 TSS listening on 127.0.0.1:%lu\n", port);
-
+    printf("IMG4 %s listening on %s:%lu (%s)\n", unified ? "release server + TSS" : "TSS", bind_ip, port,cert ? "TLS 1.3, admin enabled" : "HTTP, admin disabled");
     fflush(stdout);
 
     while(tss_running)
@@ -858,7 +1109,32 @@ static int tss_serve(const char *keys,
     }
 
     MHD_stop_daemon(daemon);
+    if(private_pem)
+    {
+        crypto_wipe(private_pem,kn);
+    }
+    free(private_pem);
+    free(pem);
+    free(admin);
     return 0;
+finish:
+    if(private_pem)
+    {
+        crypto_wipe(private_pem,kn);
+    }
+    free(private_pem);
+    free(pem);
+    free(admin);
+
+    return 1;
+}
+
+static int tss_serve(const char *keys,
+                     const char *database,
+                     const char *port,
+                     int unified)
+{
+    return tss_serve_ex(keys, database, port, unified, "127.0.0.1", NULL, NULL, NULL);
 }
 
 #endif /* IMG4_TSS_H */

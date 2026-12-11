@@ -23,8 +23,8 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
-#include <loader/img4.h>
-#include <loader/img4_root.h>
+#include <libimg4pq/img4.h>
+#include <loader/root.h>
 #include <fw.h>
 #include <io/udc.h>
 #include <nvram.h>
