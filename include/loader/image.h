@@ -40,5 +40,9 @@
 #define EBOOT_LOADER_IMAGE_EBSS_TYPE            "ebss"
 #define EBOOT_LOADER_IMAGE_EBEC_TYPE            "ebec"
 #define EBOOT_LOADER_IMAGE_RESTOREKCACHE_TYPE   "rkrn"
+#define EBOOT_LOADER_IMAGE_RESTORERAMDISK_TYPE  "rdsk"
+
+/* universal img4 payloads */
+#define EBOOT_LOADER_IMAGE_BOOTMANIFEST_TYPE    "bman"
 
 #endif /* EBOOT_LOADER_IMAGE_H */

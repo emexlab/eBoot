@@ -193,7 +193,7 @@ static int recovery_command(const char *command,
         }
 
         struct img4_image image;
-        int err = img4_verify(upload, size, "logo", &img4_root_master, &img4_this_device, &image, true);
+        int err = img4_verify(upload, size, EBOOT_LOADER_IMAGE_LOGO_TYPE, &img4_root_master, &img4_this_device, &image, true);
 
         if(err != IMG4_OK)
         {
@@ -222,7 +222,7 @@ static int recovery_command(const char *command,
 
         ctx->einfo->im4m_flags &= ~EBOOT_IM4M_INSTALL;
         memset(ctx->einfo->install_im4m_digest, 0, 64);
-        if(!upload || !size || img4_verify(upload, size, "bman", &img4_root_master, &img4_this_device, &image, true) != IMG4_OK || image.size != 64 || image.kbag_count != 0)
+        if(!upload || !size || img4_verify(upload, size, EBOOT_LOADER_IMAGE_BOOTMANIFEST_TYPE, &img4_root_master, &img4_this_device, &image, true) != IMG4_OK || image.size != 64 || image.kbag_count != 0)
         {
             printf("[" __target_label__ "] install manifest authorization rejected\n");
             return -1;
@@ -335,7 +335,7 @@ static int recovery_command(const char *command,
         }
 
         struct img4_image image;
-        int err = img4_verify(upload, size, "rdsk", &img4_root_master, &img4_this_device, &image, true);
+        int err = img4_verify(upload, size, EBOOT_LOADER_IMAGE_RESTORERAMDISK_TYPE, &img4_root_master, &img4_this_device, &image, true);
         if(err != IMG4_OK)
         {
             printf("[" __target_label__ "] ramdisk rejected: %s\n", img4_error(err));
@@ -626,7 +626,7 @@ static bool ota_load_images(struct universal_fs_volume *volume,
      * authenticate the new update manifest against the root,
      * device identity and pending nonce.
      */
-    if(loader_load_img4(volume, "/SoftwareUpdate/prepared/UpdateBootManifest.img4", "bman", &bman, false) != IMG4_OK)
+    if(loader_load_img4(volume, "/SoftwareUpdate/prepared/UpdateBootManifest.img4", EBOOT_LOADER_IMAGE_BOOTMANIFEST_TYPE, &bman, false) != IMG4_OK)
     {
         printf("[eBoot] OTA manifest rejected\n");
         return false;
@@ -649,7 +649,7 @@ static bool ota_load_images(struct universal_fs_volume *volume,
         return false;
     }
 
-    if(loader_load_img4(volume, "/SoftwareUpdate/prepared/UpdateRamDisk.img4", "rdsk", &ramdisk, true) != IMG4_OK)
+    if(loader_load_img4(volume, "/SoftwareUpdate/prepared/UpdateRamDisk.img4", EBOOT_LOADER_IMAGE_RESTORERAMDISK_TYPE, &ramdisk, true) != IMG4_OK)
     {
         printf("[eBoot] UpdateRamDisk rejected\n");
         return false;
