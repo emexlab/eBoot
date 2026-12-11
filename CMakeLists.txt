@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 
+option(EBOOT_TOOLS_ONLY "Configure only host tools (img4, logo)" OFF)
+
 # Cross toolchain setup
 set(EMEX64_TOOLCHAIN    "${CMAKE_CURRENT_SOURCE_DIR}/../EmexToolchain" CACHE PATH "Path to EmexToolchain root")
 set(EMEX64_LLVM         "${EMEX64_TOOLCHAIN}/llvm/install/bin")
@@ -8,19 +10,25 @@ set(EMEX64_LD           "${EMEX64_LLVM}/ld.lld")
 set(EMEX64_OBJCOPY      "${EMEX64_LLVM}/llvm-objcopy")
 set(EMEX64_RT_LIB       "${EMEX64_TOOLCHAIN}/llvm/install/lib/emex64/libclang_rt.builtins-softfp.a")
 
-if(NOT CMAKE_TOOLCHAIN_FILE)
-    set(CMAKE_SYSTEM_NAME Generic)
-    set(CMAKE_SYSTEM_PROCESSOR emex64)
-    set(CMAKE_C_COMPILER "${EMEX64_CC}")
-    set(CMAKE_ASM_COMPILER "${EMEX64_CC}")
-    set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+if(EBOOT_TOOLS_ONLY)
+    project(eBoot C)
+    set(HOST_CC "${CMAKE_C_COMPILER}" CACHE STRING "Host C compiler for build tools")
+else()
+    if(NOT CMAKE_TOOLCHAIN_FILE)
+        set(CMAKE_SYSTEM_NAME Generic)
+        set(CMAKE_SYSTEM_PROCESSOR emex64)
+        set(CMAKE_C_COMPILER "${EMEX64_CC}")
+        set(CMAKE_ASM_COMPILER "${EMEX64_CC}")
+        set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+    endif()
+
+    # eBoot itself
+    project(eBoot C ASM)
+
+    set(CMAKE_C_LINK_EXECUTABLE   "${EMEX64_LD} <LINK_FLAGS> <OBJECTS> -o <TARGET> <LINK_LIBRARIES>")
+    set(CMAKE_ASM_LINK_EXECUTABLE "${EMEX64_LD} <LINK_FLAGS> <OBJECTS> -o <TARGET> <LINK_LIBRARIES>")
+    set(HOST_CC                   "clang" CACHE STRING "Host C compiler for build tools")
 endif()
-
-# eBoot itself
-project(eBoot C ASM)
-
-set(CMAKE_C_LINK_EXECUTABLE   "${EMEX64_LD} <LINK_FLAGS> <OBJECTS> -o <TARGET> <LINK_LIBRARIES>")
-set(CMAKE_ASM_LINK_EXECUTABLE "${EMEX64_LD} <LINK_FLAGS> <OBJECTS> -o <TARGET> <LINK_LIBRARIES>")
 
 set(BUILD_STYLE "DEVELOPMENT" CACHE STRING "Build style (DEVELOPMENT or RELEASE)")
 set_property(CACHE BUILD_STYLE PROPERTY STRINGS DEVELOPMENT RELEASE)
@@ -33,7 +41,6 @@ else()
     message(FATAL_ERROR "Invalid BUILD_STYLE '${BUILD_STYLE}'; expected DEVELOPMENT or RELEASE")
 endif()
 
-set(HOST_CC             "clang" CACHE STRING "Host C compiler for build tools")
 set(LOGO_PNG            "${CMAKE_CURRENT_SOURCE_DIR}/logo.png" CACHE FILEPATH "Boot logo PNG")
 set(LOGO_SIZE           "128" CACHE STRING "Boot logo dimension")
 set(IMG4_KEYS           "$ENV{HOME}/.emexlabs/img4" CACHE PATH "Directory holding IMG4 signing keys")
@@ -136,6 +143,7 @@ set(COMMON_INCLUDE_DIRS
 )
 
 file(GLOB_RECURSE PROJECT_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
+file(GLOB_RECURSE IMG4_TOOL_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tools/img4/*.h")
 file(GLOB_RECURSE LIBIMG4PQ_FILES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/lib/libimg4pq/CMakeLists.txt"
     "${CMAKE_CURRENT_SOURCE_DIR}/lib/libimg4pq/src/*.c"
@@ -226,8 +234,7 @@ add_custom_command(
             -o "${IMG4_TOOL}" ${IMG4_SOURCES} --std=c23
             "${HOST_LIBIMG4PQ_A}" "${HOST_MLDSA87_A}"
             ${IMG4_LIBS}
-    DEPENDS ${IMG4_SOURCES} ${PROJECT_HEADERS}
-            "${CMAKE_CURRENT_SOURCE_DIR}/tools/img4/tss.h"
+    DEPENDS ${IMG4_SOURCES} ${PROJECT_HEADERS} ${IMG4_TOOL_HEADERS}
             "${HOST_LIBIMG4PQ_A}" "${HOST_MLDSA87_A}"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     COMMENT "Building host tool ${IMG4_TOOL}"
@@ -245,6 +252,13 @@ add_custom_command(
     VERBATIM
 )
 
+if(EBOOT_TOOLS_ONLY)
+    add_custom_target(img4 ALL DEPENDS "${IMG4_TOOL}")
+    add_custom_target(host_tools DEPENDS "${IMG4_TOOL}" "${LOGO_TOOL}")
+    return()
+endif()
+
+add_custom_target(img4 DEPENDS "${IMG4_TOOL}")
 add_custom_target(host_tools DEPENDS "${IMG4_TOOL}" "${LOGO_TOOL}")
 
 # Versioning
