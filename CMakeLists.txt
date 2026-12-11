@@ -331,6 +331,7 @@ set(EMEX64_BASE_CFLAGS
     -msoft-float
     -ffreestanding
     -nostdlibinc
+    --std=c23
 )
 
 set(EMEX64_PIE_CFLAGS

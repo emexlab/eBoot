@@ -462,30 +462,150 @@ static int recovery_command(const char *command,
 
 #if __eBoot__
 
+static uint32_t ota_rd32(const uint8_t *p)
+{
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static uint64_t ota_rd64(const uint8_t *p)
+{
+    return ota_rd32(p) | ((uint64_t)ota_rd32(p + 4) << 32);
+}
+
+static struct {
+    struct disk *disk;
+    uint64_t first;
+    uint64_t last;
+} ota_data;
+
+static int ota_data_read(void *,
+                         uint64_t lba,
+                         uint32_t count,
+                         void *buffer)
+{
+    if(!count || lba < ota_data.first || lba > ota_data.last || count - 1 > ota_data.last - lba)
+    {
+        return DISK_ERR_IO;
+    }
+    return disk_read(ota_data.disk, lba, count, buffer);
+}
+
 static bool ota_open_data_volume(struct disk *disk,
                                  struct e64_boot_info *info,
                                  struct universal_fs_volume *volume)
 {
-    for(uint64_t i = 0; i < blk_count(); i++)
+    static const uint8_t data_name[] = { 'D', 0, 'a', 0, 't', 0, 'a', 0, 0, 0 };
+    static const uint8_t empty_guid[16] = {0};
+
+    uint8_t sector[512] __attribute__((aligned(64)));
+    if(disk_read(disk, 1, 1, sector) != DISK_OK)
     {
-        struct blkdev *d = blk_get(i);
-        if(d == NULL ||
-           d->target.device != info->boot_device ||
-           d->target.port != info->boot_port)
+        printf("[eBoot] Cannot read GPT header\n");
+        return false;
+    }
+
+    if(memcmp(sector, "EFI PART", 8) != 0)
+    {
+        printf("[eBoot] Invalid GPT signature\n");
+        return false;
+    }
+
+    uint64_t first_usable = ota_rd64(sector + 40);
+    uint64_t last_usable = ota_rd64(sector + 48);
+    uint64_t table_lba = ota_rd64(sector + 72);
+
+    uint32_t entries = ota_rd32(sector + 80);
+    uint32_t entry_size = ota_rd32(sector + 84);
+
+    if(!entries || entries > 1024 ||
+       entry_size < 128 || entry_size > 512 ||
+       512 % entry_size ||
+       first_usable > last_usable ||
+       table_lba < 2 || table_lba >= first_usable)
+    {
+        printf("[eBoot] Invalid GPT geometry\n");
+        return false;
+    }
+
+    uint64_t table_sectors = ((uint64_t)entries * entry_size + 511) / 512;
+    if(table_sectors > first_usable - table_lba)
+    {
+        return false;
+    }
+
+    bool found = false;
+    uint64_t first = 0, last = 0;
+
+    for(uint32_t i = 0; i < entries; i++)
+    {
+        uint32_t offset = (i * entry_size) % 512;
+        uint64_t lba = table_lba + (i * entry_size) / 512;
+        if(offset == 0)
+        {
+            if(disk_read(disk, lba, 1, sector) != DISK_OK)
+            {
+                return false;
+            }
+        }
+
+        const uint8_t *entry = sector + offset;
+        if(memcmp(entry, empty_guid, 16) == 0)
         {
             continue;
         }
 
-        if(d->target.partitions[0].lba != info->partition_lba ||
-           d->target.partitions[2].sectors == 0)
+        if(memcmp(entry + 56, data_name, sizeof(data_name)) != 0)
         {
+            continue;
+        }
+
+        if(found)
+        {
+            printf("[eBoot] Duplicate Data partition\n");
             return false;
         }
 
-        return loader_open_volume(disk, d->target.partitions[2].lba, volume);
+        first = ota_rd64(entry + 32);
+        last = ota_rd64(entry + 40);
+
+        if(first < first_usable ||
+           last > last_usable ||
+           last < first ||
+           last == UINT64_MAX ||
+           (info->partition_lba >= first &&
+           info->partition_lba <= last))
+        {
+            printf("[eBoot] Invalid Data partition\n");
+            return false;
+        }
+
+        found = true;
     }
 
-    return false;
+    if(!found)
+    {
+        printf("[eBoot] Data partition not found\n");
+        return false;
+    }
+
+    verbosef("[eBoot] Data partition at LBA %llu\n", (unsigned long long)first);
+
+    ota_data.disk = disk;
+    ota_data.first = first;
+    ota_data.last = last;
+
+    memset(volume, 0, sizeof(*volume));
+
+    int err = ext4_mount_at(&volume->ext4, ota_data_read, NULL, first);
+    if(err != EXT4_OK)
+    {
+        printf("[eBoot] Data ext4 mount failed: %d\n", err);
+        return false;
+    }
+
+    volume->type = kUniversalFSTypeEXT4;
+    verbosef("[eBoot] Data volume mounted\n");
+    return true;
 }
 
 static bool ota_load_images(struct universal_fs_volume *volume,
@@ -496,7 +616,7 @@ static bool ota_load_images(struct universal_fs_volume *volume,
     struct img4_image ramdisk;
     struct img4_image bman;
 
-    printf("[eBoot] Entering OTA Update Mode\n");
+    verbosef("[eBoot] entering OTA update mode\n");
 
     uint8_t nonce[NVRAM_NONCE_BYTES];
     nvram_read_nonce(nonce);
