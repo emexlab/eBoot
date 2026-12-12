@@ -1155,7 +1155,8 @@ fail:
 
 void securerom_boot_into_next_stage(struct img4_image *next_image,
                                     struct blkdev *blk,
-                                    uint8_t partition)
+                                    uint8_t partition,
+                                    const char *name_stage)
 {
     uintptr_t exec_start = ((uint64_t)__bss_end + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
 
@@ -1217,7 +1218,7 @@ void securerom_boot_into_next_stage(struct img4_image *next_image,
         }
     }
 
-    printf("[" __target_label__ "] jumping to eBSS entry (0x%lx)\n", exec_start);
+    printf("[" __target_label__ "] jumping to %s entry (0x%lx)\n", name_stage, exec_start);
     fw_jump(exec_start, &boot_info, &eboot_info);
 }
 
@@ -1306,7 +1307,7 @@ void securerom_main(void)
             }
 
             /* booting into LLB */
-            securerom_boot_into_next_stage(&llb_image, d, i);
+            securerom_boot_into_next_stage(&llb_image, d, i, "LLB");
         }
     }
 
@@ -1351,7 +1352,7 @@ void securerom_main(void)
         verbosef("[" __target_label__ "] loaded eBSS (codesignature valid) at %p - %p\n", dfu_buf, (void *)((uint8_t *)dfu_buf + dfu_size));
 
         /* booting into eBSS */
-        securerom_boot_into_next_stage(&ebss_image, NULL, 0);
+        securerom_boot_into_next_stage(&ebss_image, NULL, 0, "eBSS");
     }
 }
 
