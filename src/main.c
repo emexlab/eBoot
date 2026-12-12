@@ -88,7 +88,8 @@ static void kernelcache_boot(const struct img4_image *kernel_img4,
                              struct e64_boot_info *info,
                              struct eboot_info *eboot_info,
                              uintptr_t ramdisk_base,
-                             size_t ramdisk_size)
+                             size_t ramdisk_size,
+                             bool keep_install)
 {
     verbosef("[" __target_label__ "] booting into kernelcache\n");
 
@@ -161,7 +162,7 @@ static void kernelcache_boot(const struct img4_image *kernel_img4,
     }
 
     verbosef("[" __target_label__ "] jumping to kernelcache entry (%p)\n", (void *)(uintptr_t)kernel_elf.entry);
-    img4_handoff(eboot_info, kernel_img4, true);
+    img4_handoff(eboot_info, kernel_img4, keep_install);
 #if __eBEC__
     udc_detach();
 #endif /* __eBEC__ */
@@ -341,7 +342,7 @@ static int recovery_command(const char *command,
         verbosef("[" __target_label__ "] kernelcache signature valid\n");
 
         free(ctx->upload_buf);
-        kernelcache_boot(&image, ctx->symtab, ctx->info, ctx->einfo, ctx->ramdisk_base, ctx->ramdisk_size);
+        kernelcache_boot(&image, ctx->symtab, ctx->info, ctx->einfo, ctx->ramdisk_base, ctx->ramdisk_size, true);
         size_t upload_capacity = (malloc_max_aligned(EMEX64_PAGE_SIZE) / 2) & ~(size_t)(EMEX64_PAGE_SIZE - 1);
         ctx->upload_buf = memalign(EMEX64_PAGE_SIZE, upload_capacity);
         if(ctx->upload_buf == NULL)
@@ -850,7 +851,7 @@ void eboot_main(struct e64_boot_info *info,
         }
     }
 
-    kernelcache_boot(&kernelcache_image, &symtab, info, eboot_info, info->ramdisk_base, info->ramdisk_size);
+    kernelcache_boot(&kernelcache_image, &symtab, info, eboot_info, info->ramdisk_base, info->ramdisk_size, ota_mode);
     /* should never return */
 
 #elif __eBEC__
