@@ -908,7 +908,6 @@ void llb_main(struct e64_boot_info *info,
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
     put_set(uart_putc);
-    put_tlabel_set(tlabel_table[eboot_info->stage]);
 
     if(info == NULL || info->magic != E64BOOT_INFO_MAGIC)
     {
@@ -916,11 +915,45 @@ void llb_main(struct e64_boot_info *info,
         goto fail;
     }
 
-    if(eboot_info == NULL || eboot_info->magic != EBOOT_INFO_MAGIC || eboot_info->version != EBOOT_INFO_VERSION)
+    if(eboot_info == NULL || eboot_info->magic != EBOOT_INFO_MAGIC || eboot_info->version < 3)
     {
         printf("[%T] earlier stage gave no valid eboot info\n");
         goto fail;
     }
+
+    if(eboot_info->version > 4)
+    {
+        /*
+         * pretty determinstic, if we branch into
+         * this we are LLB/eBSS, getting jump_fw'd
+         * from a old SecureROM.
+         *
+         * Quiz question... how do we know which flavour
+         * we are supposed to run as?
+         *
+         * It is easy.. the boot port.. and partition.
+         * They are zero when it is eBSS.
+         */
+        struct eboot_info eboot_info_new;
+        memcpy(&eboot_info_new, eboot_info, offsetof(struct eboot_info, stage));
+
+        /* now the check */
+        if(info->boot_port == 0 &&
+           info->partition_lba == 0)
+        {
+            /* eBSS */
+            eboot_info_new.stage = kEBootStageEBSS;
+        }
+        else
+        {
+            eboot_info_new.stage = kEBootStageLLB;
+        }
+
+        /* and now we simply reassign the header ptr */
+        eboot_info = &eboot_info_new;
+    }
+
+    put_tlabel_set(tlabel_table[eboot_info->stage]);
 
     /* finding ECID for crypto verification */
     img4_this_device.chip = platform_get_cpid();
