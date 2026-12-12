@@ -850,7 +850,7 @@ void eboot_main(struct e64_boot_info *info,
         }
     }
 
-    kernelcache_boot(&kernelcache_image, &symtab, info, eboot_info, 0, 0);
+    kernelcache_boot(&kernelcache_image, &symtab, info, eboot_info, info->ramdisk_base, info->ramdisk_size);
     /* should never return */
 
 #elif __eBEC__
