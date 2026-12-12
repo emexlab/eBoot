@@ -27,28 +27,23 @@
 
 #if __SecureROM__
 const char *banner =
-"=======================================\n"
-"::\n"
-":: SecureROM for emex64si, Copyright 2026, emexLabs\n"
-"::\n"
-"::      BUILD_TAG: SecureROM-" SECUREROM_VERSION_STR "\n"
-"::\n"
-"::      BUILD_STYLE: " SECUREROM_BUILD_STYLE "\n"
-"::\n"
-"=======================================\n";
+"SecureROM for emex64si, Copyright 2026, emexLabs\n"
+SECUREROM_BUILD_STYLE "\n"
+EBOOT_BUILD_TAG "\n";
 #else
+/* ik we don't have something like fire bloom yet, but it looks fire x3 */
 const char *banner =
 "=======================================\n"
 "::\n"
 #if __eBoot__
 ":: 🔥🌸 Microkernel " __target_label__ " for e26500ap, Copyright 2026, emexLabs\n"
 #else
-":: 🔥🌸 " __target_label__ " for e26500ap, Copyright 2026, emexLabs\n"
+":: " __target_label__ " for e26500ap, Copyright 2026, emexLabs\n"
 #endif /* __eBoot__ */
 "::\n"
 "::      Local boot, Board 0x02 (e26500ap)/Rev 0xf"
 "::\n"
-"::      BUILD_TAG: eBoot-" SECUREROM_VERSION_STR "\n"
+"::      BUILD_TAG: " EBOOT_BUILD_TAG "\n"
 /*
  * later...
  *
@@ -56,7 +51,7 @@ const char *banner =
  * "::      UUID: "
  */
 "::\n"
-"::      BUILD_STYLE: " SECUREROM_BUILD_STYLE "\n"
+"::      BUILD_STYLE: RELEASE\n"
 "::\n"
 "=======================================\n";
 #endif /* __SecureROM__ */

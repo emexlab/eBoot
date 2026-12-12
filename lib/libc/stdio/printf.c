@@ -21,11 +21,28 @@
  */
 
 #include <stdint.h>
+#include <stdbool.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stddef.h>
 
+__libc_export void __putc_always(int c);
+
+/* it's single core anyways for now */
+static bool always_enabled = false;
 static bool verbose_enabled = false;
+
+void __putc(int c)
+{
+    if(always_enabled)
+    {
+        __putc_always(c);
+    }
+    else
+    {
+        putc(c);
+    }
+}
 
 static void out_str(const char *s,
                     int width,
@@ -40,16 +57,16 @@ static void out_str(const char *s,
     {
         for(; width > len; width--)
         {
-            putc(' ');
+            __putc(' ');
         }
     }
     while(*s)
     {
-        putc(*s++);
+        __putc(*s++);
     }
     for(; left && width > len; width--)
     {
-        putc(' ');
+        __putc(' ');
     }
 }
 
@@ -104,7 +121,7 @@ void vprintf(const char *fmt,
          */
         if(*fmt != '%')
         {
-            putc(*fmt);
+            __putc(*fmt);
             continue;
         }
 
@@ -159,12 +176,12 @@ void vprintf(const char *fmt,
                 break;
             }
             case 'p':
-                putc('0');
-                putc('x');
+                __putc('0');
+                __putc('x');
                 out_num((uint64_t)va_arg(ap, void *), 16, 0, width, zero, left);
                 break;
             case 'c':
-                putc(va_arg(ap, int));
+                __putc(va_arg(ap, int));
                 break;
             case 's':
             {
@@ -173,11 +190,11 @@ void vprintf(const char *fmt,
                 break;
             }
             case '%':
-                putc('%');
+                __putc('%');
                 break;
             default:
-                putc('%');
-                putc(*fmt);
+                __putc('%');
+                __putc(*fmt);
                 break;
         }
     }
@@ -195,13 +212,17 @@ void printf(const char *fmt,
 void verbosef(const char *fmt,
               ...)
 {
-    if(verbose_enabled)
+    if(!verbose_enabled)
     {
-        va_list ap;
-        va_start(ap, fmt);
-        vprintf(fmt, ap);
-        va_end(ap);
+        always_enabled = true;
     }
+
+    va_list ap;
+    va_start(ap, fmt);
+    vprintf(fmt, ap);
+    va_end(ap);
+
+    always_enabled = false;
 }
 
 void verbose_set(bool enabled)

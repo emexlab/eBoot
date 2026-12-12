@@ -21,9 +21,18 @@
  */
 
 #include <stdio.h>
+#include <stdbool.h>
 
 static put_fn putc_fn = NULL;
 static put_fn putc2_fn = NULL;
+
+__libc_export void __putc_always(int c)
+{
+    if(putc_fn != NULL)
+    {
+        putc_fn(c);
+    }
+}
 
 void putc(int c)
 {
