@@ -26,7 +26,6 @@
 #include <EmexToolchain/Boot/e64boot.h>
 #include <stdio.h>
 #include <string.h>
-#include <config.h>
 
 #define SECTOR              E64BOOT_SECTOR_SIZE
 #define MAX_ENTRY_BYTES     (64 * 1024)
@@ -55,7 +54,7 @@ static int read_gpt_header(struct blkdev *d,
     int err = d->read(d, lba, 1, sector_buf);
     if(err)
     {
-        printf("[" __target_label__ ":BlockIO] %s: reading LBA %lu failed (%s)\n", d->name, lba, d->strerror(d, err));
+        printf("[%T:BlockIO] %s: reading LBA %lu failed (%s)\n", d->name, lba, d->strerror(d, err));
         return -1;
     }
 
@@ -70,7 +69,7 @@ static int read_gpt_header(struct blkdev *d,
     memset(sector_buf + offsetof(struct gpt_header, header_crc32), 0, sizeof(uint32_t));
     if(fw_crc32_update(0, sector_buf, h->header_size) != want)
     {
-        printf("[" __target_label__ ":BlockIO] %s: GPT header at LBA %lu has a bad checksum\n", d->name, lba);
+        printf("[%T:BlockIO] %s: GPT header at LBA %lu has a bad checksum\n", d->name, lba);
         return -1;
     }
 
@@ -78,7 +77,7 @@ static int read_gpt_header(struct blkdev *d,
        h->entry_count == 0 ||
        (uint64_t)h->entry_count * h->entry_size > MAX_ENTRY_BYTES)
     {
-        printf("[" __target_label__ ":BlockIO] %s: unsupported GPT entry layout\n", d->name);
+        printf("[%T:BlockIO] %s: unsupported GPT entry layout\n", d->name);
         return -1;
     }
 
@@ -94,7 +93,7 @@ static int read_gpt(struct blkdev *d,
         {
             return -1;
         }
-        printf("[" __target_label__ ":BlockIO] %s: using the backup GPT\n", d->name);
+        printf("[%T:BlockIO] %s: using the backup GPT\n", d->name);
     }
 
     uint64_t bytes = (uint64_t)h->entry_count * h->entry_size;
@@ -102,13 +101,13 @@ static int read_gpt(struct blkdev *d,
     int err = d->read(d, h->entries_lba, sectors, entry_buf);
     if(err)
     {
-        printf("[" __target_label__ ":BlockIO] %s: reading the partition table failed (%s)\n", d->name, d->strerror(d, err));
+        printf("[%T:BlockIO] %s: reading the partition table failed (%s)\n", d->name, d->strerror(d, err));
         return -1;
     }
 
     if(fw_crc32_update(0, entry_buf, bytes) != h->entries_crc32)
     {
-        printf("[" __target_label__ ":BlockIO] %s: partition table has a bad checksum\n", d->name);
+        printf("[%T:BlockIO] %s: partition table has a bad checksum\n", d->name);
         return -1;
     }
 
@@ -131,7 +130,7 @@ static void probe_boot_target(struct blkdev *d)
     struct gpt_header h;
     if(read_gpt(d, &h) != 0)
     {
-        printf("[" __target_label__ ":BlockIO] %s: no valid GPT\n", d->name);
+        printf("[%T:BlockIO] %s: no valid GPT\n", d->name);
         return;
     }
 

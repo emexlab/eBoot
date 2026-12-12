@@ -25,7 +25,6 @@
 #include <io/sata.h>
 #include <stdio.h>
 #include <string.h>
-#include <config.h>
 
 #define SLOTS_PER_PORT  32
 #define POLL_LIMIT      100000000UL
@@ -191,7 +190,7 @@ static void init_controller(struct pcie_dev *ctrl)
     uint64_t pi = pcie_bar_read(ctrl, 0, SATA_REG_PI);
     int ports = (int)(cap & 0xFF);
 
-    printf("[" __target_label__ ":SATAIO] controller at 00:%02x.%u, %d ports, %lu slots, v%lu\n", ctrl->dev, ctrl->fn, ports, (cap >> 8) & 0xFF, cap >> 32);
+    printf("[%T:SATAIO] controller at 00:%02x.%u, %d ports, %lu slots, v%lu\n", ctrl->dev, ctrl->fn, ports, (cap >> 8) & 0xFF, cap >> 32);
 
     for(int p = 0; p < ports && p < 64; p++)
     {
@@ -220,7 +219,7 @@ static void init_controller(struct pcie_dev *ctrl)
         int err = issue(d, SATA_OP_IDENTIFY, 0, 1, (uint64_t)identify_buf);
         if(err)
         {
-            printf("[" __target_label__ ":SATAIO] port %d: IDENTIFY failed (%s)\n", p, sata_strerror(err));
+            printf("[%T:SATAIO] port %d: IDENTIFY failed (%s)\n", p, sata_strerror(err));
             continue;
         }
 
@@ -235,7 +234,7 @@ static void init_controller(struct pcie_dev *ctrl)
             d->max_sectors = 65536;
         }
 
-        printf("[SATA] sata%d (port %d): %s, serial %s, ", disk_count, p, d->model, d->serial);
+        printf("[%T:SATAIO] sata%d (port %d): %s, serial %s, ", disk_count, p, d->model, d->serial);
         fw_put_size(d->sectors * SATA_SECTOR_SIZE);
         printf("%s\n", d->readonly ? ", read only" : "");
 
@@ -266,7 +265,7 @@ int sata_init(void)
     }
     if(disk_count == 0)
     {
-        printf("[" __target_label__ ":SATAIO] no disks attached\n");
+        printf("[%T:SATAIO] no disks attached\n");
     }
     return disk_count;
 }

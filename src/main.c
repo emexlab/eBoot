@@ -104,14 +104,14 @@ static void kernelcache_boot(const struct img4_image *kernel_img4,
                              size_t ramdisk_size,
                              bool keep_install)
 {
-    verbosef("[" __target_label__ "] booting into kernelcache\n");
+    verbosef("[%T] booting into kernelcache\n");
 
     /* arena for the kernel */
     size_t arena_cap = malloc_max_aligned(EMEX64_PAGE_SIZE);
     void *kernel_arena = memalign(EMEX64_PAGE_SIZE, arena_cap);
     if(kernel_arena == NULL)
     {
-        printf("[" __target_label__ "] out of memory for kernelcache\n");
+        printf("[%T] out of memory for kernelcache\n");
         return;
     }
 
@@ -126,10 +126,10 @@ static void kernelcache_boot(const struct img4_image *kernel_img4,
     if(reloc_err != NULL)
     {
         free(kernel_arena);
-        printf("[" __target_label__ "] kernelcache relocation failed: %s (%s)\n", reloc_err, missing_sym ? missing_sym : "none");
+        printf("[%T] kernelcache relocation failed: %s (%s)\n", reloc_err, missing_sym ? missing_sym : "none");
         return;
     }
-    verbosef("[" __target_label__ "] kernelcache relocated\n");
+    verbosef("[%T] kernelcache relocated\n");
 
     /* validating kernelcache memory layout */
     if(kernel_elf.span == 0 || kernel_elf.base < kernel_load_start ||
@@ -137,7 +137,7 @@ static void kernelcache_boot(const struct img4_image *kernel_img4,
        kernel_elf.entry < kernel_elf.base || kernel_elf.entry - kernel_elf.base >= kernel_elf.span)
     {
         free(kernel_arena);
-        printf("[" __target_label__ "] invalid kernelcache memory layout\n");
+        printf("[%T] invalid kernelcache memory layout\n");
         return;
     }
 
@@ -147,19 +147,19 @@ static void kernelcache_boot(const struct img4_image *kernel_img4,
     if(ptr == NULL)
     {
         free(kernel_arena);
-        printf("[" __target_label__ "] failed to reallocate kernelcache arena\n");
+        printf("[%T] failed to reallocate kernelcache arena\n");
         return;
     }
     if(ptr != kernel_arena)
     {
         free(ptr);
-        printf("[" __target_label__ "] kernelcache arena relocated unexpectedly\n");
+        printf("[%T] kernelcache arena relocated unexpectedly\n");
         return;
     }
 
-    verbosef("[" __target_label__ "] kernel base: 0x%llx\n", (unsigned long long)kernel_elf.base);
-    verbosef("[" __target_label__ "] kernel entry: 0x%llx\n", (unsigned long long)kernel_elf.entry);
-    verbosef("[" __target_label__ "] kernel span: 0x%llx\n", (unsigned long long)kernel_elf.span);
+    verbosef("[%T] kernel base: 0x%llx\n", (unsigned long long)kernel_elf.base);
+    verbosef("[%T] kernel entry: 0x%llx\n", (unsigned long long)kernel_elf.entry);
+    verbosef("[%T] kernel span: 0x%llx\n", (unsigned long long)kernel_elf.span);
 
     elf_symtab_add_image(symtab, &kernel_elf);
 
@@ -171,10 +171,10 @@ static void kernelcache_boot(const struct img4_image *kernel_img4,
 
     if(ramdisk_size != 0)
     {
-        verbosef("[" __target_label__ "] passing ramdisk at %p, size=%llu\n", (void *)(uintptr_t)ramdisk_base, (unsigned long long)ramdisk_size);
+        verbosef("[%T] passing ramdisk at %p, size=%llu\n", (void *)(uintptr_t)ramdisk_base, (unsigned long long)ramdisk_size);
     }
 
-    verbosef("[" __target_label__ "] jumping to kernelcache entry (%p)\n", (void *)(uintptr_t)kernel_elf.entry);
+    verbosef("[%T] jumping to kernelcache entry (%p)\n", (void *)(uintptr_t)kernel_elf.entry);
     img4_handoff(eboot_info, kernel_img4, keep_install);
 #if __eBEC__
     udc_detach();
@@ -247,7 +247,7 @@ static int recovery_command(const char *command,
                             size_t reply_cap,
                             void *opaque)
 {
-    verbosef("[" __target_label__ "] command='%s', size=%llu\n", command, (unsigned long long)size);
+    verbosef("[%T] command='%s', size=%llu\n", command, (unsigned long long)size);
 
     if(strncmp(command, "boot-args", 9) == 0 && (command[9] == ' ' || command[9] == '\0'))
     {
@@ -262,7 +262,7 @@ static int recovery_command(const char *command,
 
         if(!boot_args_allowed(args))
         {
-            printf("[" __target_label__ "] unauthorized boot arguments rejected\n");
+            printf("[%T] unauthorized boot arguments rejected\n");
             return -1;
         }
 
@@ -275,14 +275,14 @@ static int recovery_command(const char *command,
 
         if(args_len >= sizeof(ctx->info->cmdline))
         {
-            printf("[" __target_label__ "] boot arguments too long\n");
+            printf("[%T] boot arguments too long\n");
             return -1;
         }
 
         memset(ctx->info->cmdline, 0, sizeof(ctx->info->cmdline));
         memcpy(ctx->info->cmdline, args, args_len);
 
-        verbosef("[" __target_label__ "] boot-args: '%s'\n", ctx->info->cmdline);
+        verbosef("[%T] boot-args: '%s'\n", ctx->info->cmdline);
 
         return 0;
     }
@@ -290,7 +290,7 @@ static int recovery_command(const char *command,
     {
         if(upload == NULL || size == 0)
         {
-            printf("[" __target_label__ "] no image uploaded\n");
+            printf("[%T] no image uploaded\n");
             return -1;
         }
 
@@ -299,18 +299,18 @@ static int recovery_command(const char *command,
 
         if(err != IMG4_OK)
         {
-            printf("[" __target_label__ "] logo rejected: %s\n", img4_error(err));
+            printf("[%T] logo rejected: %s\n", img4_error(err));
             return -1;
         }
-        verbosef("[" __target_label__ "] logo signature valid\n");
+        verbosef("[%T] logo signature valid\n");
 
         const char *why = gui_draw_logo(image.data, image.size);
         if(why != NULL)
         {
-            printf("[" __target_label__ "] logo error: %s\n", why);
+            printf("[%T] logo error: %s\n", why);
             return -1;
         }
-        verbosef("[" __target_label__ "] logo displayed\n");
+        verbosef("[%T] logo displayed\n");
         return 0;
     }
     else if(strcmp(command, "boot-manifest") == 0)
@@ -326,13 +326,13 @@ static int recovery_command(const char *command,
         memset(ctx->einfo->install_im4m_digest, 0, 64);
         if(!upload || !size || img4_verify(upload, size, EBOOT_LOADER_IMAGE_BOOTMANIFEST_TYPE, &img4_root_master, &img4_this_device, &image, true) != IMG4_OK || image.size != 64 || image.kbag_count != 0)
         {
-            printf("[" __target_label__ "] install manifest authorization rejected\n");
+            printf("[%T] install manifest authorization rejected\n");
             return -1;
         }
 
         memcpy(ctx->einfo->install_im4m_digest, image.data, 64);
         ctx->einfo->im4m_flags |= EBOOT_IM4M_INSTALL;
-        verbosef("[" __target_label__ "] install manifest authorized\n");
+        verbosef("[%T] install manifest authorized\n");
 
         return 0;
     }
@@ -341,7 +341,7 @@ static int recovery_command(const char *command,
         struct recovery_context *ctx = opaque;
         if(ctx == NULL || upload == NULL || size == 0)
         {
-            printf("[" __target_label__ "] no kernelcache uploaded\n");
+            printf("[%T] no kernelcache uploaded\n");
             return -1;
         }
 
@@ -349,10 +349,10 @@ static int recovery_command(const char *command,
         int err = img4_verify(upload, size, EBOOT_LOADER_IMAGE_RESTOREKCACHE_TYPE, &img4_root_master, &img4_this_device, &image, true);
         if(err != IMG4_OK)
         {
-            printf("[" __target_label__ "] kernelcache rejected: %s\n", img4_error(err));
+            printf("[%T] kernelcache rejected: %s\n", img4_error(err));
             return -1;
         }
-        verbosef("[" __target_label__ "] kernelcache signature valid\n");
+        verbosef("[%T] kernelcache signature valid\n");
 
         free(ctx->upload_buf);
         kernelcache_boot(&image, ctx->symtab, ctx->info, ctx->einfo, ctx->ramdisk_base, ctx->ramdisk_size, true);
@@ -360,7 +360,7 @@ static int recovery_command(const char *command,
         ctx->upload_buf = memalign(EMEX64_PAGE_SIZE, upload_capacity);
         if(ctx->upload_buf == NULL)
         {
-            printf("[" __target_label__ "] out of memory for recovery upload buffer\n");
+            printf("[%T] out of memory for recovery upload buffer\n");
             goto fail;
         }
 
@@ -379,17 +379,17 @@ static int recovery_command(const char *command,
         int err = img4_verify(upload, size, EBOOT_LOADER_IMAGE_RESTORERAMDISK_TYPE, &img4_root_master, &img4_this_device, &image, true);
         if(err != IMG4_OK)
         {
-            printf("[" __target_label__ "] ramdisk rejected: %s\n", img4_error(err));
+            printf("[%T] ramdisk rejected: %s\n", img4_error(err));
             return -1;
         }
 
         if(image.size == 0 || image.size > SIZE_MAX)
         {
-            printf("[" __target_label__ "] invalid ramdisk size\n");
+            printf("[%T] invalid ramdisk size\n");
             return -1;
         }
 
-        verbosef("[" __target_label__ "] ramdisk signature valid\n");
+        verbosef("[%T] ramdisk signature valid\n");
 
         free(ctx->ramdisk_buf);
         ctx->ramdisk_buf = NULL;
@@ -399,7 +399,7 @@ static int recovery_command(const char *command,
         void *rdsk_buf = memalign(EMEX64_PAGE_SIZE, (size_t)image.size);
         if(rdsk_buf == NULL)
         {
-            printf("[" __target_label__ "] out of memory for ramdisk (%llu bytes)\n", (unsigned long long)image.size);
+            printf("[%T] out of memory for ramdisk (%llu bytes)\n", (unsigned long long)image.size);
             return -1;
         }
 
@@ -409,7 +409,7 @@ static int recovery_command(const char *command,
         ctx->ramdisk_base = (uint64_t)(uintptr_t)rdsk_buf;
         ctx->ramdisk_size = image.size;
 
-        verbosef("[" __target_label__ "] ramdisk loaded at %p, size=%llu\n", rdsk_buf, (unsigned long long)ctx->ramdisk_size);
+        verbosef("[%T] ramdisk loaded at %p, size=%llu\n", rdsk_buf, (unsigned long long)ctx->ramdisk_size);
         return 0;
     }
     else if(strncmp(command, "getenv", 6) == 0 && (command[6] == ' ' || command[6] == '\0'))
@@ -473,7 +473,7 @@ static int recovery_command(const char *command,
 
             if(!val || !boot_args_allowed(val))
             {
-                printf("[" __target_label__ "] unauthorized boot arguments rejected\n");
+                printf("[%T] unauthorized boot arguments rejected\n");
                 return -1;
             }
 
@@ -547,13 +547,13 @@ static bool ota_open_data_volume(struct disk *disk,
     uint8_t sector[512] __attribute__((aligned(64)));
     if(disk_read(disk, 1, 1, sector) != DISK_OK)
     {
-        printf("[eBoot] Cannot read GPT header\n");
+        printf("[%T] Cannot read GPT header\n");
         return false;
     }
 
     if(memcmp(sector, "EFI PART", 8) != 0)
     {
-        printf("[eBoot] Invalid GPT signature\n");
+        printf("[%T] Invalid GPT signature\n");
         return false;
     }
 
@@ -570,7 +570,7 @@ static bool ota_open_data_volume(struct disk *disk,
        first_usable > last_usable ||
        table_lba < 2 || table_lba >= first_usable)
     {
-        printf("[eBoot] Invalid GPT geometry\n");
+        printf("[%T] Invalid GPT geometry\n");
         return false;
     }
 
@@ -608,7 +608,7 @@ static bool ota_open_data_volume(struct disk *disk,
 
         if(found)
         {
-            printf("[eBoot] Duplicate Data partition\n");
+            printf("[%T] Duplicate Data partition\n");
             return false;
         }
 
@@ -622,7 +622,7 @@ static bool ota_open_data_volume(struct disk *disk,
            (info->partition_lba >= first &&
            info->partition_lba <= last))
         {
-            printf("[eBoot] Invalid Data partition\n");
+            printf("[%T] Invalid Data partition\n");
             return false;
         }
 
@@ -631,11 +631,11 @@ static bool ota_open_data_volume(struct disk *disk,
 
     if(!found)
     {
-        printf("[eBoot] Data partition not found\n");
+        printf("[%T] Data partition not found\n");
         return false;
     }
 
-    verbosef("[eBoot] Data partition at LBA %llu\n", (unsigned long long)first);
+    verbosef("[%T] Data partition at LBA %llu\n", (unsigned long long)first);
 
     ota_data.disk = disk;
     ota_data.first = first;
@@ -646,12 +646,12 @@ static bool ota_open_data_volume(struct disk *disk,
     int err = ext4_mount_at(&volume->ext4, ota_data_read, NULL, first);
     if(err != EXT4_OK)
     {
-        printf("[eBoot] Data ext4 mount failed: %d\n", err);
+        printf("[%T] Data ext4 mount failed: %d\n", err);
         return false;
     }
 
     volume->type = kUniversalFSTypeEXT4;
-    verbosef("[eBoot] Data volume mounted\n");
+    verbosef("[%T] Data volume mounted\n");
     return true;
 }
 
@@ -663,7 +663,7 @@ static bool ota_load_images(struct universal_fs_volume *volume,
     struct img4_image ramdisk;
     struct img4_image bman;
 
-    verbosef("[eBoot] entering OTA update mode\n");
+    verbosef("[%T] entering OTA update mode\n");
 
     uint8_t nonce[NVRAM_NONCE_BYTES];
     nvram_read_nonce(nonce);
@@ -675,13 +675,13 @@ static bool ota_load_images(struct universal_fs_volume *volume,
      */
     if(loader_load_img4(volume, "/SoftwareUpdate/prepared/UpdateBootManifest.img4", EBOOT_LOADER_IMAGE_BOOTMANIFEST_TYPE, &bman, false) != IMG4_OK)
     {
-        printf("[eBoot] OTA manifest rejected\n");
+        printf("[%T] OTA manifest rejected\n");
         return false;
     }
 
     if(bman.size != IMG4_DIGEST_SIZE || bman.kbag_count != 0)
     {
-        printf("[eBoot] Invalid OTA manifest authorization\n");
+        printf("[%T] Invalid OTA manifest authorization\n");
         return false;
     }
 
@@ -692,20 +692,20 @@ static bool ota_load_images(struct universal_fs_volume *volume,
     memcpy(img4_this_device.im4m_digest, bman.im4m_digest, IMG4_DIGEST_SIZE);
     if(loader_load_img4(volume, "/SoftwareUpdate/prepared/UpdateKernelCache.img4", EBOOT_LOADER_IMAGE_RESTOREKCACHE_TYPE, kernelcache, true) != IMG4_OK)
     {
-        printf("[eBoot] UpdateKernelCache rejected\n");
+        printf("[%T] UpdateKernelCache rejected\n");
         return false;
     }
 
     if(loader_load_img4(volume, "/SoftwareUpdate/prepared/UpdateRamDisk.img4", EBOOT_LOADER_IMAGE_RESTORERAMDISK_TYPE, &ramdisk, true) != IMG4_OK)
     {
-        printf("[eBoot] UpdateRamDisk rejected\n");
+        printf("[%T] UpdateRamDisk rejected\n");
         return false;
     }
 
     if(memcmp(kernelcache->im4m_digest, bman.im4m_digest, IMG4_DIGEST_SIZE) != 0 ||
        memcmp(ramdisk.im4m_digest, bman.im4m_digest, IMG4_DIGEST_SIZE) != 0)
     {
-        printf("[eBoot] OTA manifest mismatch\n");
+        printf("[%T] OTA manifest mismatch\n");
         return false;
     }
 
@@ -718,7 +718,7 @@ static bool ota_load_images(struct universal_fs_volume *volume,
     void *rdsk_buf = memalign(EMEX64_PAGE_SIZE, (size_t)ramdisk.size);
     if(rdsk_buf == NULL)
     {
-        printf("[eBoot] Cannot allocate UpdateRamDisk\n");
+        printf("[%T] Cannot allocate UpdateRamDisk\n");
         return false;
     }
 
@@ -732,7 +732,7 @@ static bool ota_load_images(struct universal_fs_volume *volume,
 
     einfo->im4m_flags |= EBOOT_IM4M_INSTALL;
 
-    verbosef("[eBoot] UpdateRamDisk loaded at %p, size=%llu\n", rdsk_buf, (unsigned long long)ramdisk.size);
+    verbosef("[%T] UpdateRamDisk loaded at %p, size=%llu\n", rdsk_buf, (unsigned long long)ramdisk.size);
 
     return true;
 }
@@ -745,17 +745,17 @@ void eboot_main(struct e64_boot_info *info,
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
     put_set(uart_putc);
-    put_tlabel_set(__target_label__);
+    put_tlabel_set(__libc_tlabel__);
 
     if(info == NULL || info->magic != E64BOOT_INFO_MAGIC)
     {
-        printf("[" __target_label__ "] earlier stage gave no valid boot info\n");
+        printf("[%T] earlier stage gave no valid boot info\n");
         goto fail;
     }
 
     if(eboot_info == NULL || eboot_info->magic != EBOOT_INFO_MAGIC || eboot_info->version != EBOOT_INFO_VERSION)
     {
-        printf("[" __target_label__ "] earlier stage gave no valid eboot info\n");
+        printf("[%T] earlier stage gave no valid eboot info\n");
         goto fail;
     }
 
@@ -764,7 +764,7 @@ void eboot_main(struct e64_boot_info *info,
     img4_this_device.ecid = platform_get_ecid();
     if(img4_this_device.ecid == 0)
     {
-        printf("[" __target_label__ "] ECID is null which is illegal\n");
+        printf("[%T] ECID is null which is illegal\n");
         goto fail;
     }
 
@@ -792,7 +792,7 @@ void eboot_main(struct e64_boot_info *info,
 
     if(ram_end <= heap_start)
     {
-        printf("[" __target_label__ "] invalid memory layout\n");
+        printf("[%T] invalid memory layout\n");
         goto fail;
     }
 
@@ -816,7 +816,7 @@ void eboot_main(struct e64_boot_info *info,
     struct img4_image logo_image;
     struct img4_image kernelcache_image;
 
-    verbosef("[" __target_label__ "] loading img4 payloads\n");
+    verbosef("[%T] loading img4 payloads\n");
 
     if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_LOGO_PATH, EBOOT_LOADER_IMAGE_LOGO_TYPE, &logo_image, true) != IMG4_OK)
     {
@@ -834,13 +834,13 @@ void eboot_main(struct e64_boot_info *info,
         static struct universal_fs_volume data_volume;
         if(!ota_open_data_volume(&boot_disk, info, &data_volume))
         {
-            printf("[eBoot] Cannot open Data volume\n");
+            printf("[%T] Cannot open Data volume\n");
             goto fail;
         }
 
         if(!ota_load_images(&data_volume, info, eboot_info, &kernelcache_image))
         {
-            printf("[eBoot] OTA boot failed\n");
+            printf("[%T] OTA boot failed\n");
             goto fail;
         }
     }
@@ -853,14 +853,14 @@ void eboot_main(struct e64_boot_info *info,
     }
 
     /* acting upon loaded images */
-    verbosef("[" __target_label__ "] setting up img4 payloads\n");
+    verbosef("[%T] setting up img4 payloads\n");
     if(success)
     {
-        verbosef("[" __target_label__ "] showing logo\n");
+        verbosef("[%T] showing logo\n");
         const char *why = gui_draw_logo(logo_image.data, logo_image.size);
         if(why != 0)
         {
-            printf("[" __target_label__ "] failed to show logo: '%s'\n", why);
+            printf("[%T] failed to show logo: '%s'\n", why);
             goto fail;
         }
     }
@@ -874,7 +874,7 @@ void eboot_main(struct e64_boot_info *info,
     void *upload_buf = memalign(EMEX64_PAGE_SIZE, upload_capacity);
     if(upload_buf == NULL)
     {
-        printf("[" __target_label__ "] out of memory for recovery upload buffer\n");
+        printf("[%T] out of memory for recovery upload buffer\n");
         goto fail;
     }
 
@@ -885,7 +885,7 @@ void eboot_main(struct e64_boot_info *info,
         .upload_buf = upload_buf,
     };
 
-    verbosef("[" __target_label__ "] upload buffer: %p (capacity=%llu)\n", upload_buf, (unsigned long long)upload_capacity);
+    verbosef("[%T] upload buffer: %p (capacity=%llu)\n", upload_buf, (unsigned long long)upload_capacity);
 
     /* zero out cmdline before doing anything */
     memset(info->cmdline, 0, sizeof(info->cmdline));
@@ -908,17 +908,17 @@ void llb_main(struct e64_boot_info *info,
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
     put_set(uart_putc);
-    put_tlabel_set(__target_label__);
+    put_tlabel_set(__libc_tlabel__);
 
     if(info == NULL || info->magic != E64BOOT_INFO_MAGIC)
     {
-        printf("[" __target_label__ "] earlier stage gave no valid boot info\n");
+        printf("[%T] earlier stage gave no valid boot info\n");
         goto fail;
     }
 
     if(eboot_info == NULL || eboot_info->magic != EBOOT_INFO_MAGIC || eboot_info->version != EBOOT_INFO_VERSION)
     {
-        printf("[" __target_label__ "] earlier stage gave no valid eboot info\n");
+        printf("[%T] earlier stage gave no valid eboot info\n");
         goto fail;
     }
 
@@ -927,7 +927,7 @@ void llb_main(struct e64_boot_info *info,
     img4_this_device.ecid = platform_get_ecid();
     if(img4_this_device.ecid == 0)
     {
-        printf("[" __target_label__ "] ECID is null which is illegal\n");
+        printf("[%T] ECID is null which is illegal\n");
         goto fail;
     }
 
@@ -940,7 +940,7 @@ void llb_main(struct e64_boot_info *info,
     int dram_rc = dram_init(&dram_base, &dram_size, &dram_eye);
     if(dram_rc != 0)
     {
-        printf("[" __target_label__ "] DRAM training failed (%d, status=0x%llx)\n", dram_rc, (unsigned long long)mmio_read64(EMEX64_MC_REG_DRAM_STATUS));
+        printf("[%T] DRAM training failed (%d, status=0x%llx)\n", dram_rc, (unsigned long long)mmio_read64(EMEX64_MC_REG_DRAM_STATUS));
         goto fail;
     }
 
@@ -953,7 +953,7 @@ void llb_main(struct e64_boot_info *info,
 
     verbose_set(eboot_info->verbose);
     put_banner();
-    verbosef("[" __target_label__ "] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
+    verbosef("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
 
     /* for the eBoot stage */
     struct img4_image eboot_image;
@@ -972,7 +972,7 @@ void llb_main(struct e64_boot_info *info,
     }
     if(heap_end <= dram_base)
     {
-        printf("[" __target_label__ "] invalid DRAM heap layout\n");
+        printf("[%T] invalid DRAM heap layout\n");
         goto fail;
     }
     malloc_init(dram_base, heap_end - dram_base);
@@ -991,7 +991,7 @@ void llb_main(struct e64_boot_info *info,
         goto fail;
     }
 
-    verbosef("[" __target_label__ "] loading eBoot img4 payload\n");
+    verbosef("[%T] loading eBoot img4 payload\n");
 
     if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE, &eboot_image, true) != IMG4_OK)
     {
@@ -999,14 +999,14 @@ void llb_main(struct e64_boot_info *info,
     }
 
 #elif __eBSS__
-    verbosef("[" __target_label__ "] going back into download mode\n");
+    verbosef("[%T] going back into download mode\n");
 
     /* DFU download mode */
     size_t dfu_max = malloc_max_aligned(EMEX64_PAGE_SIZE);
     void *dfu_buf = memalign(EMEX64_PAGE_SIZE, dfu_max);
     if(dfu_buf == NULL)
     {
-        printf("[" __target_label__ "] out of memory for DFU download buffer\n");
+        printf("[%T] out of memory for DFU download buffer\n");
         goto fail;
     }
 
@@ -1021,18 +1021,18 @@ void llb_main(struct e64_boot_info *info,
         int err = img4_verify((const uint8_t *)dfu_buf, dfu_size, EBOOT_LOADER_IMAGE_EBEC_TYPE, &img4_root_master, &img4_this_device, &eboot_image, true);
         if(err != IMG4_OK)
         {
-            printf("[" __target_label__ "] DFU eBEC signature invalid: %s\n", img4_error(err));
+            printf("[%T] DFU eBEC signature invalid: %s\n", img4_error(err));
             continue;
         }
 
-        verbosef("[" __target_label__ "] loaded eBEC (codesignature valid) at %p - %p\n", dfu_buf, (void *)((uint8_t *)dfu_buf + eboot_image.size));
+        verbosef("[%T] loaded eBEC (codesignature valid) at %p - %p\n", dfu_buf, (void *)((uint8_t *)dfu_buf + eboot_image.size));
 
         break;
     }
 #endif /* __LLB__ */
 
     /* relocating eBoot to DRAM base */
-    verbosef("[" __target_label__ "] moving %s to %p - %p\n", eboot_name, dram_base, (void *)((uint8_t *)dram_base + eboot_image.size));
+    verbosef("[%T] moving %s to %p - %p\n", eboot_name, dram_base, (void *)((uint8_t *)dram_base + eboot_image.size));
     memmove((void *)dram_base, eboot_image.data, eboot_image.size);
 
     /* repopulate the boot info */
@@ -1051,7 +1051,7 @@ void llb_main(struct e64_boot_info *info,
         info->gpu_regs = display_bar;
     }
 
-    verbosef("[" __target_label__ "] jumping to %s entry (0x%lx)\n", eboot_name, dram_base);
+    verbosef("[%T] jumping to %s entry (0x%lx)\n", eboot_name, dram_base);
 
     /* boot's into next stage hopefully */
     fw_jump(dram_base, info, eboot_info);
@@ -1134,7 +1134,7 @@ static void securerom_boot_into_next_stage(struct img4_image *next_image,
         }
     }
 
-    printf("[" __target_label__ "] jumping to %s entry (0x%lx)\n", name_stage, exec_start);
+    printf("[%T] jumping to %s entry (0x%lx)\n", name_stage, exec_start);
     fw_jump(exec_start, &boot_info, &eboot_info);
 }
 
@@ -1143,6 +1143,7 @@ void securerom_main(void)
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
     put_set(uart_putc);
+    put_tlabel_set(__libc_tlabel__);
     verbose_set(true);  /* SecureROM shall be loud in UART */
 
     malloc_init((uintptr_t)__bss_end, (EMEX64_SRAM_END - STACK_SIZE) - (uintptr_t)__bss_end);
@@ -1154,7 +1155,7 @@ void securerom_main(void)
     img4_this_device.ecid = platform_get_ecid();
     if(img4_this_device.ecid == 0)
     {
-        printf("[" __target_label__ "] ECID is null which is illegal\n");
+        printf("[%T] ECID is null which is illegal\n");
         return;
     }
 
@@ -1173,14 +1174,14 @@ void securerom_main(void)
     uint64_t nonce_generator = mmio_read64(NVRAM_BASE + NVRAM_REG_AP_NONCE_GENERATOR);
     if(nonce_generator == 0)
     {
-        printf("[" __target_label__ "] ApNonce generator is 0, trying to generate\n");
+        printf("[%T] ApNonce generator is 0, trying to generate\n");
         __asm__ __volatile__("rdrnd %0" : "=r"(nonce_generator));
         mmio_write64(NVRAM_BASE + NVRAM_REG_AP_NONCE_GENERATOR, nonce_generator);
 
         nonce_generator = mmio_read64(NVRAM_BASE + NVRAM_REG_AP_NONCE_GENERATOR);
         if(nonce_generator == 0)
         {
-            printf("[" __target_label__ "] ApNonce generator is still 0 which is illegal\n");
+            printf("[%T] ApNonce generator is still 0 which is illegal\n");
             return;
         }
     }
@@ -1227,12 +1228,12 @@ void securerom_main(void)
     }
 
     /* ouweeeeee */
-    printf("[" __target_label__ "] no bootable disk found, fallback into DFU download mode\n");
+    printf("[%T] no bootable disk found, fallback into DFU download mode\n");
 
     /* initializing DFU personalization =3 */
     if(nvram_generate_nonce())
     {
-        printf("[" __target_label__ "] ApNonce generation failed\n");
+        printf("[%T] ApNonce generation failed\n");
         return;
     }
     nvram_read_nonce(nonce);
@@ -1244,7 +1245,7 @@ void securerom_main(void)
     void *dfu_buf = memalign(EMEX64_PAGE_SIZE, dfu_max);
     if(dfu_buf == NULL)
     {
-        printf("[" __target_label__ "] out of memory for DFU download buffer\n");
+        printf("[%T] out of memory for DFU download buffer\n");
         return;
     }
 
@@ -1260,11 +1261,11 @@ void securerom_main(void)
         int err = img4_verify((const uint8_t *)dfu_buf, dfu_size, EBOOT_LOADER_IMAGE_EBSS_TYPE, &img4_root_master, &img4_this_device, &ebss_image, false);
         if(err != IMG4_OK)
         {
-            printf("[" __target_label__ "] DFU eBSS signature invalid: %s\n", img4_error(err));
+            printf("[%T] DFU eBSS signature invalid: %s\n", img4_error(err));
             continue;
         }
 
-        verbosef("[" __target_label__ "] loaded eBSS (codesignature valid) at %p - %p\n", dfu_buf, (void *)((uint8_t *)dfu_buf + dfu_size));
+        verbosef("[%T] loaded eBSS (codesignature valid) at %p - %p\n", dfu_buf, (void *)((uint8_t *)dfu_buf + dfu_size));
 
         /* booting into eBSS */
         securerom_boot_into_next_stage(&ebss_image, NULL, 0, "eBSS", kEBootStageEBSS);

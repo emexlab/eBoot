@@ -36,9 +36,9 @@ EBOOT_BUILD_TAG "\n";
 "=======================================\n"
 "::\n"
 #if __eBoot__
-":: 🔥🌸 Microkernel " __target_label__ " for %s, Copyright 2026, emexLabs\n"
+":: 🔥🌸 Microkernel " __libc_tlabel__ " for %s, Copyright 2026, emexLabs\n"
 #else
-":: " __target_label__ " for %s, Copyright 2026, emexLabs\n"
+":: " __libc_tlabel__ " for %s, Copyright 2026, emexLabs\n"
 #endif /* __eBoot__ */
 "::\n"
 "::      Local boot, Board 0x02 (%s)/Rev 0x0\n"

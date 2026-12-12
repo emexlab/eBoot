@@ -51,17 +51,17 @@
 
 /* tlabel macro for libc */
 #if __SecureROM__
-#define __target_label__ "SecureROM"
+#define __libc_tlabel__ "SecureROM"
 #elif __LLB__
-#define __target_label__ "LLB"
+#define __libc_tlabel__ "LLB"
 #elif __eBoot__
-#define __target_label__ "eBoot"
+#define __libc_tlabel__ "eBoot"
 #elif __eBSS__
-#define __target_label__ "eBSS"
+#define __libc_tlabel__ "eBSS"
 #elif __eBEC__
-#define __target_label__ "eBEC"
+#define __libc_tlabel__ "eBEC"
 #else
-#define __target_label__ "Unknown"
+#define __libc_tlabel__ "Unknown"
 #endif /* __SecureROM__ */
 
 #endif /* EBOOT_CONFIG_H */
