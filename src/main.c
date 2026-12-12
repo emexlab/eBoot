@@ -921,7 +921,7 @@ void llb_main(struct e64_boot_info *info,
         goto fail;
     }
 
-    if(eboot_info->version > 4)
+    if(eboot_info->version > EBOOT_INFO_VERSION)
     {
         /*
          * pretty determinstic, if we branch into
@@ -948,6 +948,12 @@ void llb_main(struct e64_boot_info *info,
         {
             eboot_info_new.stage = kEBootStageLLB;
         }
+
+        /*
+         * don't forget updating, otherwise the next stage
+         * thinks, it is LLB or eBSS.
+         */
+        eboot_info_new.version = EBOOT_INFO_VERSION;
 
         /* and now we simply reassign the header ptr */
         eboot_info = &eboot_info_new;
