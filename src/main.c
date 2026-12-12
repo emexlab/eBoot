@@ -745,7 +745,7 @@ void eboot_main(struct e64_boot_info *info,
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
     put_set(uart_putc);
-    put_tlabel_set(__libc_tlabel__);
+    put_tlabel_set(tlabel_table[eboot_info->stage]);
 
     if(info == NULL || info->magic != E64BOOT_INFO_MAGIC)
     {
@@ -908,7 +908,7 @@ void llb_main(struct e64_boot_info *info,
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
     put_set(uart_putc);
-    put_tlabel_set(__libc_tlabel__);
+    put_tlabel_set(tlabel_table[eboot_info->stage]);
 
     if(info == NULL || info->magic != E64BOOT_INFO_MAGIC)
     {
@@ -977,59 +977,65 @@ void llb_main(struct e64_boot_info *info,
     }
     malloc_init(dram_base, heap_end - dram_base);
 
-#if __LLB__
-    /* first open the boot disk */
-    static struct disk boot_disk;
-    if(!loader_open_disk(info->boot_device, info->boot_port, &boot_disk))
+    if(eboot_info->stage == kEBootStageLLB)
     {
-        goto fail;
-    }
-
-    static struct universal_fs_volume boot_volume;
-    if(!loader_open_volume(&boot_disk, info->partition_lba, &boot_volume))
-    {
-        goto fail;
-    }
-
-    verbosef("[%T] loading eBoot img4 payload\n");
-
-    if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE, &eboot_image, true) != IMG4_OK)
-    {
-        goto fail;
-    }
-
-#elif __eBSS__
-    verbosef("[%T] going back into download mode\n");
-
-    /* DFU download mode */
-    size_t dfu_max = malloc_max_aligned(EMEX64_PAGE_SIZE);
-    void *dfu_buf = memalign(EMEX64_PAGE_SIZE, dfu_max);
-    if(dfu_buf == NULL)
-    {
-        printf("[%T] out of memory for DFU download buffer\n");
-        goto fail;
-    }
-
-    for(;;)
-    {
-        size_t dfu_size = 0;
-        if(!udc_dfu_run((uint64_t)(uintptr_t)dfu_buf, dfu_max, &dfu_size))
+        /* first open the boot disk */
+        static struct disk boot_disk;
+        if(!loader_open_disk(info->boot_device, info->boot_port, &boot_disk))
         {
-            continue;
+            goto fail;
         }
 
-        int err = img4_verify((const uint8_t *)dfu_buf, dfu_size, EBOOT_LOADER_IMAGE_EBEC_TYPE, &img4_root_master, &img4_this_device, &eboot_image, true);
-        if(err != IMG4_OK)
+        static struct universal_fs_volume boot_volume;
+        if(!loader_open_volume(&boot_disk, info->partition_lba, &boot_volume))
         {
-            printf("[%T] DFU eBEC signature invalid: %s\n", img4_error(err));
-            continue;
+            goto fail;
         }
 
-        verbosef("[%T] loaded eBEC (codesignature valid) at %p - %p\n", dfu_buf, (void *)((uint8_t *)dfu_buf + eboot_image.size));
+        verbosef("[%T] loading eBoot img4 payload\n");
 
-        break;
+        if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE, &eboot_image, true) != IMG4_OK)
+        {
+            goto fail;
+        }
+
+        eboot_info->stage = kEBootStageEBoot;
     }
-#endif /* __LLB__ */
+    else
+    {
+        verbosef("[%T] going back into download mode\n");
+
+        /* DFU download mode */
+        size_t dfu_max = malloc_max_aligned(EMEX64_PAGE_SIZE);
+        void *dfu_buf = memalign(EMEX64_PAGE_SIZE, dfu_max);
+        if(dfu_buf == NULL)
+        {
+            printf("[%T] out of memory for DFU download buffer\n");
+            goto fail;
+        }
+
+        for(;;)
+        {
+            size_t dfu_size = 0;
+            if(!udc_dfu_run((uint64_t)(uintptr_t)dfu_buf, dfu_max, &dfu_size))
+            {
+                continue;
+            }
+
+            int err = img4_verify((const uint8_t *)dfu_buf, dfu_size, EBOOT_LOADER_IMAGE_EBEC_TYPE, &img4_root_master, &img4_this_device, &eboot_image, true);
+            if(err != IMG4_OK)
+            {
+                printf("[%T] DFU eBEC signature invalid: %s\n", img4_error(err));
+                continue;
+            }
+
+            verbosef("[%T] loaded eBEC (codesignature valid) at %p - %p\n", dfu_buf, (void *)((uint8_t *)dfu_buf + eboot_image.size));
+
+            break;
+        }
+
+        eboot_info->stage = kEBootStageEBEC;
+    }
 
     /* relocating eBoot to DRAM base */
     verbosef("[%T] moving %s to %p - %p\n", eboot_name, dram_base, (void *)((uint8_t *)dram_base + eboot_image.size));
@@ -1143,7 +1149,7 @@ void securerom_main(void)
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
     put_set(uart_putc);
-    put_tlabel_set(__libc_tlabel__);
+    put_tlabel_set("SecureROM");
     verbose_set(true);  /* SecureROM shall be loud in UART */
 
     malloc_init((uintptr_t)__bss_end, (EMEX64_SRAM_END - STACK_SIZE) - (uintptr_t)__bss_end);

@@ -444,6 +444,7 @@ set(COMMON_BOOT_SOURCES
     src/io/sata.c
     src/io/nvme.c
     src/io/uart.c
+    src/io/udc.c
     src/io/usb.c
     src/io/usbms.c
     src/fs/fat.c
@@ -451,17 +452,20 @@ set(COMMON_BOOT_SOURCES
     src/fs/universal.c
     src/display.c
     src/exc.c
+    src/nvram.c
     src/fwlib.c
     src/interrupt.c
     src/main.c
     src/iso_font.c
     src/gui.c
+    src/dram.c
     src/loader/root.c
+    src/loader/loader.c
     src/platform.c
     "${IMG4_ROOT_HEADER}"
 )
 
-add_executable(llb.elf ${COMMON_BOOT_SOURCES} src/loader/loader.c src/dram.c)
+add_executable(llb.elf ${COMMON_BOOT_SOURCES})
 add_dependencies(llb.elf version_header)
 set_target_properties(llb.elf PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
@@ -480,7 +484,7 @@ target_link_libraries(llb.elf PRIVATE
 img4_pack_elf(llb illb "LLB")
 
 # eBSS
-add_executable(ebss.elf ${COMMON_BOOT_SOURCES} src/io/udc.c src/nvram.c src/dram.c)
+add_executable(ebss.elf ${COMMON_BOOT_SOURCES})
 add_dependencies(ebss.elf version_header)
 set_target_properties(ebss.elf PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
