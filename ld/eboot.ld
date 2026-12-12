@@ -25,49 +25,67 @@ ENTRY(_start)
 
 SECTIONS
 {
-	. = 0;
-	.text : {
-		KEEP(*(.text.entry))
-		*(.text .text.*)
-		*(.rodata .rodata.*)
-	}
-	.dynsym : ALIGN(8) {
-		HIDDEN(__dynsym_start = .);
-		*(.dynsym)
-		HIDDEN(__dynsym_end = .);
-	}
-	.dynstr : {
-		HIDDEN(__dynstr_start = .);
-		*(.dynstr)
-		HIDDEN(__dynstr_end = .);
-	}
-	.hash     : { *(.hash) }
-	.gnu.hash : { *(.gnu.hash) }
-	.data : {
-		*(.data .data.*)
-		*(.got .got.plt)
-	}
-	.rela.dyn : {
-		HIDDEN(__rela_dyn_start = .);
-		*(.rela.dyn) *(.rela.*)
-		HIDDEN(__rela_dyn_end = .);
-	}
-	.bss (NOLOAD) : ALIGN(64) {
-		__bss_start = .;
-		*(.bss .bss.*)
-		*(COMMON)
-		__bss_end = .;
-	}
-	HIDDEN(__bss_size = SIZEOF(.bss));
-	.stack (NOLOAD) : ALIGN(16) {
-		. += 0x10000;
-		__stack_top = . - 8;
-	}
-	__eboot_end = .;
-	/DISCARD/ : {
-		*(.interp .dynamic)
-		*(.note .note.*)
-		*(.comment)
-		*(.eh_frame .eh_frame_hdr)
-	}
+    . = 0;
+    HIDDEN(__image_start = .);
+    .text : ALIGN(16) {
+        KEEP(*(.text.entry))
+        *(.text .text.*)
+    }
+    .rodata : ALIGN(16) {
+        *(.rodata .rodata.*)
+    }
+    .note.gnu.build-id : ALIGN(4) {
+        HIDDEN(__build_id_start = .);
+        KEEP(*(.note.gnu.build-id))
+        HIDDEN(__build_id_end = .);
+    }
+    .dynsym : ALIGN(8) {
+        HIDDEN(__dynsym_start = .);
+        *(.dynsym)
+        HIDDEN(__dynsym_end = .);
+    }
+    .dynstr : {
+        HIDDEN(__dynstr_start = .);
+        *(.dynstr)
+        HIDDEN(__dynstr_end = .);
+    }
+    .data : ALIGN(16) {
+        *(.data .data.*)
+        *(.data.rel.ro .data.rel.ro.*)
+    }
+    .got : ALIGN(8) {
+        HIDDEN(__got_start = .);
+        *(.got .got.plt)
+        HIDDEN(__got_end = .);
+    }
+    .rela.dyn : ALIGN(8) {
+        HIDDEN(__rela_dyn_start = .);
+        *(.rela.dyn)
+        *(.rela.*)
+        HIDDEN(__rela_dyn_end = .);
+    }
+    HIDDEN(__image_end = .);
+    .bss (NOLOAD) : ALIGN(64) {
+        HIDDEN(__bss_start = .);
+        *(.bss .bss.*)
+        *(COMMON)
+        HIDDEN(__bss_end = .);
+    }
+    HIDDEN(__bss_size = SIZEOF(.bss));
+    .stack (NOLOAD) : ALIGN(16) {
+        HIDDEN(__stack_bottom = .);
+        . += 0x10000;
+        HIDDEN(__stack_top = . - 8);
+        HIDDEN(__stack_end = .);
+    }
+    HIDDEN(__eboot_end = .);
+    /DISCARD/ : {
+        *(.interp)
+        *(.dynamic)
+        *(.hash)
+        *(.gnu.hash)
+        *(.note .note.*)
+        *(.comment)
+        *(.eh_frame .eh_frame_hdr)
+    }
 }

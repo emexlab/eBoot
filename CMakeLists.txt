@@ -300,7 +300,6 @@ set(FIRMWARE_VERSION_INPUTS
     src/platform.c
     ld/securerom.ld
     ld/eboot.ld
-    ld/llb.ld
     ${PROJECT_HEADERS}
     ${LIBIMG4PQ_FILES}
 )
@@ -503,6 +502,7 @@ target_link_options(eboot.elf PRIVATE
     --no-dynamic-linker
     --export-dynamic
     --gc-sections
+    --build-id=uuid
     -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
 )
 
