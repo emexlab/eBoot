@@ -43,6 +43,8 @@ typedef enum: uint8_t
     /* Remote */
     kEBootStageEBSS     = 3,
     kEBootStageEBEC     = 4,
+
+    kEBootStageCount    = 5,
 } EBootStage;
 
 struct eboot_info {

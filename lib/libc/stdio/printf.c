@@ -32,6 +32,8 @@ __libc_export void __putc_always(int c);
 static bool always_enabled = false;
 static bool verbose_enabled = false;
 
+static const char *__tlabel = NULL;
+
 void __putc(int c)
 {
     if(always_enabled)
@@ -189,6 +191,9 @@ void vprintf(const char *fmt,
                 out_str(s ? s : "(null)", width, left);
                 break;
             }
+            case 'T':
+                out_str(__tlabel ? __tlabel : "(null)", width, left);
+                break;
             case '%':
                 __putc('%');
                 break;
@@ -233,4 +238,9 @@ void verbose_set(bool enabled)
 bool verbose_get(void)
 {
     return verbose_enabled;
+}
+
+void put_tlabel_set(const char *tlabel)
+{
+    __tlabel = tlabel;
 }

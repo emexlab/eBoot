@@ -58,6 +58,13 @@
 #include <platform.h>
 #include <dram.h>
 
+const char *tlabel_table[kEBootStageCount] = {
+    [kEBootStageLLB] = "LLB",
+    [kEBootStageEBoot] = "eBoot",
+    [kEBootStageEBSS] = "eBSS",
+    [kEBootStageEBEC] = "eBEC",
+};
+
 /* entry points */
 void eboot_main(struct e64_boot_info *info, struct eboot_info *eboot_info) __asm__("eboot_main");
 void llb_main(struct e64_boot_info *info, struct eboot_info *eboot_info) __asm__("eboot_main");
@@ -738,6 +745,7 @@ void eboot_main(struct e64_boot_info *info,
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
     put_set(uart_putc);
+    put_tlabel_set(__target_label__);
 
     if(info == NULL || info->magic != E64BOOT_INFO_MAGIC)
     {
@@ -900,6 +908,7 @@ void llb_main(struct e64_boot_info *info,
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
     put_set(uart_putc);
+    put_tlabel_set(__target_label__);
 
     if(info == NULL || info->magic != E64BOOT_INFO_MAGIC)
     {
