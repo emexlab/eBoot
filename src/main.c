@@ -996,13 +996,7 @@ void llb_main(struct e64_boot_info *info,
 
     /* for the eBoot stage */
     struct img4_image eboot_image;
-    const char *eboot_name =
-#if __LLB__
-    "eBoot"
-#elif __eBSS__
-    "eBEC"
-#endif /* __LLB__ */
-    ;
+    const char *jmp_component_name = NULL;
 
     uint64_t heap_end = fw_ram_end();
     if(gui_fb > dram_base && gui_fb < heap_end)
@@ -1018,6 +1012,8 @@ void llb_main(struct e64_boot_info *info,
 
     if(eboot_info->stage == kEBootStageLLB)
     {
+        jmp_component_name = "eBoot";
+
         /* first open the boot disk */
         static struct disk boot_disk;
         if(!loader_open_disk(info->boot_device, info->boot_port, &boot_disk))
@@ -1042,6 +1038,8 @@ void llb_main(struct e64_boot_info *info,
     }
     else
     {
+        jmp_component_name = "eBEC";
+
         verbosef("[%T] going back into download mode\n");
 
         /* DFU download mode */
@@ -1077,7 +1075,7 @@ void llb_main(struct e64_boot_info *info,
     }
 
     /* relocating eBoot to DRAM base */
-    verbosef("[%T] moving %s to %p - %p\n", eboot_name, dram_base, (void *)((uint8_t *)dram_base + eboot_image.size));
+    verbosef("[%T] moving %s to %p - %p\n", jmp_component_name, dram_base, (void *)((uint8_t *)dram_base + eboot_image.size));
     memmove((void *)dram_base, eboot_image.data, eboot_image.size);
 
     /* repopulate the boot info */
@@ -1096,7 +1094,7 @@ void llb_main(struct e64_boot_info *info,
         info->gpu_regs = display_bar;
     }
 
-    verbosef("[%T] jumping to %s entry (0x%lx)\n", eboot_name, dram_base);
+    verbosef("[%T] jumping to %s entry (0x%lx)\n", jmp_component_name, dram_base);
 
     /* boot's into next stage hopefully */
     fw_jump(dram_base, info, eboot_info);
