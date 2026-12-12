@@ -56,6 +56,7 @@
 #include <gui.h>
 #include <banner.h>
 #include <platform.h>
+#include <dram.h>
 
 /* entry points */
 void eboot_main(struct e64_boot_info *info, struct eboot_info *eboot_info) __asm__("eboot_main");
@@ -893,106 +894,6 @@ fail:
 
 #elif __LLB__ || __eBSS__
 
-#ifndef EMEX64_MC_REG_DRAM_BASE
-#define EMEX64_MC_REG_DRAM_BASE     (EMEX64_MC_BASE + 0x20)
-#define EMEX64_MC_REG_DRAM_CTRL     (EMEX64_MC_BASE + 0x28)
-#define EMEX64_MC_REG_DRAM_STATUS   (EMEX64_MC_BASE + 0x30)
-#define EMEX64_MC_REG_DRAM_TIMING   (EMEX64_MC_BASE + 0x38)
-#define EMEX64_MC_REG_DRAM_PATTERN  (EMEX64_MC_BASE + 0x40)
-#define EMEX64_MC_REG_DRAM_EYE      (EMEX64_MC_BASE + 0x48)
-#define EMEX64_MC_REG_DRAM_LOCK     (EMEX64_MC_BASE + 0x50)
-#endif
-
-#define MC_CTRL_PWR_EN              (1ULL << 0)
-#define MC_CTRL_PLL_EN              (1ULL << 1)
-#define MC_CTRL_ZQ_CAL              (1ULL << 2)
-#define MC_CTRL_EYE_TRAIN           (1ULL << 3)
-#define MC_CTRL_DRAM_EN             (1ULL << 4)
-
-#define MC_STAT_PWR_OK              (1ULL << 0)
-#define MC_STAT_PLL_LOCKED          (1ULL << 1)
-#define MC_STAT_ZQ_DONE             (1ULL << 2)
-#define MC_STAT_TRAIN_DONE          (1ULL << 3)
-#define MC_STAT_READY               (1ULL << 4)
-#define MC_ERR_MASK                 (0xFFULL << 8)
-
-#define MC_TIMING_PACK(tcl, trcd, trp, tras) \
-    ((uint64_t)(tcl) | ((uint64_t)(trcd) << 8) | ((uint64_t)(trp) << 16) | ((uint64_t)(tras) << 24))
-
-static int dram_init(uint64_t *base_out,
-                     uint64_t *size_out,
-                     uint64_t *eye_out)
-{
-    uint64_t base = mmio_read64(EMEX64_MC_REG_DRAM_BASE);
-    uint64_t size = mmio_read64(EMEX64_MC_REG_SIZE);
-    uint64_t ctrl = 0;
-
-    if(size == 0)
-    {
-        return -1;
-    }
-
-    ctrl |= MC_CTRL_PWR_EN;
-    mmio_write64(EMEX64_MC_REG_DRAM_CTRL, ctrl);
-    while(!(mmio_read64(EMEX64_MC_REG_DRAM_STATUS) & MC_STAT_PWR_OK)) {}
-
-    ctrl |= MC_CTRL_PLL_EN;
-    mmio_write64(EMEX64_MC_REG_DRAM_CTRL, ctrl);
-    while(!(mmio_read64(EMEX64_MC_REG_DRAM_STATUS) & MC_STAT_PLL_LOCKED)) {}
-
-    ctrl |= MC_CTRL_ZQ_CAL;
-    mmio_write64(EMEX64_MC_REG_DRAM_CTRL, ctrl);
-    while(!(mmio_read64(EMEX64_MC_REG_DRAM_STATUS) & MC_STAT_ZQ_DONE)) {}
-
-    const uint64_t pattern = 0x55AA33CC0F0FF0F0ULL;
-    mmio_write64(EMEX64_MC_REG_DRAM_TIMING, MC_TIMING_PACK(14, 14, 14, 32));
-    mmio_write64(EMEX64_MC_REG_DRAM_PATTERN, pattern);
-
-    ctrl |= MC_CTRL_EYE_TRAIN;
-    mmio_write64(EMEX64_MC_REG_DRAM_CTRL, ctrl);
-
-    uint64_t st;
-    do
-    {
-        st = mmio_read64(EMEX64_MC_REG_DRAM_STATUS);
-        if(st & MC_ERR_MASK)
-        {
-            return -2;
-        }
-    } while(!(st & MC_STAT_TRAIN_DONE));
-
-    uint64_t eye = mmio_read64(EMEX64_MC_REG_DRAM_EYE);
-    uint32_t expected_sig = (uint32_t)((pattern ^ (pattern >> 32)) * 0x9E3779B1U);
-    if((uint32_t)eye != expected_sig)
-    {
-        return -3;
-    }
-
-    ctrl |= MC_CTRL_DRAM_EN;
-    mmio_write64(EMEX64_MC_REG_DRAM_CTRL, ctrl);
-    while(!(mmio_read64(EMEX64_MC_REG_DRAM_STATUS) & MC_STAT_READY)) {}
-    mmio_write64(EMEX64_MC_REG_DRAM_LOCK, 1);
-
-    volatile uint64_t *dram = (volatile uint64_t *)base;
-    for(uint32_t bit = 0; bit < 64; bit++)
-    {
-        uint64_t pat = 1ULL << bit;
-        dram[0] = pat;
-        dram[1] = ~pat;
-        if(dram[0] != pat || dram[1] != ~pat)
-        {
-            return -4;
-        }
-    }
-    dram[0] = 0;
-    dram[1] = 0;
-
-    *base_out = base;
-    *size_out = size;
-    *eye_out = eye;
-    return 0;
-}
-
 void llb_main(struct e64_boot_info *info,
               struct eboot_info *eboot_info)
 {
@@ -1160,7 +1061,8 @@ fail:
 static void securerom_boot_into_next_stage(struct img4_image *next_image,
                                            struct blkdev *blk,
                                            uint32_t partition,
-                                           const char *name_stage)
+                                           const char *name_stage,
+                                           EBootStage stage)
 {
     uintptr_t exec_start = ((uint64_t)__bss_end + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
 
@@ -1199,6 +1101,7 @@ static void securerom_boot_into_next_stage(struct img4_image *next_image,
     memset(&eboot_info, 0, sizeof(eboot_info));
     eboot_info.magic = EBOOT_INFO_MAGIC;
     eboot_info.version = EBOOT_INFO_VERSION;
+    eboot_info.stage = stage;
     memcpy(eboot_info.img4_nonce_hash, img4_this_device.nonce_hash, IMG4_NONCE_HASH_SIZE);
     memcpy(eboot_info.im4m_digest, next_image->im4m_digest, sizeof(eboot_info.im4m_digest));
 
@@ -1310,7 +1213,7 @@ void securerom_main(void)
             }
 
             /* booting into LLB */
-            securerom_boot_into_next_stage(&llb_image, d, j, "LLB");
+            securerom_boot_into_next_stage(&llb_image, d, j, "LLB", kEBootStageLLB);
         }
     }
 
@@ -1355,7 +1258,7 @@ void securerom_main(void)
         verbosef("[" __target_label__ "] loaded eBSS (codesignature valid) at %p - %p\n", dfu_buf, (void *)((uint8_t *)dfu_buf + dfu_size));
 
         /* booting into eBSS */
-        securerom_boot_into_next_stage(&ebss_image, NULL, 0, "eBSS");
+        securerom_boot_into_next_stage(&ebss_image, NULL, 0, "eBSS", kEBootStageEBSS);
     }
 }
 

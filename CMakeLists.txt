@@ -461,7 +461,7 @@ set(COMMON_BOOT_SOURCES
     "${IMG4_ROOT_HEADER}"
 )
 
-add_executable(llb.elf ${COMMON_BOOT_SOURCES} src/loader/loader.c)
+add_executable(llb.elf ${COMMON_BOOT_SOURCES} src/loader/loader.c src/dram.c)
 add_dependencies(llb.elf version_header)
 set_target_properties(llb.elf PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
@@ -480,7 +480,7 @@ target_link_libraries(llb.elf PRIVATE
 img4_pack_elf(llb illb "LLB")
 
 # eBSS
-add_executable(ebss.elf ${COMMON_BOOT_SOURCES} src/io/udc.c src/nvram.c)
+add_executable(ebss.elf ${COMMON_BOOT_SOURCES} src/io/udc.c src/nvram.c src/dram.c)
 add_dependencies(ebss.elf version_header)
 set_target_properties(ebss.elf PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
