@@ -22,6 +22,8 @@
 
 #include <fw.h>
 #include <stdlib.h>
+#include <stddef.h>
+#include <stdint.h>
 #include "platform.h"
 
 #define PLATFORM_CHIPSET_STR_LEN    10u
@@ -47,22 +49,37 @@ char *platform_format_chipset_str(char *buf,
                                     size_t size,
                                     uint16_t cpid)
 {
-    static const char hex[] = "0123456789abcdef";
     if(buf == NULL || size < PLATFORM_CHIPSET_STR_LEN)
     {
         return NULL;
     }
 
-    buf[0] = 'e';
-    buf[1] = '6';
-    buf[2] = '4';
-    buf[3] = hex[(cpid >> 12) & 0xfu];
-    buf[4] = hex[(cpid >> 8) & 0xfu];
-    buf[5] = hex[(cpid >> 4) & 0xfu];
-    buf[6] = hex[cpid & 0xfu];
-    buf[7] = 'a';
-    buf[8] = 'p';
-    buf[9] = '\0';
+    char digits[5];
+    size_t n = 0;
+    uint16_t v = cpid;
+
+    do
+    {
+        digits[n++] = (char)('0' + (v % 10u));
+        v /= 10u;
+    } while(v != 0);
+
+    while(n < 4)
+    {
+        digits[n++] = '0';
+    }
+
+    size_t pos = 0;
+    buf[pos++] = 'e';
+    buf[pos++] = '6';
+    buf[pos++] = '4';
+    while(n > 0)
+    {
+        buf[pos++] = digits[--n];
+    }
+    buf[pos++] = 'a';
+    buf[pos++] = 'p';
+    buf[pos] = '\0';
 
     return buf;
 }
@@ -73,7 +90,7 @@ const char *platform_get_chipset_str(void)
 {
     if(chipset_str != NULL)
     {
-        return NULL;
+        return chipset_str;
     }
 
     /* format is e64<cpid>ap */
