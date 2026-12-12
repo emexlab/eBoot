@@ -237,25 +237,43 @@ static uint16_t build_utf16_string(uint8_t *out,
     return total;
 }
 
+static size_t append_str(char *buf,
+                         size_t pos,
+                         const char *s)
+{
+    while(*s && pos < 120)
+    {
+        buf[pos++] = *s++;
+    }
+    return pos;
+}
+
 static void format_serial_string(char *buf,
-                                 uint64_t ecid)
+                                 uint64_t ecid,
+                                 uint16_t cpid)
 {
     static const char hex[] = "0123456789ABCDEF";
-    const char *prefix = "CPID:0640 CPRV:10 CPFM:03 SCEP:01 BDID:02 ECID:";
-    const char *suffix = " IBFL:3C SRTG:[" EBOOT_BUILD_TAG "]";
     size_t pos = 0;
-    while(*prefix && pos < 120)
+
+    pos = append_str(buf, pos, "CPID:");
+    for(int shift = 12; shift >= 0; shift -= 4)
     {
-        buf[pos++] = *prefix++;
+        if(pos < 120)
+        {
+            buf[pos++] = hex[(cpid >> shift) & 0xFU];
+        }
     }
+
+    pos = append_str(buf, pos, " CPRV:10 CPFM:03 SCEP:01 BDID:02 ECID:");
     for(int shift = 60; shift >= 0; shift -= 4)
     {
-        buf[pos++] = hex[(ecid >> shift) & 0xFULL];
+        if(pos < 120)
+        {
+            buf[pos++] = hex[(ecid >> shift) & 0xFULL];
+        }
     }
-    while(*suffix && pos < 120)
-    {
-        buf[pos++] = *suffix++;
-    }
+
+    pos = append_str(buf, pos, " IBFL:3C SRTG:[" EBOOT_BUILD_TAG "]");
     buf[pos] = '\0';
 }
 
@@ -331,7 +349,7 @@ static void handle_get_descriptor(uint16_t wValue,
             else if(desc_idx == 3)
             {
                 char serial[121];
-                format_serial_string(serial, img4_this_device.ecid);
+                format_serial_string(serial, img4_this_device.ecid, img4_this_device.chip);
                 uint16_t len = build_utf16_string(str_desc, serial);
                 ep0_send(str_desc, len, wLength);
             }

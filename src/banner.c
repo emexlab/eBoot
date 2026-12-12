@@ -24,24 +24,24 @@
 #include <stdio.h>
 #include <config.h>
 #include <build_version.h>
+#include <platform.h>
 
-#if __SecureROM__
 const char *banner =
+#if __SecureROM__
 "SecureROM for emex64si, Copyright 2026, emexLabs\n"
 SECUREROM_BUILD_STYLE "\n"
 EBOOT_BUILD_TAG "\n";
 #else
 /* ik we don't have something like fire bloom yet, but it looks fire x3 */
-const char *banner =
 "=======================================\n"
 "::\n"
 #if __eBoot__
-":: 🔥🌸 Microkernel " __target_label__ " for e26500ap, Copyright 2026, emexLabs\n"
+":: 🔥🌸 Microkernel " __target_label__ " for %s, Copyright 2026, emexLabs\n"
 #else
-":: " __target_label__ " for e26500ap, Copyright 2026, emexLabs\n"
+":: " __target_label__ " for %s, Copyright 2026, emexLabs\n"
 #endif /* __eBoot__ */
 "::\n"
-"::      Local boot, Board 0x02 (e26500ap)/Rev 0x0\n"
+"::      Local boot, Board 0x02 (%s)/Rev 0x0\n"
 "::\n"
 "::      BUILD_TAG: " EBOOT_BUILD_TAG "\n"
 /*
@@ -58,5 +58,9 @@ const char *banner =
 
 void put_banner(void)
 {
-    verbosef("%s", banner);
+#if __SecureROM__
+    verbosef(banner);
+#else
+    verbosef(banner, platform_get_chipset_str(), platform_get_chipset_str());
+#endif /* __SecureROM__ */
 }

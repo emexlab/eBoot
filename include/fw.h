@@ -85,6 +85,7 @@ static inline uint64_t fw_ram_end(void)
 
 /* CPUID ECID shit */
 #define EMEX64_CPUID_REG_ECID   (EMEX64_CPUID_BASE + 0x20)
+#define EMEX64_CPUID_REG_MODEL  (EMEX64_CPUID_BASE + 0x08)
 
 /* MMIO registers are aligned to a quad word boundary */
 static inline uint64_t mmio_read64(uint64_t addr)

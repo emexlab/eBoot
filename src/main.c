@@ -55,6 +55,7 @@
 #include <stdlib.h>
 #include <gui.h>
 #include <banner.h>
+#include <platform.h>
 
 #if __eBoot__ || __eBEC__
 
@@ -714,7 +715,8 @@ void eboot_main(struct e64_boot_info *info,
     }
 
     /* finding ECID for crypto verification */
-    img4_this_device.ecid = mmio_read64(EMEX64_CPUID_REG_ECID);
+    img4_this_device.chip = platform_get_cpid();
+    img4_this_device.ecid = platform_get_ecid();
     if(img4_this_device.ecid == 0)
     {
         printf("[" __target_label__ "] ECID is null which is illegal\n");
@@ -1020,7 +1022,8 @@ void llb_main(struct e64_boot_info *info,
     }
 
     /* finding ECID for crypto verification */
-    img4_this_device.ecid = mmio_read64(EMEX64_CPUID_REG_ECID);
+    img4_this_device.chip = platform_get_cpid();
+    img4_this_device.ecid = platform_get_ecid();
     if(img4_this_device.ecid == 0)
     {
         printf("[" __target_label__ "] ECID is null which is illegal\n");
@@ -1238,7 +1241,8 @@ void securerom_main(void)
     put_banner();
 
     /* finding ECID for crypto verification */
-    img4_this_device.ecid = mmio_read64(EMEX64_CPUID_REG_ECID);
+    img4_this_device.chip = platform_get_cpid();
+    img4_this_device.ecid = platform_get_ecid();
     if(img4_this_device.ecid == 0)
     {
         printf("[" __target_label__ "] ECID is null which is illegal\n");

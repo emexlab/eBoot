@@ -289,6 +289,7 @@ set(FIRMWARE_VERSION_INPUTS
     src/main.c
     src/nvram.c
     src/loader/elfreloc.c
+    src/platform.c
     ld/securerom.ld
     ld/eboot.ld
     ld/llb.ld
@@ -401,6 +402,7 @@ set(SECUREROM_SOURCES
     src/nvram.c
     src/loader/root.c
     src/loader/loader.c
+    src/platform.c
     "${IMG4_ROOT_HEADER}"
 )
 
@@ -455,6 +457,7 @@ set(COMMON_BOOT_SOURCES
     src/iso_font.c
     src/gui.c
     src/loader/root.c
+    src/platform.c
     "${IMG4_ROOT_HEADER}"
 )
 
