@@ -83,6 +83,91 @@ static void img4_handoff(struct eboot_info *einfo,
     }
 }
 
+static void kernelcache_boot(const struct img4_image *kernel_img4,
+                             elf_symtab_t *symtab,
+                             struct e64_boot_info *info,
+                             struct eboot_info *eboot_info,
+                             uintptr_t ramdisk_base,
+                             size_t ramdisk_size)
+{
+    verbosef("[" __target_label__ "] booting into kernelcache\n");
+
+    /* arena for the kernel */
+    size_t arena_cap = malloc_max_aligned(EMEX64_PAGE_SIZE);
+    void *kernel_arena = memalign(EMEX64_PAGE_SIZE, arena_cap);
+    if(kernel_arena == NULL)
+    {
+        printf("[" __target_label__ "] out of memory for kernelcache\n");
+        return;
+    }
+
+    uint64_t kernel_load_start = (uint64_t)(uintptr_t)kernel_arena;
+    uint64_t kernel_cursor = kernel_load_start;
+    uint64_t kernel_limit = kernel_load_start + arena_cap;
+
+    /* relocation */
+    elf_image_t kernel_elf;
+    const char *missing_sym = 0;
+    const char *reloc_err = elfreloc_load_ex(kernel_img4->data, kernel_img4->size, &kernel_cursor, kernel_limit, symtab, &kernel_elf, &missing_sym);
+    if(reloc_err != NULL)
+    {
+        free(kernel_arena);
+        printf("[" __target_label__ "] kernelcache relocation failed: %s (%s)\n", reloc_err, missing_sym ? missing_sym : "none");
+        return;
+    }
+    verbosef("[" __target_label__ "] kernelcache relocated\n");
+
+    /* validating kernelcache memory layout */
+    if(kernel_elf.span == 0 || kernel_elf.base < kernel_load_start ||
+       kernel_elf.base >= kernel_limit || kernel_elf.span > kernel_limit - kernel_elf.base ||
+       kernel_elf.entry < kernel_elf.base || kernel_elf.entry - kernel_elf.base >= kernel_elf.span)
+    {
+        free(kernel_arena);
+        printf("[" __target_label__ "] invalid kernelcache memory layout\n");
+        return;
+    }
+
+    /* reallocating kernelcache arena */
+    size_t used = (size_t)(kernel_cursor - kernel_load_start);
+    void *ptr = realloc(kernel_arena, used > 0 ? used : EMEX64_PAGE_SIZE);
+    if(ptr == NULL)
+    {
+        free(kernel_arena);
+        printf("[" __target_label__ "] failed to reallocate kernelcache arena\n");
+        return;
+    }
+    if(ptr != kernel_arena)
+    {
+        free(ptr);
+        printf("[" __target_label__ "] kernelcache arena relocated unexpectedly\n");
+        return;
+    }
+
+    verbosef("[" __target_label__ "] kernel base: 0x%llx\n", (unsigned long long)kernel_elf.base);
+    verbosef("[" __target_label__ "] kernel entry: 0x%llx\n", (unsigned long long)kernel_elf.entry);
+    verbosef("[" __target_label__ "] kernel span: 0x%llx\n", (unsigned long long)kernel_elf.span);
+
+    elf_symtab_add_image(symtab, &kernel_elf);
+
+    /* bootstrapping boot header for kernelcache */
+    info->image_start = kernel_elf.base;
+    info->image_end = kernel_elf.base + kernel_elf.span;
+    info->ramdisk_base = ramdisk_base;
+    info->ramdisk_size = ramdisk_size;
+
+    if(ramdisk_size != 0)
+    {
+        verbosef("[" __target_label__ "] passing ramdisk at %p, size=%llu\n", (void *)(uintptr_t)ramdisk_base, (unsigned long long)ramdisk_size);
+    }
+
+    verbosef("[" __target_label__ "] jumping to kernelcache entry (%p)\n", (void *)(uintptr_t)kernel_elf.entry);
+    img4_handoff(eboot_info, kernel_img4, true);
+#if __eBEC__
+    udc_detach();
+#endif /* __eBEC__ */
+    fw_jump(kernel_elf.entry, info, eboot_info);
+}
+
 #if __eBEC__
 
 struct recovery_context {
@@ -253,78 +338,17 @@ static int recovery_command(const char *command,
             printf("[" __target_label__ "] kernelcache rejected: %s\n", img4_error(err));
             return -1;
         }
-
         verbosef("[" __target_label__ "] kernelcache signature valid\n");
-        verbosef("[" __target_label__ "] relocating kernelcache\n");
 
-        size_t arena_cap = malloc_max_aligned(EMEX64_PAGE_SIZE);
-        void *kernel_arena = memalign(EMEX64_PAGE_SIZE, arena_cap);
-        if(kernel_arena == NULL)
-        {
-            printf("[" __target_label__ "] out of memory for kernelcache\n");
-            return -1;
-        }
-
-        uint64_t kernel_load_start = (uint64_t)(uintptr_t)kernel_arena;
-        uint64_t kernel_cursor = kernel_load_start;
-        uint64_t kernel_limit = kernel_load_start + arena_cap;
-
-        elf_image_t kernel_img;
-        const char *missing_sym = 0;
-        const char *reloc_err = elfreloc_load_ex(image.data, image.size, &kernel_cursor, kernel_limit, ctx->symtab, &kernel_img, &missing_sym);
-
-        if(reloc_err != NULL)
-        {
-            free(kernel_arena);
-            printf("[" __target_label__ "] relocation failed: %s (%s)\n", reloc_err, missing_sym ? missing_sym : "none");
-            return -1;
-        }
-
-        if(kernel_img.span == 0 || kernel_img.base < kernel_load_start ||
-           kernel_img.base >= kernel_limit || kernel_img.span > kernel_limit - kernel_img.base ||
-           kernel_img.entry < kernel_img.base || kernel_img.entry - kernel_img.base >= kernel_img.span)
-        {
-            free(kernel_arena);
-            printf("[" __target_label__ "] invalid kernel memory layout\n");
-            return -1;
-        }
-
-        size_t used = (size_t)(kernel_cursor - kernel_load_start);
-        void *ptr = realloc(kernel_arena, used > 0 ? used : EMEX64_PAGE_SIZE);
-        if(ptr == NULL)
-        {
-            free(kernel_arena);
-            printf("[" __target_label__ "] failed to reallocate kernel arena\n");
-            return -1;
-        }
-        if(ptr != kernel_arena)
-        {
-            free(ptr);
-            printf("[" __target_label__ "] kernel arena relocated unexpectedly\n");
-            return -1;
-        }
-
-        verbosef("[" __target_label__ "] kernel base: 0x%llx\n", (unsigned long long)kernel_img.base);
-        verbosef("[" __target_label__ "] kernel entry: 0x%llx\n", (unsigned long long)kernel_img.entry);
-        verbosef("[" __target_label__ "] kernel span: 0x%llx\n", (unsigned long long)kernel_img.span);
-
-        elf_symtab_add_image(ctx->symtab, &kernel_img);
-
-        ctx->info->image_start = kernel_img.base;
-        ctx->info->image_end = kernel_img.base + kernel_img.span;
-        ctx->info->ramdisk_base = ctx->ramdisk_base;
-        ctx->info->ramdisk_size = ctx->ramdisk_size;
-
-        if(ctx->ramdisk_size != 0)
-        {
-            verbosef("[" __target_label__ "] passing ramdisk at %p, size=%llu\n", (void *)(uintptr_t)ctx->ramdisk_base, (unsigned long long)ctx->ramdisk_size);
-        }
-
-        verbosef("[" __target_label__ "] booting kernelcache at %p\n", (void *)(uintptr_t)kernel_img.entry);
-        img4_handoff(ctx->einfo, &image, true);
         free(ctx->upload_buf);
-        udc_detach();
-        fw_jump(kernel_img.entry, ctx->info, ctx->einfo);
+        kernelcache_boot(&image, ctx->symtab, ctx->info, ctx->einfo, ctx->ramdisk_base, ctx->ramdisk_size);
+        size_t upload_capacity = (malloc_max_aligned(EMEX64_PAGE_SIZE) / 2) & ~(size_t)(EMEX64_PAGE_SIZE - 1);
+        ctx->upload_buf = memalign(EMEX64_PAGE_SIZE, upload_capacity);
+        if(ctx->upload_buf == NULL)
+        {
+            printf("[" __target_label__ "] out of memory for recovery upload buffer\n");
+            goto fail;
+        }
 
         return -1;
     }
@@ -459,6 +483,12 @@ static int recovery_command(const char *command,
     }
 
     return -1;
+
+fail:
+    for(;;)
+    {
+        __asm__ __volatile__("hlt");
+    }
 }
 
 #endif /* __eBEC__ */
@@ -820,52 +850,8 @@ void eboot_main(struct e64_boot_info *info,
         }
     }
 
-    verbosef("[" __target_label__ "] relocating kernelcache\n");
-
-    size_t arena_cap = malloc_max_aligned(EMEX64_PAGE_SIZE);
-    void *kernel_arena = memalign(EMEX64_PAGE_SIZE, arena_cap);
-    if(kernel_arena == NULL)
-    {
-        printf("[" __target_label__ "] out of memory for kernelcache\n");
-        goto fail;
-    }
-
-    uint64_t kernel_load_start = (uint64_t)(uintptr_t)kernel_arena;
-    uint64_t kernel_cursor = kernel_load_start;
-    uint64_t kernel_limit = kernel_load_start + arena_cap;
-
-    elf_image_t kernel_img;
-    const char *missing_sym = 0;
-    const char *reloc_err = elfreloc_load_ex(kernelcache_image.data, kernelcache_image.size, &kernel_cursor, kernel_limit, &symtab, &kernel_img, &missing_sym);
-    if(reloc_err != 0)
-    {
-        printf("[" __target_label__ "] failed to relocate kernelcache: %s (%s)\n", reloc_err, missing_sym ? missing_sym : "none");
-        goto fail;
-    }
-
-    size_t used = (size_t)(kernel_cursor - kernel_load_start);
-    void *ptr = realloc(kernel_arena, used > 0 ? used : EMEX64_PAGE_SIZE);
-    if(ptr == NULL)
-    {
-        free(kernel_arena);
-        printf("[" __target_label__ "] failed to reallocate kernel arena\n");
-        goto fail;
-    }
-    if(ptr != kernel_arena)
-    {
-        free(ptr);
-        printf("[" __target_label__ "] kernel arena relocated unexpectedly\n");
-        goto fail;
-    }
-
-    elf_symtab_add_image(&symtab, &kernel_img);
-
-    info->image_start = kernel_img.base;
-    info->image_end = kernel_img.base + kernel_img.span;
-
-    verbosef("[" __target_label__ "] jumping to kernelcache entry\n");
-    img4_handoff(eboot_info, &kernelcache_image, ota_mode);
-    fw_jump(kernel_img.entry, info, eboot_info);
+    kernelcache_boot(&kernelcache_image, &symtab, info, eboot_info, 0, 0);
+    /* should never return */
 
 #elif __eBEC__
     /* reserve half of free DRAM for USB uploads so ramdisk + kernel fit alongside it */
