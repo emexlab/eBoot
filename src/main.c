@@ -934,7 +934,7 @@ void llb_main(struct e64_boot_info *info,
          * It is easy.. the boot port.. and partition.
          * They are zero when it is eBSS.
          */
-        struct eboot_info eboot_info_new;
+        static struct eboot_info eboot_info_new;
         memcpy(&eboot_info_new, eboot_info, offsetof(struct eboot_info, stage));
 
         /* now the check */
