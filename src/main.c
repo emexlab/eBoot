@@ -921,7 +921,7 @@ void llb_main(struct e64_boot_info *info,
         goto fail;
     }
 
-    if(eboot_info->version > EBOOT_INFO_VERSION)
+    if(eboot_info->version < EBOOT_INFO_VERSION)
     {
         /*
          * pretty determinstic, if we branch into
