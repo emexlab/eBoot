@@ -593,7 +593,7 @@ bool udc_dfu_run(uint64_t load_addr,
 }
 
 
-#if __eBEC__
+#if !__SecureROM__
 
 #define UDC_EP_BASE(n)      (0x80 + ((uint64_t)(n) * 0x20))
 #define UDC_REG_EP_CTRL(n)  (UDC_EP_BASE(n) + 0x00)
@@ -956,4 +956,4 @@ bool udc_recovery_run(uint64_t load_addr,
     return true;
 }
 
-#endif /* __eBEC__ */
+#endif /* !__SecureROM__ */

@@ -67,10 +67,9 @@ const char *tlabel_table[kEBootStageCount] = {
 
 /* entry points */
 void eboot_main(struct e64_boot_info *info, struct eboot_info *eboot_info) __asm__("eboot_main");
-void llb_main(struct e64_boot_info *info, struct eboot_info *eboot_info) __asm__("eboot_main");
 void securerom_main(void) __asm__("eboot_main");
 
-#if __eBoot__ || __eBEC__
+#if !__SecureROM__
 
 extern const uint64_t __eboot_end[] __attribute__((visibility("hidden")));
 
@@ -102,7 +101,8 @@ static void kernelcache_boot(const struct img4_image *kernel_img4,
                              struct eboot_info *eboot_info,
                              uintptr_t ramdisk_base,
                              size_t ramdisk_size,
-                             bool keep_install)
+                             bool keep_install,
+                             bool detach_udc)
 {
     verbosef("[%T] booting into kernelcache\n");
 
@@ -176,13 +176,12 @@ static void kernelcache_boot(const struct img4_image *kernel_img4,
 
     verbosef("[%T] jumping to kernelcache entry (%p)\n", (void *)(uintptr_t)kernel_elf.entry);
     img4_handoff(eboot_info, kernel_img4, keep_install);
-#if __eBEC__
-    udc_detach();
-#endif /* __eBEC__ */
+    if(detach_udc)
+    {
+        udc_detach();
+    }
     fw_jump(kernel_elf.entry, info, eboot_info);
 }
-
-#if __eBEC__
 
 struct recovery_context {
     struct e64_boot_info *info;
@@ -355,7 +354,7 @@ static int recovery_command(const char *command,
         verbosef("[%T] kernelcache signature valid\n");
 
         free(ctx->upload_buf);
-        kernelcache_boot(&image, ctx->symtab, ctx->info, ctx->einfo, ctx->ramdisk_base, ctx->ramdisk_size, true);
+        kernelcache_boot(&image, ctx->symtab, ctx->info, ctx->einfo, ctx->ramdisk_base, ctx->ramdisk_size, true, true);
         size_t upload_capacity = (malloc_max_aligned(EMEX64_PAGE_SIZE) / 2) & ~(size_t)(EMEX64_PAGE_SIZE - 1);
         ctx->upload_buf = memalign(EMEX64_PAGE_SIZE, upload_capacity);
         if(ctx->upload_buf == NULL)
@@ -504,10 +503,6 @@ fail:
         __asm__ __volatile__("hlt");
     }
 }
-
-#endif /* __eBEC__ */
-
-#if __eBoot__
 
 static uint32_t ota_rd32(const uint8_t *p)
 {
@@ -737,177 +732,13 @@ static bool ota_load_images(struct universal_fs_volume *volume,
     return true;
 }
 
-#endif /* __eBoot__ */
-
 void eboot_main(struct e64_boot_info *info,
                 struct eboot_info *eboot_info)
 {
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
     put_set(uart_putc);
-    put_tlabel_set(tlabel_table[eboot_info->stage]);
-
-    if(info == NULL || info->magic != E64BOOT_INFO_MAGIC)
-    {
-        printf("[%T] earlier stage gave no valid boot info\n");
-        goto fail;
-    }
-
-    if(eboot_info == NULL || eboot_info->magic != EBOOT_INFO_MAGIC || eboot_info->version != EBOOT_INFO_VERSION)
-    {
-        printf("[%T] earlier stage gave no valid eboot info\n");
-        goto fail;
-    }
-
-    /* finding ECID for crypto verification */
-    img4_this_device.chip = platform_get_cpid();
-    img4_this_device.ecid = platform_get_ecid();
-    if(img4_this_device.ecid == 0)
-    {
-        printf("[%T] ECID is null which is illegal\n");
-        goto fail;
-    }
-
-    memcpy(img4_this_device.nonce_hash, eboot_info->img4_nonce_hash, IMG4_NONCE_HASH_SIZE);
-    memcpy(img4_this_device.im4m_digest, eboot_info->im4m_digest, IMG4_DIGEST_SIZE);
-
-    verbose_set(eboot_info->verbose);
-    bool success = gui_init_with_header(info);
-    if(success)
-    {
-        put2_set(gui_putc);
-    }
-    put_banner();
-
-    elf_symtab_t symtab;
-    elf_symtab_init(&symtab);
-
-    uint64_t heap_start = ((uint64_t)(uintptr_t)__eboot_end + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
-    uint64_t ram_end = fw_ram_end();
-
-    if(info->fb_base != 0 && info->fb_base > heap_start && info->fb_base < ram_end)
-    {
-        ram_end = info->fb_base;
-    }
-
-    if(ram_end <= heap_start)
-    {
-        printf("[%T] invalid memory layout\n");
-        goto fail;
-    }
-
-    malloc_init((uintptr_t)heap_start, (size_t)(ram_end - heap_start));
-
-#if __eBoot__
-    /* first open the boot disk */
-    static struct disk boot_disk;
-    if(!loader_open_disk(info->boot_device, info->boot_port, &boot_disk))
-    {
-        goto fail;
-    }
-
-    static struct universal_fs_volume boot_volume;
-    if(!loader_open_volume(&boot_disk, info->partition_lba, &boot_volume))
-    {
-        goto fail;
-    }
-
-    /* now we load the images first, they must all be valid */
-    struct img4_image logo_image;
-    struct img4_image kernelcache_image;
-
-    verbosef("[%T] loading img4 payloads\n");
-
-    if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_LOGO_PATH, EBOOT_LOADER_IMAGE_LOGO_TYPE, &logo_image, true) != IMG4_OK)
-    {
-        goto fail;
-    }
-
-    bool ota_mode = nvram_ota_update_requested();
-
-    info->ramdisk_base = 0;
-    info->ramdisk_size = 0;
-
-    if(ota_mode)
-    {
-        /* insane, now to see the OTA path OWO */
-        static struct universal_fs_volume data_volume;
-        if(!ota_open_data_volume(&boot_disk, info, &data_volume))
-        {
-            printf("[%T] Cannot open Data volume\n");
-            goto fail;
-        }
-
-        if(!ota_load_images(&data_volume, info, eboot_info, &kernelcache_image))
-        {
-            printf("[%T] OTA boot failed\n");
-            goto fail;
-        }
-    }
-    else
-    {
-        if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_KCACHE_PATH, EBOOT_LOADER_IMAGE_KCACHE_TYPE, &kernelcache_image, true) != IMG4_OK)
-        {
-            goto fail;
-        }
-    }
-
-    /* acting upon loaded images */
-    verbosef("[%T] setting up img4 payloads\n");
-    if(success)
-    {
-        verbosef("[%T] showing logo\n");
-        const char *why = gui_draw_logo(logo_image.data, logo_image.size);
-        if(why != 0)
-        {
-            printf("[%T] failed to show logo: '%s'\n", why);
-            goto fail;
-        }
-    }
-
-    kernelcache_boot(&kernelcache_image, &symtab, info, eboot_info, info->ramdisk_base, info->ramdisk_size, ota_mode);
-    /* should never return */
-
-#elif __eBEC__
-    /* reserve half of free DRAM for USB uploads so ramdisk + kernel fit alongside it */
-    size_t upload_capacity = (malloc_max_aligned(EMEX64_PAGE_SIZE) / 2) & ~(size_t)(EMEX64_PAGE_SIZE - 1);
-    void *upload_buf = memalign(EMEX64_PAGE_SIZE, upload_capacity);
-    if(upload_buf == NULL)
-    {
-        printf("[%T] out of memory for recovery upload buffer\n");
-        goto fail;
-    }
-
-    struct recovery_context ctx = {
-        .info = info,
-        .einfo = eboot_info,
-        .symtab = &symtab,
-        .upload_buf = upload_buf,
-    };
-
-    verbosef("[%T] upload buffer: %p (capacity=%llu)\n", upload_buf, (unsigned long long)upload_capacity);
-
-    /* zero out cmdline before doing anything */
-    memset(info->cmdline, 0, sizeof(info->cmdline));
-
-    udc_recovery_run((uintptr_t)upload_buf, upload_capacity, recovery_command, &ctx);
-#endif /* __eBoot__ */
-
-fail:
-    for(;;)
-    {
-        __asm__ __volatile__("hlt");
-    }
-}
-
-#elif __LLB__ || __eBSS__
-
-void llb_main(struct e64_boot_info *info,
-              struct eboot_info *eboot_info)
-{
-    interrupt_init();
-    interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
-    put_set(uart_putc);
+    put_tlabel_set("prestage");
 
     if(info == NULL || info->magic != E64BOOT_INFO_MAGIC)
     {
@@ -973,131 +804,261 @@ void llb_main(struct e64_boot_info *info,
     memcpy(img4_this_device.nonce_hash, eboot_info->img4_nonce_hash, IMG4_NONCE_HASH_SIZE);
     memcpy(img4_this_device.im4m_digest, eboot_info->im4m_digest, IMG4_DIGEST_SIZE);
 
-    uint64_t dram_base = 0;
-    uint64_t dram_size = 0;
-    uint64_t dram_eye = 0;
-    int dram_rc = dram_init(&dram_base, &dram_size, &dram_eye);
-    if(dram_rc != 0)
+    if(eboot_info->stage == kEBootStageLLB ||
+       eboot_info->stage == kEBootStageEBSS)
     {
-        printf("[%T] DRAM training failed (%d, status=0x%llx)\n", dram_rc, (unsigned long long)mmio_read64(EMEX64_MC_REG_DRAM_STATUS));
-        goto fail;
-    }
-
-    /* hello framebuffer basically */
-    bool gui_is_up = gui_init();
-    if(gui_is_up)
-    {
-        put2_set(gui_putc);
-    }
-
-    verbose_set(eboot_info->verbose);
-    put_banner();
-    verbosef("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
-
-    /* for the eBoot stage */
-    struct img4_image eboot_image;
-    const char *jmp_component_name = NULL;
-
-    uint64_t heap_end = fw_ram_end();
-    if(gui_fb > dram_base && gui_fb < heap_end)
-    {
-        heap_end = gui_fb;
-    }
-    if(heap_end <= dram_base)
-    {
-        printf("[%T] invalid DRAM heap layout\n");
-        goto fail;
-    }
-    malloc_init(dram_base, heap_end - dram_base);
-
-    if(eboot_info->stage == kEBootStageLLB)
-    {
-        jmp_component_name = "eBoot";
-
-        /* first open the boot disk */
-        static struct disk boot_disk;
-        if(!loader_open_disk(info->boot_device, info->boot_port, &boot_disk))
+        uint64_t dram_base = 0;
+        uint64_t dram_size = 0;
+        uint64_t dram_eye = 0;
+        int dram_rc = dram_init(&dram_base, &dram_size, &dram_eye);
+        if(dram_rc != 0)
         {
+            printf("[%T] DRAM training failed (%d, status=0x%llx)\n", dram_rc, (unsigned long long)mmio_read64(EMEX64_MC_REG_DRAM_STATUS));
             goto fail;
         }
 
-        static struct universal_fs_volume boot_volume;
-        if(!loader_open_volume(&boot_disk, info->partition_lba, &boot_volume))
+        /* hello framebuffer basically */
+        bool gui_is_up = gui_init();
+        if(gui_is_up)
         {
-            goto fail;
+            put2_set(gui_putc);
         }
 
-        verbosef("[%T] loading eBoot img4 payload\n");
+        verbose_set(eboot_info->verbose);
+        put_banner();
+        verbosef("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
 
-        if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE, &eboot_image, true) != IMG4_OK)
+        uint64_t heap_end = fw_ram_end();
+        if(gui_fb > dram_base && gui_fb < heap_end)
         {
+            heap_end = gui_fb;
+        }
+        if(heap_end <= dram_base)
+        {
+            printf("[%T] invalid DRAM heap layout\n");
             goto fail;
         }
+        malloc_init(dram_base, heap_end - dram_base);
 
-        eboot_info->stage = kEBootStageEBoot;
-    }
-    else
-    {
-        jmp_component_name = "eBEC";
+        /* for the eBoot load stage */
+        struct img4_image eboot_image;
+        const char *jmp_component_name = NULL;
 
-        verbosef("[%T] going back into download mode\n");
-
-        /* DFU download mode */
-        size_t dfu_max = malloc_max_aligned(EMEX64_PAGE_SIZE);
-        void *dfu_buf = memalign(EMEX64_PAGE_SIZE, dfu_max);
-        if(dfu_buf == NULL)
+        if(eboot_info->stage == kEBootStageLLB)
         {
-            printf("[%T] out of memory for DFU download buffer\n");
-            goto fail;
-        }
+            jmp_component_name = "eBoot";
 
-        for(;;)
-        {
-            size_t dfu_size = 0;
-            if(!udc_dfu_run((uint64_t)(uintptr_t)dfu_buf, dfu_max, &dfu_size))
+            /* first open the boot disk */
+            static struct disk boot_disk;
+            if(!loader_open_disk(info->boot_device, info->boot_port, &boot_disk))
             {
-                continue;
+                goto fail;
             }
 
-            int err = img4_verify((const uint8_t *)dfu_buf, dfu_size, EBOOT_LOADER_IMAGE_EBEC_TYPE, &img4_root_master, &img4_this_device, &eboot_image, true);
-            if(err != IMG4_OK)
+            static struct universal_fs_volume boot_volume;
+            if(!loader_open_volume(&boot_disk, info->partition_lba, &boot_volume))
             {
-                printf("[%T] DFU eBEC signature invalid: %s\n", img4_error(err));
-                continue;
+                goto fail;
             }
 
-            verbosef("[%T] loaded eBEC (codesignature valid) at %p - %p\n", dfu_buf, (void *)((uint8_t *)dfu_buf + eboot_image.size));
+            verbosef("[%T] loading eBoot img4 payload\n");
 
-            break;
+            if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE, &eboot_image, true) != IMG4_OK)
+            {
+                goto fail;
+            }
+
+            eboot_info->stage = kEBootStageEBoot;
+        }
+        else
+        {
+            jmp_component_name = "eBEC";
+
+            verbosef("[%T] going back into download mode\n");
+
+            /* DFU download mode */
+            size_t dfu_max = malloc_max_aligned(EMEX64_PAGE_SIZE);
+            void *dfu_buf = memalign(EMEX64_PAGE_SIZE, dfu_max);
+            if(dfu_buf == NULL)
+            {
+                printf("[%T] out of memory for DFU download buffer\n");
+                goto fail;
+            }
+
+            for(;;)
+            {
+                size_t dfu_size = 0;
+                if(!udc_dfu_run((uint64_t)(uintptr_t)dfu_buf, dfu_max, &dfu_size))
+                {
+                    continue;
+                }
+
+                int err = img4_verify((const uint8_t *)dfu_buf, dfu_size, EBOOT_LOADER_IMAGE_EBEC_TYPE, &img4_root_master, &img4_this_device, &eboot_image, true);
+                if(err != IMG4_OK)
+                {
+                    printf("[%T] DFU eBEC signature invalid: %s\n", img4_error(err));
+                    continue;
+                }
+
+                verbosef("[%T] loaded eBEC (codesignature valid) at %p - %p\n", dfu_buf, (void *)((uint8_t *)dfu_buf + eboot_image.size));
+
+                break;
+            }
+
+            eboot_info->stage = kEBootStageEBEC;
         }
 
-        eboot_info->stage = kEBootStageEBEC;
+        /* relocating eBoot to DRAM base */
+        verbosef("[%T] moving %s to %p - %p\n", jmp_component_name, dram_base, (void *)((uint8_t *)dram_base + eboot_image.size));
+        memmove((void *)dram_base, eboot_image.data, eboot_image.size);
+
+        /* repopulate the boot info */
+        info->memory_size = dram_size;
+        info->image_start = dram_base;
+        info->firmware_end = (uint64_t)__bss_end;
+        info->image_end = dram_base + eboot_image.size;
+        if(gui_fb)
+        {
+            info->screen_y = (uint64_t)(gui.line + (gui.column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
+            info->fb_base = gui_fb;
+            info->fb_width = gui_width;
+            info->fb_height = gui_height;
+            info->fb_stride = gui_width;
+            info->fb_format = 1;
+            info->gpu_regs = display_bar;
+        }
+
+        verbosef("[%T] jumping to %s entry (0x%lx)\n", jmp_component_name, dram_base);
+
+        /* boot's into next stage hopefully */
+        fw_jump(dram_base, info, eboot_info);
+
+        goto fail;
     }
-
-    /* relocating eBoot to DRAM base */
-    verbosef("[%T] moving %s to %p - %p\n", jmp_component_name, dram_base, (void *)((uint8_t *)dram_base + eboot_image.size));
-    memmove((void *)dram_base, eboot_image.data, eboot_image.size);
-
-    /* repopulate the boot info */
-    info->memory_size = dram_size;
-    info->image_start = dram_base;
-    info->firmware_end = (uint64_t)__bss_end;
-    info->image_end = dram_base + eboot_image.size;
-    if(gui_fb)
+    else if(eboot_info->stage == kEBootStageEBoot ||
+            eboot_info->stage == kEBootStageEBEC)
     {
-        info->screen_y = (uint64_t)(gui.line + (gui.column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
-        info->fb_base = gui_fb;
-        info->fb_width = gui_width;
-        info->fb_height = gui_height;
-        info->fb_stride = gui_width;
-        info->fb_format = 1;
-        info->gpu_regs = display_bar;
+        verbose_set(eboot_info->verbose);
+        bool success = gui_init_with_header(info);
+        if(success)
+        {
+            put2_set(gui_putc);
+        }
+        put_banner();
+
+        elf_symtab_t symtab;
+        elf_symtab_init(&symtab);
+
+        uint64_t heap_start = ((uint64_t)(uintptr_t)__eboot_end + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
+        uint64_t ram_end = fw_ram_end();
+
+        if(info->fb_base != 0 && info->fb_base > heap_start && info->fb_base < ram_end)
+        {
+            ram_end = info->fb_base;
+        }
+
+        if(ram_end <= heap_start)
+        {
+            printf("[%T] invalid memory layout\n");
+            goto fail;
+        }
+
+        malloc_init((uintptr_t)heap_start, (size_t)(ram_end - heap_start));
+
+        if(eboot_info->stage == kEBootStageEBoot)
+        {
+            /* first open the boot disk */
+            static struct disk boot_disk;
+            if(!loader_open_disk(info->boot_device, info->boot_port, &boot_disk))
+            {
+                goto fail;
+            }
+
+            static struct universal_fs_volume boot_volume;
+            if(!loader_open_volume(&boot_disk, info->partition_lba, &boot_volume))
+            {
+                goto fail;
+            }
+
+            /* now we load the images first, they must all be valid */
+            struct img4_image logo_image;
+            struct img4_image kernelcache_image;
+
+            verbosef("[%T] loading img4 payloads\n");
+
+            if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_LOGO_PATH, EBOOT_LOADER_IMAGE_LOGO_TYPE, &logo_image, true) != IMG4_OK)
+            {
+                goto fail;
+            }
+
+            bool ota_mode = nvram_ota_update_requested();
+
+            info->ramdisk_base = 0;
+            info->ramdisk_size = 0;
+
+            if(ota_mode)
+            {
+                /* insane, now to see the OTA path OWO */
+                static struct universal_fs_volume data_volume;
+                if(!ota_open_data_volume(&boot_disk, info, &data_volume))
+                {
+                    printf("[%T] Cannot open Data volume\n");
+                    goto fail;
+                }
+
+                if(!ota_load_images(&data_volume, info, eboot_info, &kernelcache_image))
+                {
+                    printf("[%T] OTA boot failed\n");
+                    goto fail;
+                }
+            }
+            else if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_KCACHE_PATH, EBOOT_LOADER_IMAGE_KCACHE_TYPE, &kernelcache_image, true) != IMG4_OK)
+            {
+                goto fail;
+            }
+
+            /* acting upon loaded images */
+            verbosef("[%T] setting up img4 payloads\n");
+            if(success)
+            {
+                verbosef("[%T] showing logo\n");
+                const char *why = gui_draw_logo(logo_image.data, logo_image.size);
+                if(why != 0)
+                {
+                    printf("[%T] failed to show logo: '%s'\n", why);
+                    goto fail;
+                }
+            }
+
+            kernelcache_boot(&kernelcache_image, &symtab, info, eboot_info, info->ramdisk_base, info->ramdisk_size, ota_mode, false);
+            /* should never return */
+        }
+        else if(eboot_info->stage == kEBootStageEBEC)
+        {
+            /* reserve half of free DRAM for USB uploads so ramdisk + kernel fit alongside it */
+            size_t upload_capacity = (malloc_max_aligned(EMEX64_PAGE_SIZE) / 2) & ~(size_t)(EMEX64_PAGE_SIZE - 1);
+            void *upload_buf = memalign(EMEX64_PAGE_SIZE, upload_capacity);
+            if(upload_buf == NULL)
+            {
+                printf("[%T] out of memory for recovery upload buffer\n");
+                goto fail;
+            }
+
+            struct recovery_context ctx = {
+                .info = info,
+                .einfo = eboot_info,
+                .symtab = &symtab,
+                .upload_buf = upload_buf,
+            };
+
+            verbosef("[%T] upload buffer: %p (capacity=%llu)\n", upload_buf, (unsigned long long)upload_capacity);
+
+            /* zero out cmdline before doing anything */
+            memset(info->cmdline, 0, sizeof(info->cmdline));
+
+            udc_recovery_run((uintptr_t)upload_buf, upload_capacity, recovery_command, &ctx);
+        }
     }
-
-    verbosef("[%T] jumping to %s entry (0x%lx)\n", jmp_component_name, dram_base);
-
-    /* boot's into next stage hopefully */
-    fw_jump(dram_base, info, eboot_info);
 
 fail:
     for(;;)

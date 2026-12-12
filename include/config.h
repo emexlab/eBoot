@@ -27,41 +27,8 @@
 #define __SecureROM__ 0
 #endif /* __SecureROM__ */
 
-#ifndef __LLB__
-#define __LLB__ 0
-#endif /* __LLB__ */
-
-#ifndef __eBoot__
-#define __eBoot__ 0
-#endif /* __eBoot__ */
-
-#ifndef __eBSS__
-#define __eBSS__ 0
-#endif /* __eBSS__ */
-
-#ifndef __eBEC__
-#define __eBEC__ 0
-#endif /* __eBEC__ */
-
-#if __SecureROM__ || __LLB__ || __eBoot__ || __eBSS__ || __eBEC__
-#define __eBootSource__ 1
-#else
+#ifndef __eBootSource__
 #define __eBootSource__ 0
-#endif /* __SecureROM__ || __LLB__ || __eBoot__ || __eBSS__ || __eBEC__ */
-
-/* tlabel macro for libc */
-#if __SecureROM__
-#define __libc_tlabel__ "SecureROM"
-#elif __LLB__
-#define __libc_tlabel__ "LLB"
-#elif __eBoot__
-#define __libc_tlabel__ "eBoot"
-#elif __eBSS__
-#define __libc_tlabel__ "eBSS"
-#elif __eBEC__
-#define __libc_tlabel__ "eBEC"
-#else
-#define __libc_tlabel__ "Unknown"
-#endif /* __SecureROM__ */
+#endif /* __eBootSource__ */
 
 #endif /* EBOOT_CONFIG_H */

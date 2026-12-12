@@ -421,7 +421,7 @@ set_target_properties(securerom.elf PROPERTIES
     LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/ld/securerom.ld"
 )
 target_include_directories(securerom.elf PRIVATE ${COMMON_INCLUDE_DIRS})
-target_compile_definitions(securerom.elf PRIVATE __SecureROM__ ${STYLE_DEFINES})
+target_compile_definitions(securerom.elf PRIVATE __SecureROM__ __eBootSource__ ${STYLE_DEFINES})
 target_compile_options(securerom.elf PRIVATE
     $<$<COMPILE_LANGUAGE:C>:${EMEX64_BASE_CFLAGS}>
     $<$<COMPILE_LANGUAGE:ASM>:--target=emex64-unknown-elf>
@@ -469,54 +469,35 @@ set(COMMON_BOOT_SOURCES
     src/dram.c
     src/loader/root.c
     src/loader/loader.c
+    src/loader/elfreloc.c
     src/platform.c
     "${IMG4_ROOT_HEADER}"
 )
 
-add_executable(llb.elf ${COMMON_BOOT_SOURCES})
-add_dependencies(llb.elf version_header)
-set_target_properties(llb.elf PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
-    LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/ld/llb.ld"
-)
-target_include_directories(llb.elf PRIVATE ${COMMON_INCLUDE_DIRS})
-target_compile_definitions(llb.elf PRIVATE __LLB__ ${STYLE_DEFINES})
-target_compile_options(llb.elf PRIVATE ${EMEX64_PIE_CFLAGS})
-target_link_options(llb.elf PRIVATE -pie -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/llb.ld")
-target_link_libraries(llb.elf PRIVATE
-    libimg4pq
-    eBoot::libc
-    "${EMEX64_RT_LIB}"
-)
 
-img4_pack_elf(llb illb "LLB")
+# Unified eBoot (LLB, eBSS, eBoot, eBEC)
 
-add_custom_command(
-    OUTPUT "${ELF_DIR}/ebss.elf"
-    COMMAND "${CMAKE_COMMAND}" -E copy
-            "$<TARGET_FILE:llb.elf>"
-            "${ELF_DIR}/ebss.elf"
-    DEPENDS llb.elf
-    COMMENT "Creating eBSS from unified LLB payload"
-    VERBATIM
-)
-
-add_custom_target(ebss.elf
-    DEPENDS "${ELF_DIR}/ebss.elf"
-)
-
-img4_pack_elf(ebss ebss "eBSS" "${ELF_DIR}/ebss.elf")
-
-# eBoot
-add_executable(eboot.elf ${COMMON_BOOT_SOURCES} src/loader/elfreloc.c src/loader/loader.c src/nvram.c)
+add_executable(eboot.elf ${COMMON_BOOT_SOURCES})
 add_dependencies(eboot.elf version_header)
+
 set_target_properties(eboot.elf PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
     LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
 )
-target_include_directories(eboot.elf PRIVATE ${COMMON_INCLUDE_DIRS})
-target_compile_definitions(eboot.elf PRIVATE __eBoot__ ${STYLE_DEFINES})
-target_compile_options(eboot.elf PRIVATE ${EMEX64_PIE_CFLAGS})
+
+target_include_directories(eboot.elf PRIVATE
+    ${COMMON_INCLUDE_DIRS}
+)
+
+target_compile_definitions(eboot.elf PRIVATE
+    __eBootSource__
+    ${STYLE_DEFINES}
+)
+
+target_compile_options(eboot.elf PRIVATE
+    ${EMEX64_PIE_CFLAGS}
+)
+
 target_link_options(eboot.elf PRIVATE
     -pie
     --no-dynamic-linker
@@ -524,38 +505,37 @@ target_link_options(eboot.elf PRIVATE
     --gc-sections
     -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
 )
+
 target_link_libraries(eboot.elf PRIVATE
     libimg4pq
     eBoot::libc
     "${EMEX64_RT_LIB}"
 )
 
+# All boot stages share the same executable payload
+
+foreach(STAGE IN ITEMS llb ebss ebec)
+    add_custom_command(
+        OUTPUT "${ELF_DIR}/${STAGE}.elf"
+        COMMAND "${CMAKE_COMMAND}" -E copy
+                "$<TARGET_FILE:eboot.elf>"
+                "${ELF_DIR}/${STAGE}.elf"
+        DEPENDS eboot.elf
+        COMMENT "Creating ${STAGE}.elf from unified eBoot"
+        VERBATIM
+    )
+
+    add_custom_target(${STAGE}.elf
+        DEPENDS "${ELF_DIR}/${STAGE}.elf"
+    )
+endforeach()
+
+# Stage specific IMG4 packaging
+
 img4_pack_elf(eboot ebot "eBoot")
-
-# eBEC
-add_executable(ebec.elf ${COMMON_BOOT_SOURCES} src/loader/elfreloc.c src/io/udc.c src/nvram.c)
-add_dependencies(ebec.elf version_header)
-set_target_properties(ebec.elf PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
-    LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
-)
-target_include_directories(ebec.elf PRIVATE ${COMMON_INCLUDE_DIRS})
-target_compile_definitions(ebec.elf PRIVATE __eBEC__ ${STYLE_DEFINES})
-target_compile_options(ebec.elf PRIVATE ${EMEX64_PIE_CFLAGS})
-target_link_options(ebec.elf PRIVATE
-    -pie
-    --no-dynamic-linker
-    --export-dynamic
-    --gc-sections
-    -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
-)
-target_link_libraries(ebec.elf PRIVATE
-    libimg4pq
-    eBoot::libc
-    "${EMEX64_RT_LIB}"
-)
-
-img4_pack_elf(ebec ebec "eBEC")
+img4_pack_elf(llb   illb "LLB"  "${ELF_DIR}/llb.elf")
+img4_pack_elf(ebss  ebss "eBSS" "${ELF_DIR}/ebss.elf")
+img4_pack_elf(ebec  ebec "eBEC" "${ELF_DIR}/ebec.elf")
 
 # Logo & Bootable GPT/ESP Disk Image
 set(LOGO_BIN  "${BIN_DIR}/emexlogo.bin")
@@ -714,9 +694,7 @@ set(FIREBLOOM_CFLAGS
 if(EBOOT_FIREBLOOM)
     foreach(TARGET IN ITEMS
         securerom.elf
-        llb.elf
         eboot.elf
-        ebec.elf
     )
         target_compile_options(${TARGET} PRIVATE
             "$<$<COMPILE_LANGUAGE:C>:${FIREBLOOM_CFLAGS}>"
