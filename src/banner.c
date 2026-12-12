@@ -32,10 +32,9 @@ const char *banner =
 SECUREROM_BUILD_STYLE "\n"
 EBOOT_BUILD_TAG "\n";
 #else
-/* ik we don't have something like fire bloom yet, but it looks fire x3 */
 "=======================================\n"
 "::\n"
-":: 🔥🌸 Microkernel %s for %s, Copyright 2026, emexLabs\n"
+":: 🔥🌸\tMicrokernel %s for %s, Copyright 2026, emexLabs\n"
 "::\n"
 "::\tLocal boot, Board 0x02 (%s)/Rev 0x0\n"
 "::\n"

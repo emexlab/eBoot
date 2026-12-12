@@ -769,7 +769,8 @@ void eboot_main(struct e64_boot_info *info,
         memcpy(&eboot_info_new, eboot_info, offsetof(struct eboot_info, stage));
 
         /* now the check */
-        if(info->boot_port == 0 &&
+        if(info->boot_device == 0 &&
+           info->boot_port == 0 &&
            info->partition_lba == 0)
         {
             /* eBSS */
