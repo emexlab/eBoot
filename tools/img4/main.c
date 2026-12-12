@@ -1186,6 +1186,24 @@ static int parse_hex(const char *s,
     return 0;
 }
 
+static int parse_u64(const char *s,
+                     uint64_t *out)
+{
+    if(s == NULL || *s == '\0')
+    {
+        return -1;
+    }
+    char *end = NULL;
+    errno = 0;
+    unsigned long long v = strtoull(s, &end, 0);
+    if(errno != 0 || *end != '\0')
+    {
+        return -1;
+    }
+    *out = (uint64_t)v;
+    return 0;
+}
+
 static int parse_kbag_arg(const char *s,
                           struct img4_kbag *out)
 {
@@ -1306,9 +1324,30 @@ int main(int argc, char **argv)
     int kbag_count = 0;
     int argi = 1;
 
+    uint64_t board = IMG4_BOARD;
+    uint64_t chip = IMG4_CHIP;
+
     while(argi < argc && strncmp(argv[argi], "--", 2) == 0)
     {
-        if(strcmp(argv[argi], "--ecid") == 0)
+        if(strcmp(argv[argi], "--board") == 0)
+        {
+            if(argi + 1 >= argc || parse_u64(argv[argi + 1], &board) != 0 || board > UINT16_MAX)
+            {
+                fprintf(stderr, "img4: invalid board '%s'\n", argi + 1 < argc ? argv[argi + 1] : "");
+                return 2;
+            }
+            argi += 2;
+        }
+        else if(strcmp(argv[argi], "--chip") == 0)
+        {
+            if(argi + 1 >= argc || parse_u64(argv[argi + 1], &chip) != 0 || chip > UINT16_MAX)
+            {
+                fprintf(stderr, "img4: invalid chip '%s'\n", argi + 1 < argc ? argv[argi + 1] : "");
+                return 2;
+            }
+            argi += 2;
+        }
+        else if(strcmp(argv[argi], "--ecid") == 0)
         {
             if(argi + 1 >= argc || parse_ecid(argv[argi + 1], &device.ecid) != 0)
             {
@@ -1350,6 +1389,9 @@ int main(int argc, char **argv)
             break;
         }
     }
+
+    device.board = (uint16_t)board;
+    device.chip = (uint16_t)chip;
 
     int rem = argc - argi;
     int result = 2;
@@ -1462,11 +1504,11 @@ int main(int argc, char **argv)
         fprintf(stderr,
                 "usage: img4 init <key folder>\n"
                 "       img4 rom <key folder> <img4_root.h>\n"
-                "       img4 [--ecid <value>] [--kbag <prod|dev|n>:<iv_hex>:<key_hex>] sign <key folder> <type> <description> <payload> <out.img4>\n"
-                "       img4 [--ecid <value>] [--nonce <hex>] [--kbag <prod|dev|n>:<iv_hex>:<key_hex>] sign <key folder> <type> <description> <payload> <out.img4>\n"
-                "       img4 [--ecid <value>] [--nonce <hex>] manifest <key folder> <out.im4m> <payload.im4p>...\n"
-                "       img4 [--ecid <value>] [--nonce <hex>] stitch <key folder> <payload.im4p> <manifest.im4m> <out.img4>\n"
-                "       img4 [--ecid <value>] [--nonce <hex>] verify <key folder> <type> <file.img4>\n"
+                "       img4 [--board <value>] [--chip <value>] [--ecid <value>] [--kbag <prod|dev|n>:<iv_hex>:<key_hex>] sign <key folder> <type> <description> <payload> <out.img4>\n"
+                "       img4 [--board <value>] [--chip <value>] [--ecid <value>] [--nonce <hex>] [--kbag <prod|dev|n>:<iv_hex>:<key_hex>] sign <key folder> <type> <description> <payload> <out.img4>\n"
+                "       img4 [--board <value>] [--chip <value>] [--ecid <value>] [--nonce <hex>] manifest <key folder> <out.im4m> <payload.im4p>...\n"
+                "       img4 [--board <value>] [--chip <value>] [--ecid <value>] [--nonce <hex>] stitch <key folder> <payload.im4p> <manifest.im4m> <out.img4>\n"
+                "       img4 [--board <value>] [--chip <value>] [--ecid <value>] [--nonce <hex>] verify <key folder> <type> <file.img4>\n"
                 "       img4 register <database> <build> <epsw>\n"
                 "       img4 enable <database> <build>\n"
                 "       img4 disable <database> <build>\n"
