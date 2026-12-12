@@ -349,7 +349,7 @@ static void handle_get_descriptor(uint16_t wValue,
             else if(desc_idx == 3)
             {
                 char serial[121];
-                format_serial_string(serial, img4_this_device.ecid, img4_this_device.chip);
+                format_serial_string(serial, img4_this_device.ecid, (uint16_t)img4_this_device.chip);
                 uint16_t len = build_utf16_string(str_desc, serial);
                 ep0_send(str_desc, len, wLength);
             }
@@ -366,7 +366,7 @@ static void handle_get_descriptor(uint16_t wValue,
 
 static void handle_dfu_request(uint8_t bmRequestType,
                                uint8_t bRequest,
-                               uint16_t wValue,
+                               uint16_t /* wValue */,
                                uint16_t wLength)
 {
     if(bmRequestType == 0x21)

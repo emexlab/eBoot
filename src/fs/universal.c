@@ -75,6 +75,8 @@ int universal_fs_size(struct universal_fs_volume *volume,
             return ext4_size(&volume->ext4, path, size);
         case kUniversalFSTypeFAT:
             return fat_size(&volume->fat, path, size);
+        case kUniversalFSTypeCount:
+        case kUniversalFSTypeUnknown:
         default:
             return UNIVERSAL_FS_ERR_NO_VOLUME;
     }
@@ -91,6 +93,8 @@ int universal_fs_load(struct universal_fs_volume *volume,
             return ext4_load(&volume->ext4, path, buffer, size);
         case kUniversalFSTypeFAT:
             return fat_load(&volume->fat, path, buffer, size);
+        case kUniversalFSTypeCount:
+        case kUniversalFSTypeUnknown:
         default:
             return UNIVERSAL_FS_ERR_NO_VOLUME;
     }

@@ -79,7 +79,8 @@ static uint32_t __gui_le32(const uint8_t *p)
 
 static void __gui_scroll(void)
 {
-    uint8_t *fb = (uint8_t *)gui.fb;
+    uint8_t *fb = NULL;
+    memcpy((void*)&fb, (void*)&gui.fb, sizeof(uint8_t*));
     uint64_t rows = gui.height - LINE_HEIGHT;
     uint64_t stride = gui.stride;
 
@@ -305,8 +306,8 @@ bool gui_init_with_header(struct e64_boot_info *info)
      * (to be deprecated).
      */
     gui_fb = info->fb_base;
-    gui_width = info->fb_width;
-    gui_height = info->fb_height;
+    gui_width = (uint16_t)info->fb_width;
+    gui_height = (uint16_t)info->fb_height;
     display_bar = info->gpu_regs;
 
     /* preparing GUI */

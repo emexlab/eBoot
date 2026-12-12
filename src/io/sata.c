@@ -38,7 +38,7 @@ static uint8_t identify_buf[SATA_SECTOR_SIZE];
 static uint64_t port_reg(struct sata_disk *d,
                          uint64_t reg)
 {
-    return SATA_PORT_BASE(d->port) + reg;
+    return (uint64_t)SATA_PORT_BASE(d->port) + reg;
 }
 
 static const char *trim(char *s,
@@ -167,7 +167,7 @@ static int blk_write(struct blkdev *b,
     return sata_write((struct sata_disk *)b, lba, count, buffer);
 }
 
-static const char *blk_strerror(struct blkdev *b,
+static const char *blk_strerror(struct blkdev *,
                                 int err)
 {
     return sata_strerror(err);
@@ -199,7 +199,7 @@ static void init_controller(struct pcie_dev *ctrl)
             continue;
         }
 
-        uint64_t ssts = pcie_bar_read(ctrl, 0, SATA_PORT_BASE(p) + SATA_PxSSTS);
+        uint64_t ssts = pcie_bar_read(ctrl, 0, (uint64_t)(SATA_PORT_BASE(p) + SATA_PxSSTS));
         if(!(ssts & SATA_SSTS_PRESENT) || disk_count >= SATA_MAX_DISKS)
         {
             continue;
@@ -210,7 +210,7 @@ static void init_controller(struct pcie_dev *ctrl)
         d->index = disk_count;
         d->port = p;
         d->readonly = (ssts & SATA_SSTS_READONLY) != 0;
-        d->slots = (struct sata_slot *)(lists + (uint64_t)disk_count * SLOTS_PER_PORT * sizeof(struct sata_slot));
+        d->slots = __builtin_assume_aligned(lists + (uint64_t)disk_count * SLOTS_PER_PORT * sizeof(struct sata_slot), alignof(struct sata_slot));
         d->max_sectors = 1;
 
         pcie_bar_write(ctrl, 0, port_reg(d, SATA_PxCLB), (uint64_t)d->slots);
@@ -227,8 +227,8 @@ static void init_controller(struct pcie_dev *ctrl)
         memcpy(d->serial, identify_buf + 0x28, 20);
         trim(d->model, 40);
         trim(d->serial, 20);
-        d->sectors = *(uint64_t *)(identify_buf + 0x40);
-        d->max_sectors = *(uint64_t *)(identify_buf + 0x58);
+        memcpy(&d->sectors, identify_buf + 0x40, sizeof(uint64_t));
+        memcpy(&d->max_sectors, identify_buf + 0x58, sizeof(uint64_t));
         if(d->max_sectors == 0 || d->max_sectors > 65536)
         {
             d->max_sectors = 65536;

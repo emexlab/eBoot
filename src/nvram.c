@@ -127,7 +127,8 @@ void nvram_read_boot_args(char *out,
     static uint8_t nvram_buf[NVRAM_BYTES];
     for(uint64_t i = 0; i + 8 <= bytes; i += 8)
     {
-        *(uint64_t *)(nvram_buf + i) = mmio_read64(NVRAM_BASE + i);
+        uint64_t value_cpy = mmio_read64(NVRAM_BASE + i);
+        memcpy(nvram_buf + i, &value_cpy, sizeof(value_cpy));
     }
 
     if(nvram_common(nvram_buf, bytes, &offset, &length) != 0 ||
@@ -173,10 +174,10 @@ int nvram_ota_update_requested(void)
 static void nvram_read_nonce_at(uint8_t nonce[NVRAM_NONCE_BYTES],
                                 uint64_t reg)
 {
-    for(int i = 0; i < NVRAM_NONCE_BYTES; i += 8)
+    for(uint64_t i = 0; i < NVRAM_NONCE_BYTES; i += 8)
     {
         uint64_t value = mmio_read64(NVRAM_BASE + reg + i);
-        for(int j = 0; j < 8; j++)
+        for(uint64_t j = 0; j < 8; j++)
         {
             nonce[i + j] = (uint8_t)(value >> (j * 8));
         }

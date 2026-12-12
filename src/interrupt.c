@@ -53,7 +53,7 @@ void interrupt_dispatch(struct fw_frame *frame)
 
 #if !__SecureROM__
 
-void interrupt_reset(void)
+static void interrupt_reset(void)
 {
     mmio_write64(EMEX64_IC_REG_CTRL, 0);
     mmio_write64(EMEX64_IC_REG_ENABLED, 0);

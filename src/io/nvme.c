@@ -198,8 +198,8 @@ static int start(const struct pcie_dev *ctrl)
         depth = NVME_DEPTH;
     }
     page_size = 4096U << mps;
-    queue_init(&admin, 0, depth, admin_sq, admin_cq);
-    queue_init(&io, 1, depth, io_sq, io_cq);
+    queue_init(&admin, 0, (uint16_t)depth, admin_sq, admin_cq);
+    queue_init(&io, 1, (uint16_t)depth, io_sq, io_cq);
     memset(ns_size, 0, sizeof(ns_size));
 
     reg_write(NVME_REG_INTMS, 0xffffffffU);
@@ -281,7 +281,7 @@ int nvme_open(uint64_t cfg,
     struct pcie_dev ctrl = { .cfg = cfg };
     ctrl.bar[0] = mmio_read64(cfg + PCIE_CFG_BAR(0));
     ctrl.bar_size[0] = mmio_read64(cfg + PCIE_CFG_BAR_SIZE(0));
-    ctrl.dev = (cfg - ecam) >> 16;
+    ctrl.dev = (uint8_t)((cfg - ecam) >> 16);
     ctrl.fn = ((cfg - ecam) >> 13) & 7;
     int err = start(&ctrl);
     if(err)
@@ -360,16 +360,17 @@ static int blk_read(struct blkdev *b,
     return nvme_read(b->ctrl->cfg, d->nsid, lba, count, buffer);
 }
 
-static int blk_write(struct blkdev *b,
-                     uint64_t lba,
-                     uint64_t count,
-                     const void *buffer)
+static int blk_write(struct blkdev */*b*/,
+                     uint64_t /*lba*/,
+                     uint64_t /*count*/,
+                     const void */*buffer*/)
 {
     /* only ro!  */
     return NVME_ERR_RO;
 }
 
-static const char *blk_error(struct blkdev *b, int err)
+static const char *blk_error(struct blkdev */*b*/,
+                             int err)
 {
     return nvme_strerror(err);
 }
@@ -403,10 +404,10 @@ int nvme_init(void)
         struct nvme_namespace *d = &disks[disk_count];
         d->nsid = id;
         memcpy(d->blk.name, "nvme0", 6);
-        d->blk.name[4] = '0' + disk_count;
+        d->blk.name[4] = (char)('0' + disk_count);
         d->blk.kind = BLK_KIND_NVME;
         d->blk.ctrl = &controller;
-        d->blk.port = id;
+        d->blk.port = (int)id;
         d->blk.sectors = ns_size[id - 1];
         d->blk.readonly = 1;
         d->blk.read = blk_read;

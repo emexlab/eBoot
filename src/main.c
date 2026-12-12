@@ -57,6 +57,11 @@
 #include <banner.h>
 #include <platform.h>
 
+/* entry points */
+void eboot_main(struct e64_boot_info *info, struct eboot_info *eboot_info) __asm__("eboot_main");
+void llb_main(struct e64_boot_info *info, struct eboot_info *eboot_info) __asm__("eboot_main");
+void securerom_main(void) __asm__("eboot_main");
+
 #if __eBoot__ || __eBEC__
 
 extern const uint64_t __eboot_end[] __attribute__((visibility("hidden")));
@@ -203,7 +208,7 @@ static bool boot_args_allowed(const char *args)
             args++;
         }
 
-        size_t length = args - start;
+        size_t length = (size_t)(args - start);
         bool allowed = false;
 
         for(size_t i = 0; allowed_boot_args[i]; i++)
@@ -988,7 +993,6 @@ static int dram_init(uint64_t *base_out,
     return 0;
 }
 
-void llb_main(struct e64_boot_info *info, struct eboot_info *eboot_info) __asm__("eboot_main");
 void llb_main(struct e64_boot_info *info,
               struct eboot_info *eboot_info)
 {
@@ -1153,10 +1157,10 @@ fail:
 
 #define STACK_SIZE 0x4000UL
 
-void securerom_boot_into_next_stage(struct img4_image *next_image,
-                                    struct blkdev *blk,
-                                    uint8_t partition,
-                                    const char *name_stage)
+static void securerom_boot_into_next_stage(struct img4_image *next_image,
+                                           struct blkdev *blk,
+                                           uint32_t partition,
+                                           const char *name_stage)
 {
     uintptr_t exec_start = ((uint64_t)__bss_end + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
 
@@ -1222,7 +1226,6 @@ void securerom_boot_into_next_stage(struct img4_image *next_image,
     fw_jump(exec_start, &boot_info, &eboot_info);
 }
 
-void securerom_main(void) __asm__("eboot_main");
 void securerom_main(void)
 {
     interrupt_init();
@@ -1278,8 +1281,8 @@ void securerom_main(void)
     memcpy(img4_this_device.nonce_hash, hash, sizeof(hash));
 
     /* trying to boot from each block device */
-    uint64_t blkc = blk_count();
-    for(uint64_t i = 0; i < blkc; i++)
+    int blkc = blk_count();
+    for(int i = 0; i < blkc; i++)
     {
         struct blkdev *d = blk_get(i);
         if(d == NULL)
@@ -1295,19 +1298,19 @@ void securerom_main(void)
         }
 
         /* trying to boot from each partition of the block device */
-        for(uint32_t i = 0; i < BLK_MAX_PARTITIONS && d->target.partitions[i].sectors > 0; i++)
+        for(uint32_t j = 0; j < BLK_MAX_PARTITIONS && d->target.partitions[i].sectors > 0; i++)
         {
             /* we gotta get the LLB (LowLevelBootloader) */
             struct universal_fs_volume boot_volume;
             struct img4_image llb_image;
-            if(!loader_open_volume(&disk, d->target.partitions[i].lba, &boot_volume) ||
+            if(!loader_open_volume(&disk, d->target.partitions[j].lba, &boot_volume) ||
                loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_LLB_PATH, EBOOT_LOADER_IMAGE_LLB_TYPE, &llb_image, false) != IMG4_OK)
             {
                 continue;
             }
 
             /* booting into LLB */
-            securerom_boot_into_next_stage(&llb_image, d, i, "LLB");
+            securerom_boot_into_next_stage(&llb_image, d, j, "LLB");
         }
     }
 

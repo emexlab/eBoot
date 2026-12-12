@@ -157,7 +157,7 @@ static void probe(uint64_t ecam,
 
 #if !__SecureROM__
 
-void pcie_reset(void)
+static void pcie_reset(void)
 {
     uint64_t ecam = mmio_read64(PCIE_RC_BASE + PCIE_RC_REG_ECAM_BASE);
     for(uint64_t dev = 0; dev < 32; dev++)

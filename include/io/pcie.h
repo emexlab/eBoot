@@ -38,8 +38,8 @@
 #define PCIE_CFG_STATUS         0x10
 #define PCIE_CFG_IRQ            0x18
 #define PCIE_CFG_HEADER         0x20
-#define PCIE_CFG_BAR(n)         (0x40 + (n) * 0x10)
-#define PCIE_CFG_BAR_SIZE(n)    (0x48 + (n) * 0x10)
+#define PCIE_CFG_BAR(n)         (0x40ULL + (uint64_t)(n) * 0x10ULL)
+#define PCIE_CFG_BAR_SIZE(n)    (0x48ULL + (uint64_t)(n) * 0x10ULL)
 
 #define PCIE_CONTROL_MEM        (1UL << 0)
 #define PCIE_CONTROL_MASTER     (1UL << 1)

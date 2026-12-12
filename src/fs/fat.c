@@ -486,7 +486,7 @@ static int dir_find(const struct fat_volume *v,
                 lfn_valid = 0;
                 continue;
             }
-            for(int i = 0; i < 13; i++)
+            for(uint32_t i = 0; i < 13; i++)
             {
                 lfn[(part - 1) * 13 + i] = rd16(e + lfn_places[i]);
             }

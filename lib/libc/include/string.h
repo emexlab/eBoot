@@ -31,10 +31,10 @@ __libc_export void *memcpy(void *dst, const void *src, size_t n);
 __libc_export void *memmove(void *dst, const void *src, size_t n);
 __libc_export void *memset(void *dst, int value, size_t n);
 
-__libc_export int strnlen(const char *s, size_t n);
+__libc_export size_t strnlen(const char *s, size_t n);
 __libc_export int strncmp(const char *s1, const char *s2, size_t n);
 __libc_export int strcmp(const char *s1, const char *s2);
-__libc_export int strlen(const char *s);
+__libc_export size_t strlen(const char *s);
 __libc_export char *strchr(const char *s, int c);
 
 /* memset that never gets optimized away */

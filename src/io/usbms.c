@@ -37,10 +37,33 @@ static uint8_t cbw[31];
 static uint8_t csw[13];
 static uint8_t data_buf[64];
 
-static void put_le32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); }
-static uint32_t le32(const uint8_t *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24); }
-static void put_be32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16); p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v; }
-static uint32_t be32(const uint8_t *p) { return ((uint32_t)p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]; }
+static void put_le32(uint8_t *p,
+                     uint32_t v)
+{
+    p[0] = (uint8_t)v;
+    p[1] = (uint8_t)(v >> 8);
+    p[2] = (uint8_t)(v >> 16);
+    p[3] = (uint8_t)(v >> 24);
+}
+
+static uint32_t le32(const uint8_t *p)
+{
+    return (uint32_t)((uint32_t)p[0] | (uint32_t)(p[1] << 8) | (uint32_t)(p[2] << 16) | ((uint32_t)p[3] << 24));
+}
+
+static void put_be32(uint8_t *p,
+                     uint32_t v)
+{
+    p[0] = (uint8_t)(v >> 24);
+    p[1] = (uint8_t)(v >> 16);
+    p[2] = (uint8_t)(v >> 8);
+    p[3] = (uint8_t)v;
+}
+
+static uint32_t be32(const uint8_t *p)
+{
+    return (uint32_t)(((uint32_t)p[0] << 24) | (uint32_t)(p[1] << 16) | (uint32_t)(p[2] << 8) | p[3]);
+}
 
 static void reset_recovery(struct usbms_disk *d)
 {
@@ -80,7 +103,7 @@ static int bot(struct usbms_disk *d,
     cbw[12] = in ? 0x80 : 0x00;
     cbw[13] = 0;
     cbw[14] = (uint8_t)cdb_len;
-    memcpy(cbw + 15, cdb, cdb_len);
+    memcpy(cbw + 15, cdb, (size_t)cdb_len);
 
     err = usb_bulk(dev, dev->ep_out, 0, cbw, sizeof(cbw), NULL);
     if(err != USB_OK)
@@ -254,7 +277,7 @@ static void copy_trimmed(char *dst,
                          const uint8_t *src,
                          int len)
 {
-    memcpy(dst, src, len);
+    memcpy(dst, src, (size_t)len);
     dst[len] = 0;
     while(len > 0 && (dst[len - 1] == ' ' || dst[len - 1] == 0))
     {

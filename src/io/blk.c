@@ -67,7 +67,7 @@ static int read_gpt_header(struct blkdev *d,
     }
 
     uint32_t want = h->header_crc32;
-    ((struct gpt_header *)sector_buf)->header_crc32 = 0;
+    memset(sector_buf + offsetof(struct gpt_header, header_crc32), 0, sizeof(uint32_t));
     if(fw_crc32_update(0, sector_buf, h->header_size) != want)
     {
         printf("[" __target_label__ "] %s: GPT header at LBA %lu has a bad checksum\n", d->name, lba);
@@ -139,7 +139,9 @@ static void probe_boot_target(struct blkdev *d)
     uint32_t count = 0;
     for(uint32_t i = 0; i < h.entry_count && count < BLK_MAX_PARTITIONS; i++)
     {
-        struct gpt_entry *e = (struct gpt_entry *)(entry_buf + (uint64_t)i * h.entry_size);
+        struct gpt_entry entry;
+        memcpy(&entry, entry_buf + (uint64_t)i * h.entry_size, sizeof(entry));
+        struct gpt_entry *e = &entry;
         if(memcmp(e->type_guid, part_type_guid[kUniversalFSTypeEXT4], 16) != 0 &&
            memcmp(e->type_guid, part_type_guid[kUniversalFSTypeFAT], 16) != 0)
         {

@@ -164,7 +164,7 @@ static void read_string(struct usb_device *dev,
     {
         return;
     }
-    uint16_t lang = desc_buf[2] | (desc_buf[3] << 8);
+    uint16_t lang = (uint16_t)((uint16_t)desc_buf[2] | (uint16_t)(desc_buf[3] << 8));
     if(usb_control(dev, USB_DIR_IN, USB_REQ_GET_DESCRIPTOR, (USB_DT_STRING << 8) | index, lang, 255, desc_buf, &got) != USB_OK || got < 2)
     {
         return;
@@ -173,7 +173,7 @@ static void read_string(struct usb_device *dev,
     int n = 0;
     for(int i = 0; i < chars && n < size - 1; i++)
     {
-        uint16_t c = desc_buf[2 + i * 2] | (desc_buf[3 + i * 2] << 8);
+        uint16_t c = (uint16_t)((uint16_t)desc_buf[2 + i * 2] | (uint16_t)(desc_buf[3 + i * 2] << 8));
         out[n++] = (c >= 0x20 && c < 0x7F) ? (char)c : '?';
     }
     out[n] = 0;
@@ -248,7 +248,7 @@ static void parse_config(struct usb_device *dev,
 static void enumerate_port(struct usb_hc *hc,
                            int p)
 {
-    uint64_t portsc_reg = USB_PORT_BASE(p) + USB_PORTSC;
+    uint64_t portsc_reg = (uint64_t)(USB_PORT_BASE(p) + USB_PORTSC);
     uint64_t got = 0;
     int err;
 
@@ -262,7 +262,7 @@ static void enumerate_port(struct usb_hc *hc,
         return;
     }
 
-    pcie_bar_write(hc->pci, 0, USB_PORT_BASE(p) + USB_PORTCTL, USB_PORTCTL_RESET | USB_PORTCTL_CLEAR_CHANGE);
+    pcie_bar_write(hc->pci, 0, (uint64_t)(USB_PORT_BASE(p) + USB_PORTCTL), USB_PORTCTL_RESET | USB_PORTCTL_CLEAR_CHANGE);
     uint64_t portsc = pcie_bar_read(hc->pci, 0, portsc_reg);
     if(!(portsc & USB_PORTSC_ENABLED))
     {
@@ -288,7 +288,7 @@ static void enumerate_port(struct usb_hc *hc,
     if(err != USB_OK)
     {
         printf("[USB] port %d: device does not respond (%s)\n", p, usb_strerror(err));
-        pcie_bar_write(hc->pci, 0, USB_PORT_BASE(p) + USB_PORTCTL, USB_PORTCTL_DISABLE);
+        pcie_bar_write(hc->pci, 0, (uint64_t)(USB_PORT_BASE(p) + USB_PORTCTL), USB_PORTCTL_DISABLE);
         return;
     }
     dev->address = next_address++;
@@ -299,8 +299,8 @@ static void enumerate_port(struct usb_hc *hc,
         printf("[USB] port %d: bad device descriptor (%s)\n", p, usb_strerror(err));
         return;
     }
-    dev->vendor = desc_buf[8] | (desc_buf[9] << 8);
-    dev->product = desc_buf[10] | (desc_buf[11] << 8);
+    dev->vendor = (uint16_t)(desc_buf[8] | (desc_buf[9] << 8));
+    dev->product = (uint16_t)(desc_buf[10] | (desc_buf[11] << 8));
     uint8_t i_product = desc_buf[15];
     uint8_t class_code = desc_buf[4];
 
@@ -310,7 +310,7 @@ static void enumerate_port(struct usb_hc *hc,
         printf("[USB] port %d: no configuration descriptor (%s)\n", p, usb_strerror(err));
         return;
     }
-    uint16_t total = desc_buf[2] | (desc_buf[3] << 8);
+    uint16_t total = (uint16_t)(desc_buf[2] | (desc_buf[3] << 8));
     if(total > sizeof(desc_buf))
     {
         total = sizeof(desc_buf);
@@ -363,7 +363,7 @@ static void init_controller(struct pcie_dev *pci)
     struct usb_hc *hc = &controllers[controller_count];
     uint8_t *lists = (uint8_t *)(((uint64_t)td_lists + 63) & ~63UL);
     hc->pci = pci;
-    hc->tds = (struct usb_td *)(lists + (uint64_t)controller_count * 32 * sizeof(struct usb_td));
+    hc->tds = __builtin_assume_aligned(lists + (uint64_t)controller_count * 32 * sizeof(struct usb_td), alignof(struct usb_td));
     controller_count++;
 
     pcie_enable(pci, PCIE_CONTROL_MEM | PCIE_CONTROL_MASTER);

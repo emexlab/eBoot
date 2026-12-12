@@ -43,7 +43,7 @@ struct inode {
 
 static uint16_t rd16(const uint8_t *p)
 {
-    return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+    return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << (uint16_t)8));
 }
 
 static uint32_t rd32(const uint8_t *p)

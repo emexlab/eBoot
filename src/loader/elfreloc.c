@@ -21,6 +21,7 @@
  */
 
 #include <loader/elfreloc.h>
+#include <string.h>
 
 #define EI_NIDENT               16
 #define EI_CLASS                4
@@ -231,26 +232,30 @@ static size_t count_dynsym_gnu_hash(uint64_t load_bias,
 }
 
 static size_t count_dynsym_shdr(const uint8_t *elf,
-                                size_t size,
-                                const Elf64_Ehdr *ehdr)
+                               size_t size,
+                               const Elf64_Ehdr *ehdr)
 {
     if(ehdr->e_shoff == 0 || ehdr->e_shnum == 0 || ehdr->e_shentsize != sizeof(Elf64_Shdr))
     {
         return 0;
     }
+
     if(ehdr->e_shoff > size || (uint64_t)ehdr->e_shnum * sizeof(Elf64_Shdr) > size - ehdr->e_shoff)
     {
         return 0;
     }
 
-    const Elf64_Shdr *shdrs = (const Elf64_Shdr *)(elf + ehdr->e_shoff);
+    const uint8_t *shdrs = elf + ehdr->e_shoff;
     for(uint16_t i = 0; i < ehdr->e_shnum; i++)
     {
-        if(shdrs[i].sh_type == SHT_DYNSYM && shdrs[i].sh_entsize == sizeof(Elf64_Sym))
+        Elf64_Shdr sh;
+        memcpy(&sh, shdrs + (size_t)i * ehdr->e_shentsize, sizeof(sh));
+        if(sh.sh_type == SHT_DYNSYM && sh.sh_entsize == sizeof(Elf64_Sym))
         {
-            return (size_t)(shdrs[i].sh_size / sizeof(Elf64_Sym));
+            return (size_t)(sh.sh_size / sizeof(Elf64_Sym));
         }
     }
+
     return 0;
 }
 
@@ -465,7 +470,7 @@ static const char *apply_rela_table(const Elf64_Rela *rela,
 }
 
 static const char *resolve_entry_vaddr(const Elf64_Ehdr *ehdr,
-                                       const Elf64_Phdr *phdrs,
+                                       const uint8_t *phdrs,
                                        uint64_t *entry_vaddr)
 {
     int has_dynamic = 0;
@@ -477,7 +482,10 @@ static const char *resolve_entry_vaddr(const Elf64_Ehdr *ehdr,
 
     for(uint16_t i = 0; i < ehdr->e_phnum; i++)
     {
-        const Elf64_Phdr *ph = &phdrs[i];
+        Elf64_Phdr phdr;
+        memcpy(&phdr, phdrs + (size_t)i * ehdr->e_phentsize, sizeof(phdr));
+        const Elf64_Phdr *ph = &phdr;
+
         if(ph->p_type == PT_DYNAMIC)
         {
             has_dynamic = 1;
@@ -544,7 +552,8 @@ const char *elfreloc_load_ex(const uint8_t *elf,
         return "is truncated";
     }
 
-    const Elf64_Ehdr *ehdr = (const Elf64_Ehdr *)elf;
+    const Elf64_Ehdr *ehdr = NULL;
+    memcpy((void*)&ehdr, &elf, sizeof(const Elf64_Ehdr*));
     if(ehdr->e_ident[0] != 0x7F || ehdr->e_ident[1] != 'E' ||
        ehdr->e_ident[2] != 'L'  || ehdr->e_ident[3] != 'F')
     {
@@ -570,7 +579,7 @@ const char *elfreloc_load_ex(const uint8_t *elf,
         return "has invalid program headers";
     }
 
-    const Elf64_Phdr *phdrs = (const Elf64_Phdr *)(elf + ehdr->e_phoff);
+    const uint8_t *phdrs = elf + ehdr->e_phoff;
     uint64_t min_vaddr = UINT64_MAX;
     uint64_t max_vaddr = 0;
     uint64_t max_align = 0x1000;
@@ -578,7 +587,10 @@ const char *elfreloc_load_ex(const uint8_t *elf,
 
     for(uint16_t i = 0; i < ehdr->e_phnum; i++)
     {
-        const Elf64_Phdr *ph = &phdrs[i];
+        Elf64_Phdr phdr;
+        memcpy(&phdr, phdrs + (size_t)i * ehdr->e_phentsize, sizeof(phdr));
+        const Elf64_Phdr *ph = &phdr;
+
         if(ph->p_type != PT_LOAD)
         {
             continue;
@@ -623,7 +635,9 @@ const char *elfreloc_load_ex(const uint8_t *elf,
     {
         for(uint16_t i = 0; i < ehdr->e_phnum; i++)
         {
-            const Elf64_Phdr *ph = &phdrs[i];
+            Elf64_Phdr phdr;
+            memcpy(&phdr, phdrs + (size_t)i * ehdr->e_phentsize, sizeof(phdr));
+            const Elf64_Phdr *ph = &phdr;
 
             if(ph->p_type != PT_LOAD)
             {
@@ -667,7 +681,10 @@ const char *elfreloc_load_ex(const uint8_t *elf,
 
     for(uint16_t i = 0; i < ehdr->e_phnum; i++)
     {
-        const Elf64_Phdr *ph = &phdrs[i];
+        Elf64_Phdr phdr;
+        memcpy(&phdr, phdrs + (size_t)i * ehdr->e_phentsize, sizeof(phdr));
+        const Elf64_Phdr *ph = &phdr;
+
         if(ph->p_type == PT_LOAD)
         {
             const uint8_t *src = elf + ph->p_offset;

@@ -29,7 +29,7 @@
 #include <string.h>
 
 static uint64_t __display_cfg = 0;
-uint64_t display_get_cfg(void)
+static uint64_t display_get_cfg(void)
 {
     if(__display_cfg != 0)
     {
@@ -56,7 +56,7 @@ uint64_t display_get_cfg(void)
 }
 
 static uint64_t __display_bar = 0;
-uint64_t display_get_bar(void)
+static uint64_t display_get_bar(void)
 {
     if(__display_bar != 0)
     {
@@ -130,18 +130,18 @@ int display_init(void)
 void display_get_fb(uint64_t *fb_base,
                     uint64_t *fb_size)
 {
-    uint64_t display_bar = display_get_bar();
-    if(display_bar == 0)
+    uint64_t display_bar_intern = display_get_bar();
+    if(display_bar_intern == 0)
     {
         return;
     }
 
     if(fb_base)
     {
-        *fb_base = display_bar ? mmio_read64(display_bar + GPU_SCAN_BASE) : 0;
+        *fb_base = display_bar_intern ? mmio_read64(display_bar_intern + GPU_SCAN_BASE) : 0;
     }
     if(fb_size)
     {
-        *fb_size = display_bar ? mmio_read64(display_bar + GPU_SCAN_STRIDE) * mmio_read64(display_bar + GPU_SCAN_HEIGHT) : 0;
+        *fb_size = display_bar_intern ? mmio_read64(display_bar_intern + GPU_SCAN_STRIDE) * mmio_read64(display_bar_intern + GPU_SCAN_HEIGHT) : 0;
     }
 }

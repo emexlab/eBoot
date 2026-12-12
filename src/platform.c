@@ -41,13 +41,13 @@ uint16_t platform_get_cpid(void)
      * it shall be 0x2500 as of this day
      * writing the comment here. =3
      */
-    return mmio_read64(EMEX64_CPUID_REG_MODEL);
+    return (uint16_t)(mmio_read64(EMEX64_CPUID_REG_MODEL) & 0xFFFFULL);
 }
 
 /* im lazy, dont wanna write vnsprintf type of shit... */
-char *platform_format_chipset_str(char *buf,
-                                    size_t size,
-                                    uint16_t cpid)
+static char *platform_format_chipset_str(char *buf,
+                                         size_t size,
+                                         uint16_t cpid)
 {
     if(buf == NULL || size < PLATFORM_CHIPSET_STR_LEN)
     {

@@ -668,3 +668,56 @@ add_custom_command(
 add_custom_target(firmware ALL
     DEPENDS "${SECUREROM_IMG}" "${EBSS_IMG4}" "${EBEC_IMG4}" "${DISK_IMG}"
 )
+
+# Firebloom inspired compiler hardening 🔥🌸
+option(EBOOT_FIREBLOOM "Enable strict firmware compiler diagnostics" ON)
+
+set(FIREBLOOM_CFLAGS
+    -Wall
+    -Wextra
+    -Werror
+    -Wconversion
+    -Wsign-conversion
+    -Wdouble-promotion
+    -Wswitch-enum
+    -Wimplicit-fallthrough
+    -Wuninitialized
+    -Wsometimes-uninitialized
+    -Wconditional-uninitialized
+    -Wnull-dereference
+    -Warray-bounds
+    -Wpointer-arith
+    -Wcast-align
+    -Wcast-qual
+    -Wwrite-strings
+    -Wstrict-prototypes
+    -Wmissing-prototypes
+    -Wmissing-declarations
+    -Wshadow
+    -Wundef
+    -Wcomma
+    -Widiomatic-parentheses
+    -Wformat=2
+    -Wformat-security
+    -Wvla
+)
+
+if(EBOOT_FIREBLOOM)
+    foreach(TARGET IN ITEMS
+        securerom.elf
+        llb.elf
+        ebss.elf
+        eboot.elf
+        ebec.elf
+    )
+        target_compile_options(${TARGET} PRIVATE
+            "$<$<COMPILE_LANGUAGE:C>:${FIREBLOOM_CFLAGS}>"
+        )
+
+        target_compile_definitions(${TARGET} PRIVATE
+            EBOOT_FIREBLOOM=1
+        )
+    endforeach()
+
+    message(STATUS "🔥🌸 Firebloom enabled")
+endif()
