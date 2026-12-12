@@ -267,6 +267,7 @@ set(BUILD_COUNTER  "${CMAKE_BINARY_DIR}/.build_counter")
 
 set(FIRMWARE_VERSION_INPUTS
     src/boot.S
+    src/banner.c
     src/io/blk.c
     src/io/disk.c
     src/io/udc.c
@@ -380,6 +381,7 @@ add_subdirectory(lib/libimg4pq)
 # SecureROM
 set(SECUREROM_SOURCES
     src/boot.S
+    src/banner.c
     src/io/blk.c
     src/io/disk.c
     src/io/pcie.c
@@ -433,6 +435,7 @@ add_custom_command(
 # LowLevelBootloader (LLB)
 set(COMMON_BOOT_SOURCES
     src/boot.S
+    src/banner.c
     src/io/blk.c
     src/io/disk.c
     src/io/pcie.c

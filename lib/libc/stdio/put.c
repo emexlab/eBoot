@@ -23,6 +23,7 @@
 #include <stdio.h>
 
 static put_fn putc_fn = NULL;
+static put_fn putc2_fn = NULL;
 
 void putc(int c)
 {
@@ -34,6 +35,11 @@ void putc(int c)
     if(putc_fn != NULL)
     {
         putc_fn(c);
+    }
+
+    if(putc2_fn != NULL)
+    {
+        putc2_fn(c);
     }
 }
 
@@ -48,4 +54,9 @@ void puts(const char *s)
 void put_set(put_fn fn)
 {
     putc_fn = fn;
+}
+
+void put2_set(put_fn fn)
+{
+    putc2_fn = fn;
 }

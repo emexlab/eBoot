@@ -54,6 +54,7 @@
 #include <boot/boot_args_policy.h>
 #include <stdlib.h>
 #include <gui.h>
+#include <banner.h>
 
 #if __eBoot__ || __eBEC__
 
@@ -727,9 +728,9 @@ void eboot_main(struct e64_boot_info *info,
     bool success = gui_init_with_header(info);
     if(success)
     {
-        put_set(gui_putc);
+        put2_set(gui_putc);
     }
-    verbosef("%s (%s)\n", EBOOT_BUILD_TAG, EBOOT_BUILD_STYLE);
+    put_banner();
 
     elf_symtab_t symtab;
     elf_symtab_init(&symtab);
@@ -1043,11 +1044,11 @@ void llb_main(struct e64_boot_info *info,
     bool gui_is_up = gui_init();
     if(gui_is_up)
     {
-        put_set(gui_putc);
+        put2_set(gui_putc);
     }
 
     verbose_set(eboot_info->verbose);
-    verbosef(__target_label__ " (%s)\n", EBOOT_BUILD_TAG);
+    put_banner();
     verbosef("[" __target_label__ "] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
 
     /* for the eBoot stage */
@@ -1234,9 +1235,7 @@ void securerom_main(void)
 
     malloc_init((uintptr_t)__bss_end, (EMEX64_SRAM_END - STACK_SIZE) - (uintptr_t)__bss_end);
 
-    printf("%s\n", SECUREROM_BUILD_BANNER);
-    printf("%s\n", SECUREROM_BUILD_STYLE);
-    printf("%s\n", EBOOT_BUILD_TAG);
+    put_banner();
 
     /* finding ECID for crypto verification */
     img4_this_device.ecid = mmio_read64(EMEX64_CPUID_REG_ECID);
