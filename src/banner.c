@@ -35,15 +35,11 @@ EBOOT_BUILD_TAG "\n";
 /* ik we don't have something like fire bloom yet, but it looks fire x3 */
 "=======================================\n"
 "::\n"
-#if __eBoot__
-":: 🔥🌸 Microkernel " __libc_tlabel__ " for %s, Copyright 2026, emexLabs\n"
-#else
-":: " __libc_tlabel__ " for %s, Copyright 2026, emexLabs\n"
-#endif /* __eBoot__ */
+":: 🔥🌸 Microkernel %s for %s, Copyright 2026, emexLabs\n"
 "::\n"
-"::      Local boot, Board 0x02 (%s)/Rev 0x0\n"
+"::\tLocal boot, Board 0x02 (%s)/Rev 0x0\n"
 "::\n"
-"::      BUILD_TAG: " EBOOT_BUILD_TAG "\n"
+"::\tBUILD_TAG: " EBOOT_BUILD_TAG "\n"
 /*
  * later...
  *
@@ -51,7 +47,7 @@ EBOOT_BUILD_TAG "\n";
  * "::      UUID: "
  */
 "::\n"
-"::      BUILD_STYLE: RELEASE\n"
+"::\tBUILD_STYLE: RELEASE\n"
 "::\n"
 "=======================================\n";
 #endif /* __SecureROM__ */
@@ -61,6 +57,6 @@ void put_banner(void)
 #if __SecureROM__
     verbosef(banner);
 #else
-    verbosef(banner, platform_get_chipset_str(), platform_get_chipset_str());
+    verbosef(banner, put_tlabel_get(), platform_get_chipset_str(), platform_get_chipset_str());
 #endif /* __SecureROM__ */
 }

@@ -244,3 +244,8 @@ void put_tlabel_set(const char *tlabel)
 {
     __tlabel = tlabel;
 }
+
+const char *put_tlabel_get(void)
+{
+    return __tlabel;
+}

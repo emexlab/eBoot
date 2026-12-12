@@ -38,6 +38,7 @@ __libc_export void printf(const char *fmt, ...);
 __libc_export void verbosef(const char *fmt, ...);
 __libc_export void vprintf(const char *fmt, va_list ap);
 __libc_export void put_tlabel_set(const char *tlabel);
+__libc_export const char *put_tlabel_get(void);
 
 /* special non libc standard features */
 __libc_export void put_set(put_fn fn);
