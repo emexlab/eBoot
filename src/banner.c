@@ -41,7 +41,7 @@ const char *banner =
 ":: " __target_label__ " for e26500ap, Copyright 2026, emexLabs\n"
 #endif /* __eBoot__ */
 "::\n"
-"::      Local boot, Board 0x02 (e26500ap)/Rev 0xf\n"
+"::      Local boot, Board 0x02 (e26500ap)/Rev 0x0\n"
 "::\n"
 "::      BUILD_TAG: " EBOOT_BUILD_TAG "\n"
 /*
