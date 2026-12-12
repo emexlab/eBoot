@@ -29,4 +29,5 @@ struct img4_root img4_root_master = {
     .subject = img4_root_subject,
     .subject_size = sizeof(img4_root_subject),
 };
+
 #endif /* __eBootSource__ */

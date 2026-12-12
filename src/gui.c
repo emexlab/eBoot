@@ -287,17 +287,17 @@ bool gui_init_with_header(struct e64_boot_info *info)
 {
     if(info->fb_base == 0)
     {
-        printf("[" __target_label__ "] error: no frame buffer base was provided by SecureROM\n");
+        printf("[" __target_label__ ":GUI] error: no frame buffer base was provided by SecureROM\n");
         return false;
     }
     if(info->fb_format != 1)
     {
-        printf("[" __target_label__ "] error: framebuffer format is not the one expected\n");
+        printf("[" __target_label__ ":GUI] error: framebuffer format is not the one expected\n");
         return false;
     }
     if(info->fb_height < LINE_HEIGHT)
     {
-        printf("[" __target_label__ "] error: framebuffer is to small\n");
+        printf("[" __target_label__ ":GUI] error: framebuffer is to small\n");
         return false;
     }
 
@@ -358,12 +358,12 @@ bool gui_init(void)
 
     if(gui_fb == 0)
     {
-        printf("[" __target_label__ "] error: no frame buffer base was provided by SecureROM\n");
+        printf("[" __target_label__ ":GUI] error: no frame buffer base was provided by SecureROM\n");
         return false;
     }
     if(gui_height < LINE_HEIGHT)
     {
-        printf("[" __target_label__ "] error: framebuffer is to small\n");
+        printf("[" __target_label__ ":GUI] error: framebuffer is to small\n");
         return false;
     }
 

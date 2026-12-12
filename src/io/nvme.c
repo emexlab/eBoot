@@ -25,6 +25,7 @@
 #include <io/nvme.h>
 #include <stdio.h>
 #include <string.h>
+#include <config.h>
 
 #define NVME_DEPTH          16U
 #define DMA_ALIGN           8192U
@@ -221,7 +222,7 @@ static int start(const struct pcie_dev *ctrl)
         return fail(err);
     }
 
-    verbosef("[NVMe] controller at 00:%02x.%u, v%lu.%lu, %u queue entries\n", controller.dev, controller.fn, reg_read(NVME_REG_VS) >> 16, (reg_read(NVME_REG_VS) >> 8) & 0xff, depth);
+    verbosef("[" __target_label__ ":NVMeIO] controller at 00:%02x.%u, v%lu.%lu, %u queue entries\n", controller.dev, controller.fn, reg_read(NVME_REG_VS) >> 16, (reg_read(NVME_REG_VS) >> 8) & 0xff, depth);
 
     struct nvme_command cmd = { .opcode = NVME_ADM_CREATE_CQ, .prp1 = (uint64_t)io_cq, .cdw10 = ((depth - 1) << 16) | 1, .cdw11 = 1 };
     err = submit(&admin, &cmd);
@@ -391,7 +392,7 @@ int nvme_init(void)
     int err = start(ctrl);
     if(err)
     {
-        printf("[NVMe] initialization failed (%d)\n", err);
+        printf("[" __target_label__ ":NVMeIO] initialization failed (%d)\n", err);
         return 0;
     }
 

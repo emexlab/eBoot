@@ -23,6 +23,7 @@
 #include <fw.h>
 #include <interrupt.h>
 #include <stdio.h>
+#include <config.h>
 
 static const char *exception_str = NULL;
 static const char *exception_names[] = {
@@ -98,7 +99,7 @@ void panic(const char *why)
 
 void fw_hang(void)
 {
-    printf("[hang] ur computer has likely hung it self, you shall resurrect it\n");
+    printf("[" __target_label__ "] ur computer has likely hung it self, you shall resurrect it\n");
     for(;;)
     {
         fw_hlt();

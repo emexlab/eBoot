@@ -25,6 +25,7 @@
 #include <io/usbms.h>
 #include <stdio.h>
 #include <string.h>
+#include <config.h>
 
 #define CBW_SIGNATURE       0x43425355u     /* "USBC" */
 #define CSW_SIGNATURE       0x53425355u     /* "USBS" */
@@ -308,12 +309,12 @@ int usbms_probe(struct usb_device *dev)
     int err = command(d, inquiry, 6, 1, data_buf, 36);
     if(err)
     {
-        printf("[USBMS] port %d: INQUIRY failed (%s)\n", dev->port, blk_strerror(&d->blk, err));
+        printf("[" __target_label__ ":USBMSIO] port %d: INQUIRY failed (%s)\n", dev->port, blk_strerror(&d->blk, err));
         return -1;
     }
     if((data_buf[0] & 0x1F) != 0x00)
     {
-        printf("[USBMS] port %d: not a block device (type %u)\n", dev->port, data_buf[0] & 0x1F);
+        printf("[:USBMSIO] port %d: not a block device (type %u)\n", dev->port, data_buf[0] & 0x1F);
         return -1;
     }
     copy_trimmed(d->vendor, data_buf + 8, 8);
@@ -325,7 +326,7 @@ int usbms_probe(struct usb_device *dev)
     }
     if(err)
     {
-        printf("[USBMS] port %d: unit not ready (%s)\n", dev->port, blk_strerror(&d->blk, err));
+        printf("[" __target_label__ ":USBMSIO] port %d: unit not ready (%s)\n", dev->port, blk_strerror(&d->blk, err));
         return -1;
     }
 
@@ -333,7 +334,7 @@ int usbms_probe(struct usb_device *dev)
     err = command(d, cap10, 10, 1, data_buf, 8);
     if(err)
     {
-        printf("[USBMS] port %d: READ CAPACITY failed (%s)\n", dev->port, blk_strerror(&d->blk, err));
+        printf("[" __target_label__ ":USBMSIO] port %d: READ CAPACITY failed (%s)\n", dev->port, blk_strerror(&d->blk, err));
         return -1;
     }
     d->blocks = (uint64_t)be32(data_buf) + 1;
@@ -345,7 +346,7 @@ int usbms_probe(struct usb_device *dev)
         err = command(d, cap16, 16, 1, data_buf, 32);
         if(err)
         {
-            printf("[USBMS] port %d: READ CAPACITY(16) failed (%s)\n", dev->port, blk_strerror(&d->blk, err));
+            printf("[" __target_label__ ":USBMSIO] port %d: READ CAPACITY(16) failed (%s)\n", dev->port, blk_strerror(&d->blk, err));
             return -1;
         }
         d->blocks = (((uint64_t)be32(data_buf) << 32) | be32(data_buf + 4)) + 1;
@@ -356,13 +357,13 @@ int usbms_probe(struct usb_device *dev)
     int readonly = command(d, mode_sense, 6, 1, data_buf, 4) == 0 && (data_buf[2] & 0x80);
 
     char name[8] = { 'u', 's', 'b', (char)('0' + disk_count), 0 };
-    printf("[USBMS] %s (port %d): %s %s, ", name, dev->port, d->vendor, d->product);
+    printf("[:USBMSIO] %s (port %d): %s %s, ", name, dev->port, d->vendor, d->product);
     fw_put_size(d->blocks * d->block_size);
     printf("%s%s\n", max_lun ? ", LUN 0 only" : "", readonly ? ", write protected" : "");
 
     if(d->block_size != BLK_SECTOR_SIZE)
     {
-        printf("[USBMS] %s: %u byte blocks are not supported\n", name, d->block_size);
+        printf("[" __target_label__ ":USBMSIO] %s: %u byte blocks are not supported\n", name, d->block_size);
         return -1;
     }
 
