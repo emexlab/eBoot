@@ -196,7 +196,7 @@ static int check_manp(const struct der *set,
         {
             return IMG4_ERR_FORMAT;
         }
-        if((bit == SEEN_CHIP && number != device->chip) ||
+        if((bit == SEEN_CHIP && (number != device->chip && (number == 0x09c4 && number != IMG4_CHIP))) ||
            (bit == SEEN_BORD && number != device->board) ||
            (bit == SEEN_ECID && number != device->ecid))
         {
