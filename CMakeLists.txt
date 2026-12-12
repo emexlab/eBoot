@@ -71,13 +71,21 @@ function(img4_pack_elf NAME TYPE DESCRIPTION)
     set(BIN  "${BIN_DIR}/${NAME}.bin")
     set(IM4P "${IM4P_DIR}/${NAME}.im4p")
 
+    if(ARGC GREATER 3)
+        set(ELF_INPUT "${ARGV3}")
+        set(ELF_DEPENDS "${ARGV3}")
+    else()
+        set(ELF_INPUT "$<TARGET_FILE:${NAME}.elf>")
+        set(ELF_DEPENDS ${NAME}.elf)
+    endif()
+
     add_custom_command(
         OUTPUT "${BIN}"
         COMMAND "${EMEX64_OBJCOPY}"
                 -O binary
-                "$<TARGET_FILE:${NAME}.elf>"
+                "${ELF_INPUT}"
                 "${BIN}"
-        DEPENDS ${NAME}.elf
+        DEPENDS ${ELF_DEPENDS}
         COMMENT "Creating ${BIN}"
         VERBATIM
     )
@@ -483,24 +491,21 @@ target_link_libraries(llb.elf PRIVATE
 
 img4_pack_elf(llb illb "LLB")
 
-# eBSS
-add_executable(ebss.elf ${COMMON_BOOT_SOURCES})
-add_dependencies(ebss.elf version_header)
-set_target_properties(ebss.elf PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
-    LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/ld/llb.ld"
-)
-target_include_directories(ebss.elf PRIVATE ${COMMON_INCLUDE_DIRS})
-target_compile_definitions(ebss.elf PRIVATE __eBSS__ ${STYLE_DEFINES})
-target_compile_options(ebss.elf PRIVATE ${EMEX64_PIE_CFLAGS})
-target_link_options(ebss.elf PRIVATE -pie -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/llb.ld")
-target_link_libraries(ebss.elf PRIVATE
-    libimg4pq
-    eBoot::libc
-    "${EMEX64_RT_LIB}"
+add_custom_command(
+    OUTPUT "${ELF_DIR}/ebss.elf"
+    COMMAND "${CMAKE_COMMAND}" -E copy
+            "$<TARGET_FILE:llb.elf>"
+            "${ELF_DIR}/ebss.elf"
+    DEPENDS llb.elf
+    COMMENT "Creating eBSS from unified LLB payload"
+    VERBATIM
 )
 
-img4_pack_elf(ebss ebss "eBSS")
+add_custom_target(ebss.elf
+    DEPENDS "${ELF_DIR}/ebss.elf"
+)
+
+img4_pack_elf(ebss ebss "eBSS" "${ELF_DIR}/ebss.elf")
 
 # eBoot
 add_executable(eboot.elf ${COMMON_BOOT_SOURCES} src/loader/elfreloc.c src/loader/loader.c src/nvram.c)
@@ -710,7 +715,6 @@ if(EBOOT_FIREBLOOM)
     foreach(TARGET IN ITEMS
         securerom.elf
         llb.elf
-        ebss.elf
         eboot.elf
         ebec.elf
     )
