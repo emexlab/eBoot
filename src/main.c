@@ -1056,6 +1056,13 @@ void llb_main(struct e64_boot_info *info,
 
     /* for the eBoot stage */
     struct img4_image eboot_image;
+    const char *eboot_name =
+#if __LLB__
+    "eBoot"
+#elif __eBSS__
+    "eBEC"
+#endif /* __LLB__ */
+    ;
 
     uint64_t heap_end = fw_ram_end();
     if(gui_fb > dram_base && gui_fb < heap_end)
@@ -1090,8 +1097,6 @@ void llb_main(struct e64_boot_info *info,
         goto fail;
     }
 
-    verbosef("[" __target_label__ "] jumping to eBoot entry\n");
-
 #elif __eBSS__
     verbosef("[" __target_label__ "] going back into download mode\n");
 
@@ -1119,13 +1124,14 @@ void llb_main(struct e64_boot_info *info,
             continue;
         }
 
-        verbosef("[" __target_label__ "] loaded eBEC (codesignature valid) at %p - %p\n", dfu_buf, (void *)((uint8_t *)dfu_buf + dfu_size));
+        verbosef("[" __target_label__ "] loaded eBEC (codesignature valid) at %p - %p\n", dfu_buf, (void *)((uint8_t *)dfu_buf + eboot_image.size));
 
         break;
     }
 #endif /* __LLB__ */
 
     /* relocating eBoot to DRAM base */
+    verbosef("[" __target_label__ "] moving %s to %p - %p\n", eboot_name, dram_base, (void *)((uint8_t *)dram_base + eboot_image.size));
     memmove((void *)dram_base, eboot_image.data, eboot_image.size);
 
     /* repopulate the boot info */
@@ -1144,7 +1150,7 @@ void llb_main(struct e64_boot_info *info,
         info->gpu_regs = display_bar;
     }
 
-    verbosef("[" __target_label__ "] jumping to 0x%lx\n", dram_base);
+    verbosef("[" __target_label__ "] jumping to %s entry (0x%lx)\n", eboot_name, dram_base);
 
     /* boot's into next stage hopefully */
     fw_jump(dram_base, info, eboot_info);
@@ -1224,7 +1230,7 @@ void securerom_boot_into_next_stage(struct img4_image *next_image,
         }
     }
 
-    printf("[" __target_label__ "] jumping to 0x%lx\n", exec_start);
+    printf("[" __target_label__ "] jumping to eBSS entry (0x%lx)\n", exec_start);
     fw_jump(exec_start, &boot_info, &eboot_info);
 }
 
