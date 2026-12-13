@@ -85,12 +85,12 @@ fault:
 }
 
 static bool __syscfg_probed = false;
-static void __syscfg_init(void)
+static bool __syscfg_init(void)
 {
     /* check if test was done already */
     if(__syscfg_probed)
     {
-        return;
+        return __syscfg_exists;
     }
 
     /* arming existance */
@@ -111,6 +111,8 @@ static void __syscfg_init(void)
     {
         interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, old_handler);
     }
+
+    return __syscfg_exists;
 }
 
 /*
@@ -123,24 +125,18 @@ uint64_t syscfg_get_mapping_version(void)
     {
         return mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_MVER);
     }
-    else
-    {
-        /* before syscfg there was no syscfg imagine OWO */
-        return 0;
-    }
+
+    /* before syscfg there was no syscfg imagine OWO */
+    return 0;
 }
 
 uint64_t syscfg_get_ecid(void)
 {
-    __syscfg_init();
-    if(!__syscfg_exists)
-    {
-        return mmio_read64(EMEX64_CPUID_REG_ECID);
-    }
-    else
+    if(__syscfg_init())
     {
         return mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_ECID);
     }
+    return mmio_read64(EMEX64_CPUID_REG_ECID);
 }
 
 uint16_t syscfg_get_cpid(void)
@@ -151,54 +147,56 @@ uint16_t syscfg_get_cpid(void)
      * it shall be 0x2500 as of this day
      * writing the comment here. =3
      */
-    __syscfg_init();
-    if(!__syscfg_exists)
-    {
-        return (uint16_t)(mmio_read64(EMEX64_CPUID_REG_MODEL) & 0xFFFFULL);
-    }
-    else
+    if(__syscfg_init())
     {
         return (uint16_t)(mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_CPID) & 0xFFFFULL);
     }
+    return (uint16_t)(mmio_read64(EMEX64_CPUID_REG_MODEL) & 0xFFFFULL);
 }
 
 uint32_t syscfg_get_bdid(void)
 {
-    __syscfg_init();
-    if(!__syscfg_exists)
-    {
-        return 0x0;
-    }
-    else
+    if(__syscfg_init())
     {
         return (uint16_t)(mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_BDID) & 0xFFFFULL);
     }
+    return 0x0;
 }
 
-uint64_t syscfg_get_cpro(void)
+SCChipProductionType syscfg_get_cpro(void)
 {
-    __syscfg_init();
-    if(!__syscfg_exists)
-    {
-        return kSCChipProductionTypeProduction;
-    }
-    else
+    if(__syscfg_init())
     {
         return (SCChipProductionType)mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_CPRO);
     }
+    return kSCChipProductionTypeProduction;
 }
 
-uint64_t syscfg_get_csec(void)
+SCChipSecurityEnforcement syscfg_get_csec(void)
 {
-    __syscfg_init();
-    if(!__syscfg_exists)
-    {
-        return (kSCChipSecurityEnforcementCodeSignature | kSCChipSecurityEnforcementNonce);
-    }
-    else
+    if(__syscfg_init())
     {
         return (SCChipSecurityEnforcement)mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_CSEC);
     }
+    return (kSCChipSecurityEnforcementCodeSignature | kSCChipSecurityEnforcementNonce);
+}
+
+uint64_t syscfg_get_cepo(void)
+{
+    if(__syscfg_init())
+    {
+        return mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_CEPO);
+    }
+    return 0x0;
+}
+
+uint64_t syscfg_get_cprv(void)
+{
+    if(__syscfg_init())
+    {
+        return mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_CPRV);
+    }
+    return 0x0;
 }
 
 /* im lazy, dont wanna write vnsprintf type of shit... */

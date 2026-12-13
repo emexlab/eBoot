@@ -42,6 +42,8 @@ uint16_t syscfg_get_cpid(void);
 uint32_t syscfg_get_bdid(void);
 SCChipProductionType syscfg_get_cpro(void);
 SCChipSecurityEnforcement syscfg_get_csec(void);
+uint64_t syscfg_get_cepo(void);
+uint64_t syscfg_get_cprv(void);
 
 const char *syscfg_get_chipset_str(void);
 
