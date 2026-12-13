@@ -110,6 +110,16 @@ void interrupt_unregister_handler(uint64_t irq)
     handlers[irq] = NULL;
 }
 
+interrupt_handler_t interrupt_get_handler(uint64_t irq)
+{
+    if(irq >= EMEX64_IC_IRQS || !ivec[irq])
+    {
+        return NULL;
+    }
+
+    return handlers[irq];
+}
+
 void interrupt_unregister_all(void)
 {
     for(uint64_t irq = 0; irq < EMEX64_IC_IRQS; irq++)

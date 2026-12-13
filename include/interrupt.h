@@ -55,6 +55,7 @@ typedef void (*interrupt_handler_t)(struct fw_frame *frame);
 void interrupt_init(void);
 void interrupt_register_handler(uint64_t irq, interrupt_handler_t handler);
 void interrupt_unregister_handler(uint64_t irq);
+interrupt_handler_t interrupt_get_handler(uint64_t irq);
 void interrupt_unregister_all(void);
 
 void exception_handler(struct fw_frame *frame);

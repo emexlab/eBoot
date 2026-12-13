@@ -25,8 +25,12 @@
 
 #include <stdint.h>
 
+/* the shit before syscfg was a thing */
 uint64_t platform_get_ecid(void);
 uint16_t platform_get_cpid(void);
 const char *platform_get_chipset_str(void);
+
+/* system configuration */
+uint64_t platform_syscfg_get_mapping_version(void);
 
 #endif /* EBOOT_PLATFORM_H */
