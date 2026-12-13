@@ -20,17 +20,15 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_PLATFORM_H
-#define EBOOT_PLATFORM_H
+#ifndef EBOOT_SYSCFG_H
+#define EBOOT_SYSCFG_H
 
 #include <stdint.h>
 
-/* the shit before syscfg was a thing */
-uint64_t platform_get_ecid(void);
-uint16_t platform_get_cpid(void);
-const char *platform_get_chipset_str(void);
+/* read-only configuration */
+uint64_t syscfg_get_mapping_version(void);
+uint64_t syscfg_get_ecid(void);
+uint16_t syscfg_get_cpid(void);
+const char *syscfg_get_chipset_str(void);
 
-/* system configuration */
-uint64_t platform_syscfg_get_mapping_version(void);
-
-#endif /* EBOOT_PLATFORM_H */
+#endif /* EBOOT_SYSCFG_H */

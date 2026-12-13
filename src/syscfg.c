@@ -27,7 +27,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <interrupt.h>
-#include "platform.h"
+#include <syscfg.h>
 
 /* RCFG (Read-Only Configuration (OTP)) */
 #define EMEX64_SYSCFG_RCFG_REG_MVER         0x00
@@ -53,22 +53,22 @@
 #define EMEX64_SYSCFG_WCFG_REG_DCLR         0x70
 #define EMEX64_SYSCFG_WCFG_REG_CSRL         0x78
 
-#define PLATFORM_CHIPSET_STR_LEN    10u
+#define SYSCFG_CHIPSET_STR_LEN    10u
 
 /*
  * the shit that makes sure new SecureROM/eBoot
  * can run on old hardware.
  */
 static volatile uintptr_t __probe_recover_pc = 0;
-static void __platform_syscfg_existance_exception_handler(struct fw_frame *frame)
+static void __syscfg_existance_exception_handler(struct fw_frame *frame)
 {
     frame->pc = __probe_recover_pc;
     __probe_recover_pc = 0;
     fw_cr_write(FW_CR_CREXC, 0);
 }
 
-static bool __platform_syscfg_exists = false;
-static bool __platform_probe_syscfg(void)
+static bool __syscfg_exists = false;
+static bool __syscfg_probe_syscfg(void)
 {
     /* the recovery fishhook =3 */
     __probe_recover_pc = (uintptr_t)&&fault;
@@ -84,26 +84,26 @@ fault:
     return false;
 }
 
-static bool __platform_syscfg_probed = false;
-static void __platform_syscfg_init(void)
+static bool __syscfg_probed = false;
+static void __syscfg_init(void)
 {
     /* check if test was done already */
-    if(__platform_syscfg_probed)
+    if(__syscfg_probed)
     {
         return;
     }
 
     /* arming existance */
-    __platform_syscfg_probed = true;
+    __syscfg_probed = true;
 
     /* swapping handler */
     interrupt_handler_t old_handler = interrupt_get_handler(EMEX64_IC_IRQ_EXCEPTION);
     interrupt_unregister_handler(EMEX64_IC_IRQ_EXCEPTION);
-    interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, __platform_syscfg_existance_exception_handler);
+    interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, __syscfg_existance_exception_handler);
 
     /* probing existance of mapping */
-    __platform_syscfg_exists = __platform_probe_syscfg();
-    printf("[%T] __platform_syscfg_exists = %d\n", __platform_syscfg_exists);
+    __syscfg_exists = __syscfg_probe_syscfg();
+    printf("[%T:SysCfg] __syscfg_exists: %d\n", __syscfg_exists);
 
     /* reswapping */
     interrupt_unregister_handler(EMEX64_IC_IRQ_EXCEPTION);
@@ -116,10 +116,24 @@ static void __platform_syscfg_init(void)
 /*
  * the API.
  */
-uint64_t platform_get_ecid(void)
+uint64_t syscfg_get_mapping_version(void)
 {
-    __platform_syscfg_init();
-    if(!__platform_syscfg_exists)
+    __syscfg_init();
+    if(!__syscfg_exists)
+    {
+        return mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_MVER);
+    }
+    else
+    {
+        /* before syscfg there was no syscfg imagine OWO */
+        return 0;
+    }
+}
+
+uint64_t syscfg_get_ecid(void)
+{
+    __syscfg_init();
+    if(!__syscfg_exists)
     {
         return mmio_read64(EMEX64_CPUID_REG_ECID);
     }
@@ -129,7 +143,7 @@ uint64_t platform_get_ecid(void)
     }
 }
 
-uint16_t platform_get_cpid(void)
+uint16_t syscfg_get_cpid(void)
 {
     /*
      * prior it defaulted to 0x2400
@@ -141,11 +155,11 @@ uint16_t platform_get_cpid(void)
 }
 
 /* im lazy, dont wanna write vnsprintf type of shit... */
-static char *platform_format_chipset_str(char *buf,
+static char *__syscfg_format_chipset_str(char *buf,
                                          size_t size,
                                          uint16_t cpid)
 {
-    if(buf == NULL || size < PLATFORM_CHIPSET_STR_LEN)
+    if(buf == NULL || size < SYSCFG_CHIPSET_STR_LEN)
     {
         return NULL;
     }
@@ -180,9 +194,9 @@ static char *platform_format_chipset_str(char *buf,
     return buf;
 }
 
-static char chipset_buf[PLATFORM_CHIPSET_STR_LEN];
+static char chipset_buf[SYSCFG_CHIPSET_STR_LEN];
 static char *chipset_str = NULL;
-const char *platform_get_chipset_str(void)
+const char *syscfg_get_chipset_str(void)
 {
     if(chipset_str != NULL)
     {
@@ -190,14 +204,8 @@ const char *platform_get_chipset_str(void)
     }
 
     /* format is e64<cpid>ap */
-    uint16_t cpid = platform_get_cpid();
+    uint16_t cpid = syscfg_get_cpid();
 
-    chipset_str = platform_format_chipset_str(chipset_buf, sizeof(chipset_buf), cpid);
+    chipset_str = __syscfg_format_chipset_str(chipset_buf, sizeof(chipset_buf), cpid);
     return chipset_str;
-}
-
-uint64_t platform_syscfg_get_mapping_version(void)
-{
-    __platform_syscfg_init();
-    return mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_MVER);
 }

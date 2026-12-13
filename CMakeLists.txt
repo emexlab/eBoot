@@ -297,7 +297,7 @@ set(FIRMWARE_VERSION_INPUTS
     src/main.c
     src/nvram.c
     src/loader/elfreloc.c
-    src/platform.c
+    src/syscfg.c
     ld/securerom.ld
     ld/eboot.ld
     ${PROJECT_HEADERS}
@@ -409,7 +409,7 @@ set(SECUREROM_SOURCES
     src/nvram.c
     src/loader/root.c
     src/loader/loader.c
-    src/platform.c
+    src/syscfg.c
     "${IMG4_ROOT_HEADER}"
 )
 
@@ -469,7 +469,7 @@ set(COMMON_BOOT_SOURCES
     src/loader/root.c
     src/loader/loader.c
     src/loader/elfreloc.c
-    src/platform.c
+    src/syscfg.c
     "${IMG4_ROOT_HEADER}"
 )
 

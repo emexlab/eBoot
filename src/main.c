@@ -55,7 +55,7 @@
 #include <stdlib.h>
 #include <gui.h>
 #include <banner.h>
-#include <platform.h>
+#include <syscfg.h>
 #include <dram.h>
 
 const char *tlabel_table[kEBootStageCount] = {
@@ -794,8 +794,8 @@ void eboot_main(struct e64_boot_info *info,
     put_tlabel_set(tlabel_table[eboot_info->stage]);
 
     /* finding ECID for crypto verification */
-    img4_this_device.chip = platform_get_cpid();
-    img4_this_device.ecid = platform_get_ecid();
+    img4_this_device.chip = syscfg_get_cpid();
+    img4_this_device.ecid = syscfg_get_ecid();
     if(img4_this_device.ecid == 0)
     {
         printf("[%T] ECID is null which is illegal\n");
@@ -1156,8 +1156,8 @@ void securerom_main(void)
     put_banner();
 
     /* finding ECID for crypto verification */
-    img4_this_device.chip = platform_get_cpid();
-    img4_this_device.ecid = platform_get_ecid();
+    img4_this_device.chip = syscfg_get_cpid();
+    img4_this_device.ecid = syscfg_get_ecid();
     if(img4_this_device.ecid == 0)
     {
         printf("[%T] ECID is null which is illegal\n");

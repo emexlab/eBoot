@@ -24,7 +24,7 @@
 #include <stdio.h>
 #include <config.h>
 #include <build_version.h>
-#include <platform.h>
+#include <syscfg.h>
 
 #if __SecureROM__
 #define BANNER_FMT \
@@ -109,7 +109,7 @@ void put_banner(EBootStage stage)
 #else
     char uuid[37];
     get_binary_uuid(uuid);
-    const char *chipset = platform_get_chipset_str();
+    const char *chipset = syscfg_get_chipset_str();
     const char *bootstr = (stage == kEBootStageEBSS || stage == kEBootStageEBEC) ? "Remote" : "Local";
     verbosef(BANNER_FMT, put_tlabel_get(), chipset, bootstr, chipset, uuid);
 #endif /* __SecureROM__ */
