@@ -27,9 +27,7 @@
 #include <gui.h>
 #include <logo.h>
 
-extern uint64_t gui_fb;
-extern uint16_t gui_width;
-extern uint16_t gui_height;
+uint64_t gui_fb;
 extern uint64_t display_bar;
 
 extern unsigned char iso_font[256 * 16];
@@ -305,8 +303,6 @@ bool gui_init_with_header(struct e64_boot_info *info)
      * (to be deprecated).
      */
     gui_fb = info->fb_base;
-    gui_width = (uint16_t)info->fb_width;
-    gui_height = (uint16_t)info->fb_height;
     display_bar = info->gpu_regs;
 
     /* preparing GUI */
@@ -360,7 +356,7 @@ bool gui_init(void)
         printf("[%T:GUI] error: no frame buffer base was provided by SecureROM\n");
         return false;
     }
-    if(gui_height < LINE_HEIGHT)
+    if(gui.height < LINE_HEIGHT)
     {
         printf("[%T:GUI] error: framebuffer is to small\n");
         return false;
@@ -368,9 +364,6 @@ bool gui_init(void)
 
     /* preparing GUI */
     gui.fb = (volatile uint8_t *)gui_fb;
-    gui.width = gui_width;
-    gui.height = gui_height;
-    gui.stride = gui_width;
     gui.gpu = display_bar;
     gui.column = 0;
     gui.line = 0;

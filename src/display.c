@@ -27,6 +27,7 @@
 #include <display.h>
 #include <build_version.h>
 #include <string.h>
+#include <gui.h>
 
 static uint64_t __display_cfg = 0;
 static uint64_t display_get_cfg(void)
@@ -122,8 +123,9 @@ int display_init(void)
     mmio_write64(bar + GPU_SCAN_CTRL, 1);
 
     gui_fb = fb;
-    gui_width = (uint16_t)width;
-    gui_height = (uint16_t)height;
+    gui.width = (uint16_t)width;
+    gui.height = (uint16_t)height;
+    gui.stride = (uint16_t)width;
     return 1;
 }
 

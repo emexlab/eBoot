@@ -927,9 +927,9 @@ void eboot_main(struct e64_boot_info *info,
         {
             info->screen_y = (uint64_t)(gui.line + (gui.column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
             info->fb_base = gui_fb;
-            info->fb_width = gui_width;
-            info->fb_height = gui_height;
-            info->fb_stride = gui_width;
+            info->fb_width = gui.width;
+            info->fb_height = gui.height;
+            info->fb_stride = gui.width;
             info->fb_format = 1;
             info->gpu_regs = display_bar;
         }

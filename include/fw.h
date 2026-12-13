@@ -28,6 +28,7 @@
 #include <stddef.h>
 #include <stdarg.h>
 #include <export.h>
+#include <gui.h>
 
 #define BOOTROM_VERSION_MAJOR   1
 #define BOOTROM_VERSION_MINOR   5
@@ -61,13 +62,11 @@
 #define EMEX64_PCIE_MMIO_BASE   (EMEX64_MMIO_BASE + 0x0000000200000000)
 #define EMEX64_PCIE_MMIO_SIZE   0x0000000100000000
 
-extern uint64_t gui_fb;
-extern uint16_t gui_width, gui_height;
 extern uint64_t display_bar;
 
 static inline uint64_t fw_ram_end(void)
 {
-    return gui_fb ? gui_fb : *(volatile uint64_t *)EMEX64_MC_REG_SIZE;
+    return (uint64_t)gui.fb ? (uint64_t)gui.fb : *(volatile uint64_t *)EMEX64_MC_REG_SIZE;
 }
 
 #define EMEX64_TIMER            (EMEX64_MMIO_BASE + EMEX64_PAGE_SIZE * 2)
