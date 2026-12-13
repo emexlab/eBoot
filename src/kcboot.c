@@ -60,54 +60,23 @@ void kernelcache_boot(const struct img4_image *kernel_img4,
 {
     verbosef("[%T] booting into kernelcache\n");
 
-    /* arena for the kernel */
-    size_t arena_cap = malloc_max_aligned(EMEX64_PAGE_SIZE);
-    void *kernel_arena = memalign(EMEX64_PAGE_SIZE, arena_cap);
-    if(kernel_arena == NULL)
-    {
-        printf("[%T] out of memory for kernelcache\n");
-        return;
-    }
-
-    uint64_t kernel_load_start = (uint64_t)(uintptr_t)kernel_arena;
-    uint64_t kernel_cursor = kernel_load_start;
-    uint64_t kernel_limit = kernel_load_start + arena_cap;
-
     /* relocation */
     elf_image_t kernel_elf;
     const char *missing_sym = 0;
-    const char *reloc_err = elfreloc_load_ex(kernel_img4->data, kernel_img4->size, &kernel_cursor, kernel_limit, symtab, &kernel_elf, &missing_sym);
+    const char *reloc_err = elfreloc_load_ex(kernel_img4->data, kernel_img4->size, symtab, &kernel_elf, &missing_sym);
     if(reloc_err != NULL)
     {
-        free(kernel_arena);
         printf("[%T] kernelcache relocation failed: %s (%s)\n", reloc_err, missing_sym ? missing_sym : "none");
         return;
     }
     verbosef("[%T] kernelcache relocated\n");
 
     /* validating kernelcache memory layout */
-    if(kernel_elf.span == 0 || kernel_elf.base < kernel_load_start ||
-       kernel_elf.base >= kernel_limit || kernel_elf.span > kernel_limit - kernel_elf.base ||
-       kernel_elf.entry < kernel_elf.base || kernel_elf.entry - kernel_elf.base >= kernel_elf.span)
+    if(kernel_elf.span == 0 || kernel_elf.entry < kernel_elf.base ||
+       kernel_elf.entry - kernel_elf.base >= kernel_elf.span)
     {
-        free(kernel_arena);
+        free((void*)kernel_elf.base);
         printf("[%T] invalid kernelcache memory layout\n");
-        return;
-    }
-
-    /* reallocating kernelcache arena */
-    size_t used = (size_t)(kernel_cursor - kernel_load_start);
-    void *ptr = realloc(kernel_arena, used > 0 ? used : EMEX64_PAGE_SIZE);
-    if(ptr == NULL)
-    {
-        free(kernel_arena);
-        printf("[%T] failed to reallocate kernelcache arena\n");
-        return;
-    }
-    if(ptr != kernel_arena)
-    {
-        free(ptr);
-        printf("[%T] kernelcache arena relocated unexpectedly\n");
         return;
     }
 

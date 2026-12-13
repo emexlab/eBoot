@@ -20,8 +20,10 @@
  * See LICENSE for the full license terms.
  */
 
+#include <fw.h>
 #include <loader/elfreloc.h>
 #include <string.h>
+#include <stdlib.h>
 
 #define EI_NIDENT               16
 #define EI_CLASS                4
@@ -537,17 +539,16 @@ static const char *resolve_entry_vaddr(const Elf64_Ehdr *ehdr,
 
 const char *elfreloc_load_ex(const uint8_t *elf,
                              size_t size,
-                             uint64_t *cursor,
-                             uint64_t limit,
                              const elf_symtab_t *imports,
                              elf_image_t *image_out,
                              const char **missing_sym_out)
 {
+    /* validate da untrusted data =3 */
     if(missing_sym_out != 0)
     {
         *missing_sym_out = 0;
     }
-    if(elf == 0 || cursor == 0 || size < sizeof(Elf64_Ehdr))
+    if(elf == 0 || size < sizeof(Elf64_Ehdr))
     {
         return "is truncated";
     }
@@ -579,6 +580,12 @@ const char *elfreloc_load_ex(const uint8_t *elf,
         return "has invalid program headers";
     }
 
+    /*
+     * calculating how large shit's gonna be..
+     * (kinda like in DYLD) the counting I did
+     * when writing KXLD, first seeing how much
+     * memory I need.
+     */
     const uint8_t *phdrs = elf + ehdr->e_phoff;
     uint64_t min_vaddr = UINT64_MAX;
     uint64_t max_vaddr = 0;
@@ -629,47 +636,30 @@ const char *elfreloc_load_ex(const uint8_t *elf,
         return entry_err;
     }
 
+    /* how much memory we need */
     uint64_t span = max_vaddr - min_vaddr;
+
+    /* need some start memory */
+    uintptr_t cursor_ptr = (uintptr_t)memalign(EMEX64_PAGE_SIZE, span);
+    if(cursor_ptr == 0)
+    {
+        return "out of memory";
+    }
+    uintptr_t *cursor = &cursor_ptr;
+
     uint64_t base = align_up(*cursor, max_align);
     if(ehdr->e_type == ET_EXEC)
     {
-        for(uint16_t i = 0; i < ehdr->e_phnum; i++)
-        {
-            Elf64_Phdr phdr;
-            memcpy(&phdr, phdrs + (size_t)i * ehdr->e_phentsize, sizeof(phdr));
-            const Elf64_Phdr *ph = &phdr;
-
-            if(ph->p_type != PT_LOAD)
-            {
-                continue;
-            }
-
-            uint64_t offset = ph->p_vaddr - min_vaddr;
-
-            if(ph->p_paddr < base ||
-               ph->p_paddr - base != offset)
-            {
-                return "ET_EXEC physical load address mismatch";
-            }
-        }
+        /* nono, cause those are not safe */
+        return "ET_EXEC is unsupported, kernel must be ET_DYN.";
     }
-    if(*cursor > UINT64_MAX - (max_align - 1))
+
+    if(ehdr->e_type != ET_DYN)
     {
-        return "does not fit in available memory";
-    }
-    if(base > limit || span > limit - base ||
-       base + span > UINT64_MAX - 0x1FFFULL)
-    {
-        return "does not fit in available memory";
+        return "unexpected type ELF binary type.";
     }
 
-    uint64_t src_base = (uint64_t)(uintptr_t)elf;
-    if(size > UINT64_MAX - src_base ||
-       (base < src_base + size && src_base < base + span))
-    {
-        return "overlaps its input ELF";
-    }
-
+    /* now relocation can start */
     uint8_t *dst_base = (uint8_t *)base;
     for(uint64_t i = 0; i < span; i++)
     {
