@@ -45,6 +45,9 @@ SCChipSecurityEnforcement syscfg_get_csec(void);
 uint64_t syscfg_get_cepo(void);
 uint64_t syscfg_get_cprv(void);
 
+/* write configuration */
+void syscfg_lock(void);
+
 const char *syscfg_get_chipset_str(void);
 
 #endif /* EBOOT_SYSCFG_H */

@@ -198,6 +198,14 @@ uint64_t syscfg_get_cprv(void)
     return 0x0;
 }
 
+void syscfg_lock(void)
+{
+    if(__syscfg_init())
+    {
+        return mmio_write64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_WCFG_REG_LOCK + EMEX64_PAGE_SIZE, 0x1);
+    }
+}
+
 /* im lazy, dont wanna write vnsprintf type of shit... */
 static char *__syscfg_format_chipset_str(char *buf,
                                          size_t size,
