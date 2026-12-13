@@ -797,6 +797,7 @@ void eboot_main(struct e64_boot_info *info,
     img4_this_device.chip = syscfg_get_cpid();
     img4_this_device.ecid = syscfg_get_ecid();
     img4_this_device.board = syscfg_get_bdid();
+    img4_this_device.epoch = syscfg_get_cepo();
     if(img4_this_device.ecid == 0)
     {
         printf("[%T] ECID is null which is illegal\n");
@@ -1160,6 +1161,7 @@ void securerom_main(void)
     img4_this_device.chip = syscfg_get_cpid();
     img4_this_device.ecid = syscfg_get_ecid();
     img4_this_device.board = syscfg_get_bdid();
+    img4_this_device.epoch = syscfg_get_cepo();
     if(img4_this_device.ecid == 0)
     {
         printf("[%T] ECID is null which is illegal\n");
