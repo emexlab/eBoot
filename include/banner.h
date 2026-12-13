@@ -23,6 +23,13 @@
 #ifndef EBOOT_BANNER_H
 #define EBOOT_BANNER_H
 
+#include <boot/header.h>
+#include <config.h>
+
+#if __SecureROM__
 void put_banner(void);
+#else
+void put_banner(EBootStage stage);
+#endif /* __SecureROM__ */
 
 #endif /* EBOOT_BANNER_H */

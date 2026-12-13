@@ -826,7 +826,7 @@ void eboot_main(struct e64_boot_info *info,
         }
 
         verbose_set(eboot_info->verbose);
-        put_banner();
+        put_banner(eboot_info->stage);
         verbosef("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
 
         uint64_t heap_end = fw_ram_end();
@@ -945,7 +945,7 @@ void eboot_main(struct e64_boot_info *info,
         {
             put2_set(gui_putc);
         }
-        put_banner();
+        put_banner(eboot_info->stage);
 
         elf_symtab_t symtab;
         elf_symtab_init(&symtab);
