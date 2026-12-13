@@ -29,6 +29,7 @@
 uint64_t syscfg_get_mapping_version(void);
 uint64_t syscfg_get_ecid(void);
 uint16_t syscfg_get_cpid(void);
+uint32_t syscfg_get_bdid(void);
 const char *syscfg_get_chipset_str(void);
 
 #endif /* EBOOT_SYSCFG_H */

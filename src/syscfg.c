@@ -151,6 +151,7 @@ uint16_t syscfg_get_cpid(void)
      * it shall be 0x2500 as of this day
      * writing the comment here. =3
      */
+    __syscfg_init();
     if(!__syscfg_exists)
     {
         return (uint16_t)(mmio_read64(EMEX64_CPUID_REG_MODEL) & 0xFFFFULL);
@@ -215,4 +216,17 @@ const char *syscfg_get_chipset_str(void)
 
     chipset_str = __syscfg_format_chipset_str(chipset_buf, sizeof(chipset_buf), cpid);
     return chipset_str;
+}
+
+uint32_t syscfg_get_bdid(void)
+{
+    __syscfg_init();
+    if(!__syscfg_exists)
+    {
+        return 0x0;
+    }
+    else
+    {
+        return (uint16_t)(mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_BDID) & 0xFFFFULL);
+    }
 }
