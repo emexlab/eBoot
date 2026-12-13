@@ -45,7 +45,6 @@
 #include <build_version.h>
 #include <interrupt.h>
 #include <display.h>
-#include <put.h>
 #include <nvram.h>
 #include <string.h>
 #include <stdio.h>
