@@ -849,6 +849,8 @@ void eboot_main(struct e64_boot_info *info,
 
         if(eboot_info->stage == kEBootStageLLB)
         {
+            syscfg_lock();
+
             jmp_component_name = "eBoot";
 
             /* first open the boot disk */
