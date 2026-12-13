@@ -25,11 +25,24 @@
 
 #include <stdint.h>
 
+typedef enum: uint64_t {
+    kSCChipProductionTypeDevelopment =          0x00,
+    kSCChipProductionTypeProduction =           0x01,
+} SCChipProductionType;
+
+typedef enum: uint64_t {
+    kSCChipSecurityEnforcementCodeSignature =   (1ULL << 0),
+    kSCChipSecurityEnforcementNonce =           (1ULL << 1),
+} SCChipSecurityEnforcement;
+
 /* read-only configuration */
 uint64_t syscfg_get_mapping_version(void);
 uint64_t syscfg_get_ecid(void);
 uint16_t syscfg_get_cpid(void);
 uint32_t syscfg_get_bdid(void);
+SCChipProductionType syscfg_get_cpro(void);
+SCChipSecurityEnforcement syscfg_get_csec(void);
+
 const char *syscfg_get_chipset_str(void);
 
 #endif /* EBOOT_SYSCFG_H */

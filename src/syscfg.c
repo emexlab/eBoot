@@ -162,6 +162,45 @@ uint16_t syscfg_get_cpid(void)
     }
 }
 
+uint32_t syscfg_get_bdid(void)
+{
+    __syscfg_init();
+    if(!__syscfg_exists)
+    {
+        return 0x0;
+    }
+    else
+    {
+        return (uint16_t)(mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_BDID) & 0xFFFFULL);
+    }
+}
+
+uint64_t syscfg_get_cpro(void)
+{
+    __syscfg_init();
+    if(!__syscfg_exists)
+    {
+        return kSCChipProductionTypeProduction;
+    }
+    else
+    {
+        return (SCChipProductionType)mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_CPRO);
+    }
+}
+
+uint64_t syscfg_get_csec(void)
+{
+    __syscfg_init();
+    if(!__syscfg_exists)
+    {
+        return (kSCChipSecurityEnforcementCodeSignature | kSCChipSecurityEnforcementNonce);
+    }
+    else
+    {
+        return (SCChipSecurityEnforcement)mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_CSEC);
+    }
+}
+
 /* im lazy, dont wanna write vnsprintf type of shit... */
 static char *__syscfg_format_chipset_str(char *buf,
                                          size_t size,
@@ -216,17 +255,4 @@ const char *syscfg_get_chipset_str(void)
 
     chipset_str = __syscfg_format_chipset_str(chipset_buf, sizeof(chipset_buf), cpid);
     return chipset_str;
-}
-
-uint32_t syscfg_get_bdid(void)
-{
-    __syscfg_init();
-    if(!__syscfg_exists)
-    {
-        return 0x0;
-    }
-    else
-    {
-        return (uint16_t)(mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_BDID) & 0xFFFFULL);
-    }
 }
