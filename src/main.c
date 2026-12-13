@@ -64,6 +64,37 @@ const char *tlabel_table[kEBootStageCount] = {
     [kEBootStageEBEC] = "eBEC",
 };
 
+static bool img4_bootstrap(struct eboot_info *eboot_info)
+{
+    /* finding syscfg read-only data for crypto verification */
+    img4_this_device.chip = syscfg_get_cpid();
+    img4_this_device.ecid = syscfg_get_ecid();
+    img4_this_device.board = syscfg_get_bdid();
+    img4_this_device.epoch = syscfg_get_cepo();
+    if(img4_this_device.ecid == 0)
+    {
+        printf("[%T] ECID is null which is illegal\n");
+        return false;
+    }
+
+    if(eboot_info != NULL)
+    {
+        memcpy(img4_this_device.nonce_hash, eboot_info->img4_nonce_hash, IMG4_NONCE_HASH_SIZE);
+        memcpy(img4_this_device.im4m_digest, eboot_info->im4m_digest, IMG4_DIGEST_SIZE);
+    }
+    else
+    {
+        /* initializing installed boot personalization */
+        uint8_t nonce[NVRAM_NONCE_BYTES];
+        uint8_t hash[IMG4_NONCE_HASH_SIZE];
+        nvram_read_boot_nonce(nonce);
+        shake256(hash, sizeof(hash), nonce, sizeof(nonce));
+        memcpy(img4_this_device.nonce_hash, hash, sizeof(hash));
+    }
+
+    return true;
+}
+
 #if !__SecureROM__
 
 void eboot_main(struct e64_boot_info *info, struct eboot_info *eboot_info) __asm__("eboot_main");
@@ -132,18 +163,7 @@ void eboot_main(struct e64_boot_info *info,
     put_tlabel_set(tlabel_table[eboot_info->stage]);
 
     /* finding syscfg read-only data for crypto verification */
-    img4_this_device.chip = syscfg_get_cpid();
-    img4_this_device.ecid = syscfg_get_ecid();
-    img4_this_device.board = syscfg_get_bdid();
-    img4_this_device.epoch = syscfg_get_cepo();
-    if(img4_this_device.ecid == 0)
-    {
-        printf("[%T] ECID is null which is illegal\n");
-        goto fail;
-    }
-
-    memcpy(img4_this_device.nonce_hash, eboot_info->img4_nonce_hash, IMG4_NONCE_HASH_SIZE);
-    memcpy(img4_this_device.im4m_digest, eboot_info->im4m_digest, IMG4_DIGEST_SIZE);
+    img4_bootstrap(eboot_info);
 
     if(eboot_info->stage == kEBootStageLLB ||
        eboot_info->stage == kEBootStageEBSS)
@@ -498,19 +518,7 @@ void securerom_main(void)
     put_banner();
 
     /* finding syscfg read-only data for crypto verification */
-    img4_this_device.chip = syscfg_get_cpid();
-    img4_this_device.ecid = syscfg_get_ecid();
-    img4_this_device.board = syscfg_get_bdid();
-    img4_this_device.epoch = syscfg_get_cepo();
-    if(img4_this_device.ecid == 0)
-    {
-        printf("[%T] ECID is null which is illegal\n");
-        return;
-    }
-    else
-    {
-        printf("[%T] ECID: 0x%llx\n", img4_this_device.ecid);
-    }
+    img4_bootstrap(NULL);
 
     /* bring PCIe controller to life */
     if(pcie_init() <= 0)
