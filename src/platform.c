@@ -118,7 +118,15 @@ static void __platform_syscfg_init(void)
  */
 uint64_t platform_get_ecid(void)
 {
-    return mmio_read64(EMEX64_CPUID_REG_ECID);
+    __platform_syscfg_init();
+    if(!__platform_syscfg_exists)
+    {
+        return mmio_read64(EMEX64_CPUID_REG_ECID);
+    }
+    else
+    {
+        return mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_ECID);
+    }
 }
 
 uint16_t platform_get_cpid(void)

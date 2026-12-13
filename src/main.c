@@ -1163,6 +1163,10 @@ void securerom_main(void)
         printf("[%T] ECID is null which is illegal\n");
         return;
     }
+    else
+    {
+        printf("[%T] ECID: 0x%llx\n", img4_this_device.ecid);
+    }
 
     /* bring PCIe controller to life */
     if(pcie_init() <= 0)
