@@ -26,6 +26,12 @@
 #include <build_version.h>
 #include <syscfg.h>
 
+#ifdef EBOOT_FIREBLOOM
+#define FIREBLOOM_BANNER_STR    ":: 🔥🌸\tMicrokernel %s for %s, Copyright 2026, emexLabs\n"
+#else
+#define FIREBLOOM_BANNER_STR    "::\tMicrokernel %s for %s, Copyright 2026, emexLabs\n"
+#endif /* EBOOT_FIREBLOOM */
+
 #if __SecureROM__
 #define BANNER_FMT \
     "SecureROM for emex64si, Copyright 2026, emexLabs\n" \
@@ -35,7 +41,7 @@
 #define BANNER_FMT \
     "=======================================\n" \
     "::\n" \
-    ":: 🔥🌸\tMicrokernel %s for %s, Copyright 2026, emexLabs\n" \
+    FIREBLOOM_BANNER_STR \
     "::\n" \
     "::\t%s boot, Board 0x%llx (%sap)/Rev 0x%llx\n" \
     "::\n" \
