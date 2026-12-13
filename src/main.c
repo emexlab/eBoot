@@ -1180,10 +1180,32 @@ void securerom_main(void)
     if(nonce_generator == 0)
     {
         printf("[%T] ApNonce generator is 0, trying to generate\n");
-        __asm__ __volatile__("rdrnd %0" : "=r"(nonce_generator));
+
+        /* trying to generate new random number for nonce generator */
+        for(uint32_t attempt = 0; attempt < 16 && nonce_generator == 0; attempt++)
+        {
+            /* on real hardware it could be the case it is not yet ready */
+            __asm__ __volatile__("rdrnd %0" : "=r"(nonce_generator));
+            if(nonce_generator != 0)
+            {
+                break;
+            }
+
+            /*
+             * TODO: add a sleep symbol to libc (must be timer based
+             * we don't wanna burn CPU cycles), 2nd of all, we wanna
+             * give TRNG time to setup, and 3rd of all we don't wanna
+             * generate heat in a SecureROM, like at all.
+             *
+             * usleep(500);
+             */
+        }
         mmio_write64(NVRAM_BASE + NVRAM_REG_AP_NONCE_GENERATOR, nonce_generator);
 
+        /* writing new number */
         nonce_generator = mmio_read64(NVRAM_BASE + NVRAM_REG_AP_NONCE_GENERATOR);
+
+        /* checking if nonce generator value is non zero */
         if(nonce_generator == 0)
         {
             printf("[%T] ApNonce generator is still 0 which is illegal\n");
