@@ -240,8 +240,6 @@ static char *__syscfg_format_chipset_str(char *buf,
     {
         buf[pos++] = digits[--n];
     }
-    buf[pos++] = 'a';
-    buf[pos++] = 'p';
     buf[pos] = '\0';
 
     return buf;

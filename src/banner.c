@@ -37,7 +37,7 @@
     "::\n" \
     ":: 🔥🌸\tMicrokernel %s for %s, Copyright 2026, emexLabs\n" \
     "::\n" \
-    "::\t%s boot, Board 0x02 (%s)/Rev 0x0\n" \
+    "::\t%s boot, Board 0x%llx (%sap)/Rev 0x%llx\n" \
     "::\n" \
     "::\tBUILD_TAG: " EBOOT_BUILD_TAG "\n" \
     "::\n" \
@@ -111,6 +111,6 @@ void put_banner(EBootStage stage)
     get_binary_uuid(uuid);
     const char *chipset = syscfg_get_chipset_str();
     const char *bootstr = (stage == kEBootStageEBSS || stage == kEBootStageEBEC) ? "Remote" : "Local";
-    verbosef(BANNER_FMT, put_tlabel_get(), chipset, bootstr, chipset, uuid);
+    verbosef(BANNER_FMT, put_tlabel_get(), chipset, bootstr, syscfg_get_bdid(), chipset, syscfg_get_cprv(), uuid);
 #endif /* __SecureROM__ */
 }
