@@ -867,22 +867,3 @@ const char *elfreloc_load_ex(const uint8_t *elf,
     *cursor = (base + span + 0x1FFF) & ~0x1FFFUL;
     return 0;
 }
-
-const char *elfreloc_load(const uint8_t *elf,
-                          size_t size,
-                          uint64_t *cursor,
-                          uint64_t limit,
-                          uint64_t *entry_out)
-{
-    elf_image_t img;
-    const char *err = elfreloc_load_ex(elf, size, cursor, limit, 0, &img, 0);
-    if(err != 0)
-    {
-        return err;
-    }
-    if(entry_out != 0)
-    {
-        *entry_out = img.entry;
-    }
-    return 0;
-}
