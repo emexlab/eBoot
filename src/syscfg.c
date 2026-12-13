@@ -151,7 +151,14 @@ uint16_t syscfg_get_cpid(void)
      * it shall be 0x2500 as of this day
      * writing the comment here. =3
      */
-    return (uint16_t)(mmio_read64(EMEX64_CPUID_REG_MODEL) & 0xFFFFULL);
+    if(!__syscfg_exists)
+    {
+        return (uint16_t)(mmio_read64(EMEX64_CPUID_REG_MODEL) & 0xFFFFULL);
+    }
+    else
+    {
+        return (uint16_t)(mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_CPID) & 0xFFFFULL);
+    }
 }
 
 /* im lazy, dont wanna write vnsprintf type of shit... */
