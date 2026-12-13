@@ -471,6 +471,7 @@ set(COMMON_BOOT_SOURCES
     src/loader/elfreloc.c
     src/syscfg.c
     src/kcboot.c
+    src/recovery.c
     "${IMG4_ROOT_HEADER}"
 )
 

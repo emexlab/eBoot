@@ -30,8 +30,6 @@
 #include <string.h>
 #include <stdlib.h>
 
-extern const uint64_t __eboot_end[] __attribute__((visibility("hidden")));
-
 bool loader_open_disk(uint64_t boot_device,
                       uint64_t boot_port,
                       struct disk *disk)
