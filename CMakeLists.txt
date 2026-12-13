@@ -472,6 +472,7 @@ set(COMMON_BOOT_SOURCES
     src/syscfg.c
     src/kcboot.c
     src/recovery.c
+    src/ota.c
     "${IMG4_ROOT_HEADER}"
 )
 
