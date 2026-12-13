@@ -28,6 +28,7 @@
 #include <build_version.h>
 #include <string.h>
 #include <gui.h>
+#include <firebloom.h>
 
 static uint64_t __display_cfg = 0;
 static uint64_t display_get_cfg(void)
@@ -92,7 +93,7 @@ int display_init(void)
     uint64_t bar = display_get_bar();
     mmio_write64(cfg + PCIE_CFG_BAR(0), bar);
     mmio_write64(cfg + PCIE_CFG_CONTROL, PCIE_CONTROL_MEM | PCIE_CONTROL_MASTER);
-    display_bar = bar;
+    gui.gpu = bar;
 
     /* a monitor on the DisplayPort connector? */
     if(!(mmio_read64(bar + GPU_DP_STATUS) & GPU_DP_HPD))
@@ -122,7 +123,8 @@ int display_init(void)
     mmio_write64(bar + GPU_SCAN_FORMAT, GPU_FORMAT_I8);
     mmio_write64(bar + GPU_SCAN_CTRL, 1);
 
-    gui_fb = fb;
+    size_t fb_bytes = (size_t)(gui.height * gui.stride * sizeof(uint32_t));
+    gui.fb = FB_FORGE_MMIO(uint8_t, fb, fb_bytes);
     gui.width = (uint16_t)width;
     gui.height = (uint16_t)height;
     gui.stride = (uint16_t)width;

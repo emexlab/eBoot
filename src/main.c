@@ -56,6 +56,7 @@
 #include <banner.h>
 #include <syscfg.h>
 #include <dram.h>
+#include <firebloom.h>
 
 const char *tlabel_table[kEBootStageCount] = {
     [kEBootStageLLB] = "LLB",
@@ -833,9 +834,10 @@ void eboot_main(struct e64_boot_info *info,
         verbosef("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
 
         uint64_t heap_end = fw_ram_end();
-        if(gui_fb > dram_base && gui_fb < heap_end)
+        uint64_t fb_addr = (uint64_t)FB_ADDR(gui.fb);
+        if(fb_addr > dram_base && fb_addr < heap_end)
         {
-            heap_end = gui_fb;
+            heap_end = fb_addr;
         }
         if(heap_end <= dram_base)
         {
@@ -923,15 +925,15 @@ void eboot_main(struct e64_boot_info *info,
         info->image_start = dram_base;
         info->firmware_end = (uint64_t)__bss_end;
         info->image_end = dram_base + eboot_image.size;
-        if(gui_fb)
+        if(fb_addr)
         {
             info->screen_y = (uint64_t)(gui.line + (gui.column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
-            info->fb_base = gui_fb;
+            info->fb_base = fb_addr;
             info->fb_width = gui.width;
             info->fb_height = gui.height;
             info->fb_stride = gui.width;
             info->fb_format = 1;
-            info->gpu_regs = display_bar;
+            info->gpu_regs = gui.gpu;
         }
 
         verbosef("[%T] jumping to %s entry (0x%lx)\n", jmp_component_name, dram_base);

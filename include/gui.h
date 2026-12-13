@@ -62,12 +62,6 @@ typedef struct {
 extern gui_t gui;
 extern gui_logo_t gui_logo;
 
-extern uint64_t gui_fb;
-extern uint16_t gui_width;
-extern uint16_t gui_height;
-extern uint64_t display_bar;
-extern uint16_t gui_line, gui_column;
-
 bool gui_init_with_header(struct e64_boot_info *info);
 bool gui_init(void);
 

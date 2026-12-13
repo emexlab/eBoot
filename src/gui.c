@@ -27,9 +27,6 @@
 #include <gui.h>
 #include <logo.h>
 
-uint64_t gui_fb;
-extern uint64_t display_bar;
-
 extern unsigned char iso_font[256 * 16];
 
 /* shall later be heap allocated memory */
@@ -298,13 +295,6 @@ bool gui_init_with_header(struct e64_boot_info *info)
         return false;
     }
 
-    /*
-     * preparing legacy share structures
-     * (to be deprecated).
-     */
-    gui_fb = info->fb_base;
-    display_bar = info->gpu_regs;
-
     /* preparing GUI */
     gui.fb = (volatile uint8_t *)info->fb_base;
     gui.width = info->fb_width;
@@ -351,7 +341,7 @@ bool gui_init(void)
         return false;
     }
 
-    if(gui_fb == 0)
+    if(gui.fb == NULL)
     {
         printf("[%T:GUI] error: no frame buffer base was provided by SecureROM\n");
         return false;
@@ -363,8 +353,6 @@ bool gui_init(void)
     }
 
     /* preparing GUI */
-    gui.fb = (volatile uint8_t *)gui_fb;
-    gui.gpu = display_bar;
     gui.column = 0;
     gui.line = 0;
     gui.color = 0xFF;
