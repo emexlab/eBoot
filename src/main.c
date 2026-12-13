@@ -793,7 +793,7 @@ void eboot_main(struct e64_boot_info *info,
 
     put_tlabel_set(tlabel_table[eboot_info->stage]);
 
-    /* finding ECID for crypto verification */
+    /* finding syscfg read-only data for crypto verification */
     img4_this_device.chip = syscfg_get_cpid();
     img4_this_device.ecid = syscfg_get_ecid();
     img4_this_device.board = syscfg_get_bdid();
@@ -1157,7 +1157,7 @@ void securerom_main(void)
 
     put_banner();
 
-    /* finding ECID for crypto verification */
+    /* finding syscfg read-only data for crypto verification */
     img4_this_device.chip = syscfg_get_cpid();
     img4_this_device.ecid = syscfg_get_ecid();
     img4_this_device.board = syscfg_get_bdid();
