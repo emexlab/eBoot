@@ -107,17 +107,10 @@ void put_banner(EBootStage stage)
 #if __SecureROM__
     verbosef(BANNER_FMT);
 #else
-    const char *bootstr = "Local";
-
-    if(stage == kEBootStageEBSS ||
-       stage == kEBootStageEBEC)
-    {
-        bootstr = "Remote";
-    }
-
     char uuid[37];
     get_binary_uuid(uuid);
     const char *chipset = platform_get_chipset_str();
+    const char *bootstr = (stage == kEBootStageEBSS || stage == kEBootStageEBEC) ? "Remote" : "Local";
     verbosef(BANNER_FMT, put_tlabel_get(), chipset, bootstr, chipset, uuid);
 #endif /* __SecureROM__ */
 }
