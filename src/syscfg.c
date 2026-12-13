@@ -103,7 +103,6 @@ static bool __syscfg_init(void)
 
     /* probing existance of mapping */
     __syscfg_exists = __syscfg_probe_syscfg();
-    printf("[%T:SysCfg] __syscfg_exists: %d\n", __syscfg_exists);
 
     /* reswapping */
     interrupt_unregister_handler(EMEX64_IC_IRQ_EXCEPTION);
