@@ -752,6 +752,9 @@ void eboot_main(struct e64_boot_info *info,
         goto fail;
     }
 
+    /* setting verbose mode */
+    verbose_set(eboot_info->verbose);
+
     if(eboot_info->version < EBOOT_INFO_VERSION)
     {
         /*
@@ -827,7 +830,6 @@ void eboot_main(struct e64_boot_info *info,
             put2_set(gui_putc);
         }
 
-        verbose_set(eboot_info->verbose);
         put_banner(eboot_info->stage);
         verbosef("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
 
@@ -943,7 +945,6 @@ void eboot_main(struct e64_boot_info *info,
     else if(eboot_info->stage == kEBootStageEBoot ||
             eboot_info->stage == kEBootStageEBEC)
     {
-        verbose_set(eboot_info->verbose);
         bool success = gui_init_with_header(info);
         if(success)
         {
