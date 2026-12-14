@@ -482,9 +482,7 @@ set(COMMON_BOOT_SOURCES
     "${IMG4_ROOT_HEADER}"
 )
 
-
 # Unified eBoot (LLB, eBSS, eBoot, eBEC)
-
 add_executable(eboot.elf ${COMMON_BOOT_SOURCES})
 add_dependencies(eboot.elf version_header)
 
