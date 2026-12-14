@@ -636,7 +636,15 @@ static struct {
     size_t tail;
     bool open;
     bool armed;
+    int sink_idx;
 } recovery_console;
+
+static void udc_console_putc(int c);
+
+struct put_sink udc_console_sink = {
+    .fn = udc_console_putc,
+    .always = false,
+};
 
 static void recovery_console_arm(void)
 {
@@ -691,6 +699,12 @@ static void udc_console_puts(const char *s)
     {
         udc_console_write(s, strlen(s));
     }
+}
+
+static void udc_console_putc(int c)
+{
+    char cc = (char)c;
+    udc_console_write((char*)&cc, 1);
 }
 
 static void recovery_queue_motd(void)
@@ -1032,6 +1046,7 @@ bool udc_recovery_run(uint64_t load_addr,
     udc_init();
     recovery_reset();
     recovery_console_reset();
+    recovery_console.sink_idx = put_register(udc_console_sink);
     recovery_queue_motd();
     udc_write(UDC_REG_CTRL, UDC_CTRL_RUN);
     verbosef("[%T:UDCIO] USB recovery mode ready (PID=0x1281)\n");
@@ -1066,6 +1081,11 @@ bool udc_recovery_run(uint64_t load_addr,
 
     recovery_reset();
     recovery_console_reset();
+    if(recovery_console.sink_idx != PUT_REGISTERATION_FAILED)
+    {
+        put_unregister(recovery_console.sink_idx);
+        recovery_console.sink_idx = -1;
+    }
     udc_detach();
     return true;
 }
