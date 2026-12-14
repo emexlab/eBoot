@@ -75,8 +75,7 @@ static bool __syscfg_init(void)
  */
 uint64_t syscfg_get_mapping_version(void)
 {
-    __syscfg_init();
-    if(!__syscfg_exists)
+    if(__syscfg_init())
     {
         return mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_MVER);
     }
