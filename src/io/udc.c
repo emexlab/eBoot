@@ -703,8 +703,54 @@ static void udc_console_puts(const char *s)
 
 static void udc_console_putc(int c)
 {
+    static char tag[64];
+    static size_t len = 0;
+    static bool line_start = true;
+    static bool skip_space = false;
+
     char cc = (char)c;
-    udc_console_write((char*)&cc, 1);
+
+    if(skip_space)
+    {
+        skip_space = false;
+        if(cc == ' ')
+        {
+            return;
+        }
+    }
+    if(line_start && cc == '[')
+    {
+        len = 0;
+        tag[len++] = cc;
+        line_start = false;
+        return;
+    }
+    if(len != 0)
+    {
+        tag[len++] = cc;
+        if(cc == ']')
+        {
+            bool is_tag = (len >= 6 && memcmp(tag, "[eBEC", 5) == 0 && (tag[5] == ':' || tag[5] == ']')) || (len >= 6 && memcmp(tag, "[eBSS", 5) == 0 && (tag[5] == ':' || tag[5] == ']')) || (len >= 7 && memcmp(tag, "[eBoot", 6) == 0 && (tag[6] == ':' || tag[6] == ']'));
+            if(is_tag)
+            {
+                skip_space = true;
+            }
+            else
+            {
+                udc_console_write(tag, len);
+            }
+            len = 0;
+        }
+        else if(cc == '\n' || len == sizeof(tag))
+        {
+            udc_console_write(tag, len);
+            len = 0;
+            line_start = (cc == '\n');
+        }
+        return;
+    }
+    udc_console_write(&cc, 1);
+    line_start = (cc == '\n');
 }
 
 static void recovery_queue_motd(void)
@@ -871,11 +917,7 @@ static void recovery_setup(uint64_t setup)
         recovery.reply_len = 0;
 
         int rc = 0;
-        if(recovery_equal(cmd, "help"))
-        {
-            printf("[%T:UDCIO] idk yet\n");
-        }
-        else if(recovery_equal(cmd, "status"))
+        if(recovery_equal(cmd, "status"))
         {
             printf("[%T:UDCIO] upload: %zu bytes, failed=%d\n", recovery.size, (int)recovery.failed);
         }

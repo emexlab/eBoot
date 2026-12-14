@@ -364,3 +364,16 @@ bool gui_init(void)
 
     return true;
 }
+
+bool gui_set_bgcolor(uint8_t r,
+                     uint8_t g,
+                     uint8_t b)
+{
+    if(gui.fb == NULL || gui.gpu == 0)
+    {
+        return false;
+    }
+    uint32_t rgb = ((uint32_t)r << 16) | ((uint32_t)g << 8)  | (uint32_t)b;
+    __gui_palette_set(COLOR_BACK, rgb);
+    return true;
+}

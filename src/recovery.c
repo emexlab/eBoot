@@ -30,6 +30,7 @@
 #include <kcboot.h>
 #include <build_version.h>
 #include <io/udc.h>
+#include <gui.h>
 
 static bool boot_args_allowed(const char *args)
 {
@@ -76,6 +77,36 @@ static bool boot_args_allowed(const char *args)
     return true;
 }
 
+static bool parse_rgb_component(const char **args,
+                                uint8_t *out)
+{
+    const char *p = *args;
+    while(*p == ' ')
+    {
+        p++;
+    }
+    if(*p < '0' || *p > '9')
+    {
+        return false;
+    }
+    unsigned int value = 0;
+    while(*p >= '0' && *p <= '9')
+    {
+        value = value * 10 + (unsigned int)(*p++ - '0');
+        if(value > 255)
+        {
+            return false;
+        }
+    }
+    if(*p != ' ' && *p != '\0')
+    {
+        return false;
+    }
+    *out = (uint8_t)value;
+    *args = p;
+    return true;
+}
+
 int recovery_command(const char *command,
                      const uint8_t *upload,
                      size_t size,
@@ -85,7 +116,26 @@ int recovery_command(const char *command,
 {
     verbosef("[%T] command='%s', size=%llu\n", command, (unsigned long long)size);
 
-    if(strncmp(command, "boot-args", 9) == 0 && (command[9] == ' ' || command[9] == '\0'))
+    if(strncmp(command, "help", 4) == 0 && (command[4] == ' ' || command[4] == '\0'))
+    {
+        printf(
+            "command list:\n"
+            "help        display this list\n"
+            "bootx       boot the loaded kernelcache\n"
+            "ramdisk     load a ramdisk\n"
+            "setpicture  set the display image\n"
+            "bgcolor     set the display background color\n"
+            "getenv      retrieve an environment variable\n"
+            "setenv      set an environment variable\n"
+            "printenv    display environment variable\n"
+            "saveenv     save environment to NVRAM\n"
+            "reboot      reboot the device\n"
+            "status      display recovery status\n"
+        );
+
+        return 0;
+    }
+    else if(strncmp(command, "boot-args", 9) == 0 && (command[9] == ' ' || command[9] == '\0'))
     {
         struct recovery_context *ctx = opaque;
 
@@ -330,6 +380,35 @@ int recovery_command(const char *command,
     {
         udc_detach();
         return 1;
+    }
+    else if(strncmp(command, "bgcolor", 7) == 0 && (command[7] == ' ' || command[7] == '\0'))
+    {
+        const char *args = command + 7;
+        uint8_t r, g, b;
+        if(!parse_rgb_component(&args, &r) || !parse_rgb_component(&args, &g) || !parse_rgb_component(&args, &b))
+        {
+            printf("usage: bgcolor <red> <green> <blue>\n");
+            return -1;
+        }
+
+        while(*args == ' ')
+        {
+            args++;
+        }
+
+        if(*args != '\0')
+        {
+            printf("usage: bgcolor <red> <green> <blue>\n");
+            return -1;
+        }
+
+        if(!gui_set_bgcolor(r, g, b))
+        {
+            printf("[%T:GUI] display unavailable\n");
+            return -1;
+        }
+
+        return 0;
     }
 
     return -1;
