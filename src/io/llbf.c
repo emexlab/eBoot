@@ -155,8 +155,7 @@ bool llbf_lock(void)
 
     /* locking mechanism it self */
     __llbf_wait_till_ready();
-    uint64_t ctrl = mmio_read64(EMEX64_LLBF_BASE + LLBF_REG_CTRL);
-    mmio_write64(EMEX64_LLBF_BASE + LLBF_REG_CTRL, ctrl & LLBF_CTRL_LOCK);
+    mmio_write64(EMEX64_LLBF_BASE + LLBF_REG_CTRL, LLBF_CTRL_LOCK);
     __llbf_wait_till_ready();
 
     bool success = llbf_is_locked();
