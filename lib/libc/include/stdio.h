@@ -34,9 +34,11 @@ __libc_export void putc(int c);
 __libc_export void puts(const char *s);
 
 /* TODO: shall return int, am aware */
-__libc_export void printf(const char *fmt, ...);
-__libc_export void verbosef(const char *fmt, ...);
-__libc_export void vprintf(const char *fmt, va_list ap);
+__libc_export int printf(const char *fmt, ...);
+__libc_export int verbosef(const char *fmt, ...);
+__libc_export int vprintf(const char *fmt, va_list ap);
+__libc_export int vsnprintf(char *buf, size_t size, const char *fmt, va_list ap);
+__libc_export int snprintf(char *buf, size_t size, const char *fmt, ...);
 __libc_export void put_tlabel_set(const char *tlabel);
 __libc_export const char *put_tlabel_get(void);
 

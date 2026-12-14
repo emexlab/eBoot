@@ -46,7 +46,29 @@ void __putc(int c)
     }
 }
 
-static void out_str(const char *s,
+struct fmt_out {
+    char *buf;
+    size_t cap;
+    size_t len;
+    bool to_console;
+};
+
+static void __fmt_putc(struct fmt_out *out,
+                       int c)
+{
+    if(out->to_console)
+    {
+        __putc(c);
+    }
+    else if(out->buf != NULL && out->len + 1 < out->cap)
+    {
+        out->buf[out->len] = (char)c;
+    }
+    out->len++;
+}
+
+static void out_str(struct fmt_out *out,
+                    const char *s,
                     int width,
                     int left)
 {
@@ -59,20 +81,21 @@ static void out_str(const char *s,
     {
         for(; width > len; width--)
         {
-            __putc(' ');
+            __fmt_putc(out, ' ');
         }
     }
     while(*s)
     {
-        __putc(*s++);
+        __fmt_putc(out, *s++);
     }
     for(; left && width > len; width--)
     {
-        __putc(' ');
+        __fmt_putc(out, ' ');
     }
 }
 
-static void out_num(uint64_t v,
+static void out_num(struct fmt_out *out,
+                    uint64_t v,
                     unsigned base,
                     int is_signed,
                     int width,
@@ -105,11 +128,12 @@ static void out_num(uint64_t v,
         tmp[i++] = buf[--n];
     }
     tmp[i] = 0;
-    out_str(tmp, width, left);
+    out_str(out, tmp, width, left);
 }
 
-void vprintf(const char *fmt,
-             va_list ap)
+static void __vformat(struct fmt_out *out,
+                      const char *fmt,
+                      va_list ap)
 {
     for(; *fmt; fmt++)
     {
@@ -123,7 +147,7 @@ void vprintf(const char *fmt,
          */
         if(*fmt != '%')
         {
-            __putc(*fmt);
+            __fmt_putc(out, *fmt);
             continue;
         }
 
@@ -162,60 +186,106 @@ void vprintf(const char *fmt,
             case 'd':
             {
                 int64_t val = is_size ? (int64_t)va_arg(ap, ptrdiff_t) : is_long ? (int64_t)va_arg(ap, long) : (int64_t)va_arg(ap, int);
-                out_num((uint64_t)val, 10, 1, width, zero, left);
+                out_num(out, (uint64_t)val, 10, 1, width, zero, left);
                 break;
             }
             case 'u':
             {
                 uint64_t val = is_size ? va_arg(ap, size_t) : is_long ? va_arg(ap, unsigned long) : va_arg(ap, unsigned int);
-                out_num(val, 10, 0, width, zero, left);
+                out_num(out, val, 10, 0, width, zero, left);
                 break;
             }
             case 'x':
             {
                 uint64_t val = is_size ? va_arg(ap, size_t) : is_long ? va_arg(ap, unsigned long) : va_arg(ap, unsigned int);
-                out_num(val, 16, 0, width, zero, left);
+                out_num(out, val, 16, 0, width, zero, left);
                 break;
             }
             case 'p':
-                __putc('0');
-                __putc('x');
-                out_num((uint64_t)va_arg(ap, void *), 16, 0, width, zero, left);
+                __fmt_putc(out, '0');
+                __fmt_putc(out, 'x');
+                out_num(out, (uint64_t)va_arg(ap, void *), 16, 0, width, zero, left);
                 break;
             case 'c':
-                __putc(va_arg(ap, int));
+                __fmt_putc(out, va_arg(ap, int));
                 break;
             case 's':
             {
                 const char *s = va_arg(ap, const char *);
-                out_str(s ? s : "(null)", width, left);
+                out_str(out, s ? s : "(null)", width, left);
                 break;
             }
             case 'T':
-                out_str(__tlabel ? __tlabel : "(null)", width, left);
+                out_str(out, __tlabel ? __tlabel : "(null)", width, left);
                 break;
             case '%':
-                __putc('%');
+                __fmt_putc(out, '%');
                 break;
             default:
-                __putc('%');
-                __putc(*fmt);
+                __fmt_putc(out, '%');
+                __fmt_putc(out, *fmt);
                 break;
         }
     }
 }
 
-void printf(const char *fmt,
-            ...)
+int vprintf(const char *fmt,
+             va_list ap)
+{
+    struct fmt_out out = {
+        .buf = NULL,
+        .cap = 0,
+        .len = 0,
+        .to_console = true
+    };
+    __vformat(&out, fmt, ap);
+    return out.len > (size_t)INT32_MAX ? -1 : (int)out.len;
+}
+
+int vsnprintf(char *buf,
+              size_t size,
+              const char *fmt,
+              va_list ap)
+{
+    struct fmt_out out = {
+        .buf = buf,
+        .cap = size,
+        .len = 0,
+        .to_console = false
+    };
+    __vformat(&out, fmt, ap);
+    if(buf != NULL && size > 0)
+    {
+        size_t end = out.len < size ? out.len : size - 1;
+        buf[end] = '\0';
+    }
+    return out.len > (size_t)INT32_MAX ? -1 : (int)out.len;
+}
+
+int snprintf(char *buf,
+             size_t size,
+             const char *fmt,
+             ...)
 {
     va_list ap;
     va_start(ap, fmt);
-    vprintf(fmt, ap);
+    int ret = vsnprintf(buf, size, fmt, ap);
     va_end(ap);
+    return ret;
 }
 
-void verbosef(const char *fmt,
-              ...)
+int printf(const char *fmt,
+           ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    int ret = vprintf(fmt, ap);
+    va_end(ap);
+    return ret;
+}
+
+int verbosef(const char *fmt,
+             ...)
 {
     if(!verbose_enabled)
     {
@@ -224,10 +294,11 @@ void verbosef(const char *fmt,
 
     va_list ap;
     va_start(ap, fmt);
-    vprintf(fmt, ap);
+    int ret = vprintf(fmt, ap);
     va_end(ap);
 
     always_enabled = false;
+    return ret;
 }
 
 void verbose_set(bool enabled)
