@@ -158,7 +158,7 @@ void syscfg_lock(void)
 {
     if(__syscfg_init())
     {
-        verbosef("[%T:Syscfg] locking write access");
+        verbosef("[%T:Syscfg] locking write access\n");
         return mmio_write64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_WCFG_REG_LOCK + EMEX64_PAGE_SIZE, 0x1);
     }
 }
