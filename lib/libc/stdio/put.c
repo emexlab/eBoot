@@ -22,33 +22,29 @@
 
 #include <stdio.h>
 #include <stdbool.h>
+#include <string.h>
 
-static put_fn putc_fn = NULL;
-static put_fn putc2_fn = NULL;
+#define PUT_SINK_ARRAY_MAX  8
+
+struct put_sink put_sink_array[PUT_SINK_ARRAY_MAX];
+int put_sink_array_cnt = 0;
 
 __libc_export void __putc_always(int c)
 {
-    if(putc_fn != NULL)
+    for(int put_sink_array_idx = 0; put_sink_array_idx < put_sink_array_cnt; put_sink_array_idx++)
     {
-        putc_fn(c);
+        if(put_sink_array[put_sink_array_idx].always)
+        {
+            put_sink_array[put_sink_array_idx].fn(c);
+        }
     }
 }
 
 void putc(int c)
 {
-    /*
-     * the one time defensive programming
-     * would make the code less clean
-     * lmfao.
-     */
-    if(putc_fn != NULL)
+    for(int put_sink_array_idx = 0; put_sink_array_idx < put_sink_array_cnt; put_sink_array_idx++)
     {
-        putc_fn(c);
-    }
-
-    if(putc2_fn != NULL)
-    {
-        putc2_fn(c);
+        put_sink_array[put_sink_array_idx].fn(c);
     }
 }
 
@@ -60,12 +56,13 @@ void puts(const char *s)
     }
 }
 
-void put_set(put_fn fn)
+void put_register(struct put_sink sink)
 {
-    putc_fn = fn;
-}
+    if(put_sink_array_cnt > PUT_SINK_ARRAY_MAX)
+    {
+        return;
+    }
 
-void put2_set(put_fn fn)
-{
-    putc2_fn = fn;
+    int put_sink_array_idx = put_sink_array_cnt++;
+    memcpy(&put_sink_array[put_sink_array_idx], &sink, sizeof(sink));
 }

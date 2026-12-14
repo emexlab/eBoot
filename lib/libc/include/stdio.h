@@ -28,8 +28,6 @@
 #include <stdbool.h>
 #include <sys/cdefs.h>
 
-typedef void (*put_fn)(int c);
-
 __libc_export void putc(int c);
 __libc_export void puts(const char *s);
 
@@ -43,8 +41,19 @@ __libc_export void put_tlabel_set(const char *tlabel);
 __libc_export const char *put_tlabel_get(void);
 
 /* special non libc standard features */
-__libc_export void put_set(put_fn fn);
-__libc_export void put2_set(put_fn fn);
+typedef void (*put_fn)(int c);
+
+struct put_sink {
+    put_fn fn;
+    bool always;
+};
+
+__libc_export void put_register(struct put_sink sink);
+/*
+ * to be added later:
+ *
+ *__libc_export void put_unregister(struct put_sink sink);
+ */
 __libc_export void verbose_set(bool enabled);
 __libc_export bool verbose_get(void);
 

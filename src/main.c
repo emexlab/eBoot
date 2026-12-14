@@ -64,6 +64,12 @@ const char *tlabel_table[kEBootStageCount] = {
     [kEBootStageEBEC] = "eBEC",
 };
 
+/* default sinks */
+struct put_sink uart_sink = {
+    .fn = uart_putc,
+    .always = true,
+};
+
 static bool img4_bootstrap(struct eboot_info *eboot_info)
 {
     /* finding syscfg read-only data for crypto verification */
@@ -97,13 +103,18 @@ static bool img4_bootstrap(struct eboot_info *eboot_info)
 
 #if !__SecureROM__
 
+struct put_sink gui_sink = {
+    .fn = gui_putc,
+    .always = false,
+};
+
 void eboot_main(struct e64_boot_info *info, struct eboot_info *eboot_info) __asm__("eboot_main");
 void eboot_main(struct e64_boot_info *info,
                 struct eboot_info *eboot_info)
 {
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
-    put_set(uart_putc);
+    put_register(uart_sink);
     put_tlabel_set("prestage");
 
     if(info == NULL || info->magic != E64BOOT_INFO_MAGIC)
@@ -182,7 +193,7 @@ void eboot_main(struct e64_boot_info *info,
         bool gui_is_up = gui_init();
         if(gui_is_up)
         {
-            put2_set(gui_putc);
+            put_register(gui_sink);
         }
 
         banner_output(eboot_info->stage);
@@ -304,7 +315,7 @@ void eboot_main(struct e64_boot_info *info,
         bool success = gui_init_with_header(info);
         if(success)
         {
-            put2_set(gui_putc);
+            put_register(gui_sink);
         }
         banner_output(eboot_info->stage);
 
@@ -509,7 +520,7 @@ void securerom_main(void)
 {
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
-    put_set(uart_putc);
+    put_register(uart_sink);
     put_tlabel_set("SecureROM");
     verbose_set(true);  /* SecureROM shall be loud in UART */
 
