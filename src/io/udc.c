@@ -32,6 +32,7 @@
 #include <build_version.h>
 #include <stdio.h>
 #include <string.h>
+#include <banner.h>
 
 #ifndef EMEX64_UDC_BASE
 #define EMEX64_UDC_BASE             (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 32))
@@ -694,7 +695,10 @@ static void udc_console_puts(const char *s)
 
 static void recovery_queue_motd(void)
 {
-    udc_console_puts("\n\nTestTestMeowMrrp\n\n");
+    const char *banner = banner_get_str(kEBootStageEBEC);
+    udc_console_puts("\n");
+    udc_console_puts(banner ? banner : "(null)\n");
+    udc_console_puts("\n");
 }
 
 static bool recovery_equal(const char *a,

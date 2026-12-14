@@ -27,9 +27,10 @@
 #include <config.h>
 
 #if __SecureROM__
-void put_banner(void);
+void banner_output(void);
 #else
-void put_banner(EBootStage stage);
+const char *banner_get_str(EBootStage stage);
+void banner_output(EBootStage stage);
 #endif /* __SecureROM__ */
 
 #endif /* EBOOT_BANNER_H */

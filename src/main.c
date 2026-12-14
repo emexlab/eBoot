@@ -185,7 +185,7 @@ void eboot_main(struct e64_boot_info *info,
             put2_set(gui_putc);
         }
 
-        put_banner(eboot_info->stage);
+        banner_output(eboot_info->stage);
         verbosef("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
 
         uint64_t heap_end = fw_ram_end();
@@ -306,7 +306,7 @@ void eboot_main(struct e64_boot_info *info,
         {
             put2_set(gui_putc);
         }
-        put_banner(eboot_info->stage);
+        banner_output(eboot_info->stage);
 
         elf_symtab_t symtab;
         elf_symtab_init(&symtab);
@@ -515,7 +515,7 @@ void securerom_main(void)
 
     malloc_init((uintptr_t)__bss_end, (EMEX64_SRAM_END - STACK_SIZE) - (uintptr_t)__bss_end);
 
-    put_banner();
+    banner_output();
 
     /* finding syscfg read-only data for crypto verification */
     img4_bootstrap(NULL);

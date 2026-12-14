@@ -104,19 +104,48 @@ static void get_binary_uuid(char out[37])
 
 #endif /* __SecureROM__ */
 
+#if !__SecureROM__
+char banner_str[624];
+bool banner_created = false;
+bool banner_create_failed = false;
+
+const char *banner_get_str(EBootStage stage)
+{
+    if(banner_create_failed)
+    {
+        return NULL;
+    }
+
+    if(banner_created)
+    {
+        return banner_str;
+    }
+
+    /* create banner */
+    char uuid[37];
+    get_binary_uuid(uuid);
+    const char *chipset = syscfg_get_chipset_str();
+    const char *bootstr = (stage == kEBootStageEBSS || stage == kEBootStageEBEC) ? "Remote" : "Local";
+    int len = snprintf(banner_str, sizeof(banner_str), BANNER_FMT, put_tlabel_get(), chipset, bootstr, syscfg_get_bdid(), chipset, syscfg_get_cprv(), uuid);
+    if((size_t)len >= sizeof(banner_str))
+    {
+        banner_create_failed = true;
+        return NULL;
+    }
+    banner_created = true;
+    return banner_str;
+}
+#endif /* !__SecureROM__ */
+
 #if __SecureROM__
-void put_banner(void)
+void banner_output(void)
 #else
-void put_banner(EBootStage stage)
+void banner_output(EBootStage stage)
 #endif /* __SecureROM__ */
 {
 #if __SecureROM__
     verbosef(BANNER_FMT);
 #else
-    char uuid[37];
-    get_binary_uuid(uuid);
-    const char *chipset = syscfg_get_chipset_str();
-    const char *bootstr = (stage == kEBootStageEBSS || stage == kEBootStageEBEC) ? "Remote" : "Local";
-    verbosef(BANNER_FMT, put_tlabel_get(), chipset, bootstr, syscfg_get_bdid(), chipset, syscfg_get_cprv(), uuid);
+    verbosef("%s", banner_get_str(stage));
 #endif /* __SecureROM__ */
 }
