@@ -49,6 +49,8 @@ SECTIONS
     .data : ALIGN(16) {
         __data_start = .;
         *(.data .data.*)
+        *(.sdata .sdata.*)
+        *(.got .got.*)
         . = ALIGN(16);
         __data_end = .;
     } > SRAM AT > ROM

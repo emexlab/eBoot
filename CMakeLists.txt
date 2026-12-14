@@ -423,9 +423,15 @@ target_include_directories(securerom.elf PRIVATE ${COMMON_INCLUDE_DIRS})
 target_compile_definitions(securerom.elf PRIVATE __SecureROM__ __eBootSource__ ${STYLE_DEFINES})
 target_compile_options(securerom.elf PRIVATE
     $<$<COMPILE_LANGUAGE:C>:${EMEX64_BASE_CFLAGS}>
+    $<$<COMPILE_LANGUAGE:C>:-ffunction-sections>
+    $<$<COMPILE_LANGUAGE:C>:-fdata-sections>
     $<$<COMPILE_LANGUAGE:ASM>:--target=emex64-unknown-elf>
 )
-target_link_options(securerom.elf PRIVATE -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/securerom.ld")
+target_link_options(securerom.elf PRIVATE
+    --gc-sections
+    "-Map=${ELF_DIR}/securerom.map"
+    -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/securerom.ld"
+)
 target_link_libraries(securerom.elf PRIVATE
     libimg4pq
     eBoot::libc
