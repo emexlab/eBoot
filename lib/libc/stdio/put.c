@@ -27,13 +27,13 @@
 #define PUT_SINK_ARRAY_MAX  8
 
 struct put_sink put_sink_array[PUT_SINK_ARRAY_MAX];
-int put_sink_array_cnt = 0;
+bool put_sink_enabled_map[PUT_SINK_ARRAY_MAX];
 
 __libc_export void __putc_always(int c)
 {
-    for(int put_sink_array_idx = 0; put_sink_array_idx < put_sink_array_cnt; put_sink_array_idx++)
+    for(int put_sink_array_idx = 0; put_sink_array_idx < PUT_SINK_ARRAY_MAX; put_sink_array_idx++)
     {
-        if(put_sink_array[put_sink_array_idx].always)
+        if(put_sink_enabled_map[put_sink_array_idx] && put_sink_array[put_sink_array_idx].always)
         {
             put_sink_array[put_sink_array_idx].fn(c);
         }
@@ -42,9 +42,12 @@ __libc_export void __putc_always(int c)
 
 void putc(int c)
 {
-    for(int put_sink_array_idx = 0; put_sink_array_idx < put_sink_array_cnt; put_sink_array_idx++)
+    for(int put_sink_array_idx = 0; put_sink_array_idx < PUT_SINK_ARRAY_MAX; put_sink_array_idx++)
     {
-        put_sink_array[put_sink_array_idx].fn(c);
+        if(put_sink_enabled_map[put_sink_array_idx])
+        {
+            put_sink_array[put_sink_array_idx].fn(c);
+        }
     }
 }
 
@@ -56,13 +59,35 @@ void puts(const char *s)
     }
 }
 
-void put_register(struct put_sink sink)
+int put_register(struct put_sink sink)
 {
-    if(put_sink_array_cnt > PUT_SINK_ARRAY_MAX)
+    int put_sink_array_idx = PUT_REGISTERATION_FAILED;
+    for(int put_sink_array_idx_cursor = 0; put_sink_array_idx_cursor < PUT_SINK_ARRAY_MAX; put_sink_array_idx_cursor++)
     {
-        return;
+        if(!put_sink_enabled_map[put_sink_array_idx_cursor])
+        {
+            put_sink_enabled_map[put_sink_array_idx_cursor] = true;
+            put_sink_array_idx = put_sink_array_idx_cursor;
+            break;
+        }
     }
 
-    int put_sink_array_idx = put_sink_array_cnt++;
+    /* did we found a index? =3*/
+    if(put_sink_array_idx == PUT_REGISTERATION_FAILED)
+    {
+        /* nop =< */
+        return PUT_REGISTERATION_FAILED;
+    }
+
     memcpy(&put_sink_array[put_sink_array_idx], &sink, sizeof(sink));
+    return put_sink_array_idx;
+}
+
+void put_unregister(int idx)
+{
+    if(!put_sink_enabled_map[idx])
+    {
+        __builtin_trap();
+    }
+    put_sink_enabled_map[idx] = false;
 }

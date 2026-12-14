@@ -28,6 +28,8 @@
 #include <stdbool.h>
 #include <sys/cdefs.h>
 
+#define PUT_REGISTERATION_FAILED    0xFFFF
+
 __libc_export void putc(int c);
 __libc_export void puts(const char *s);
 
@@ -48,12 +50,8 @@ struct put_sink {
     bool always;
 };
 
-__libc_export void put_register(struct put_sink sink);
-/*
- * to be added later:
- *
- *__libc_export void put_unregister(struct put_sink sink);
- */
+__libc_export int put_register(struct put_sink sink);
+__libc_export void put_unregister(int idx);
 __libc_export void verbose_set(bool enabled);
 __libc_export bool verbose_get(void);
 
