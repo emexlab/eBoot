@@ -8,7 +8,7 @@ eBoot initially was based on emexFirmware and SecureROM's source was separate fr
 ## ToDo
 - [x] heap allocation API in eBoot's libc
 - [ ] finish `LLBF` MMIO mapping in [EmexToolchain](https://github.com/emexlab/emex64) so LLB can be loaded without SecureROM having to have a full set of drivers and second of all to make LLB only replaceable in OTA and in DFU restore mode.
-- [ ] add the eBoot boot header inside irecovery shell mode (yk apple's "modt" thingy)
+- [x] add the eBoot boot header inside irecovery shell mode (yk apple's "modt" thingy)
 - [x] fix KASLR
 
 ### SecureROM (Stage 1) (truely read-only through Mask ROM)
