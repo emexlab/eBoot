@@ -760,7 +760,7 @@ static void recovery_console_reset(void)
 static void recovery_reset(void)
 {
     udc_write(UDC_REG_EP_CTRL(RECOVERY_EP), 0);
-    udc_write(UDC_REG_IRQ_STAT, UDC_IRQ_EP_OUT_DONE | UDC_IRQ_EP_IN_DONE);
+    udc_write(UDC_REG_IRQ_STAT, UDC_IRQ_EP_OUT_DONE);
     recovery.active = false;
     recovery.failed = false;
     recovery.armed = false;
@@ -927,6 +927,7 @@ static void recovery_setup(uint64_t setup)
                 break;
             }
             recovery_reset();
+            recovery_console_reset();
             recovery.config = (uint8_t)value;
             ep0_send(NULL, 0, 0);
             break;
@@ -1041,6 +1042,7 @@ bool udc_recovery_run(uint64_t load_addr,
         if(irq & UDC_IRQ_BUS_RESET)
         {
             recovery_reset();
+            recovery_console_reset();
             recovery.config = 0;
             udc_write(UDC_REG_DEV_ADDR, 0);
             udc_write(UDC_REG_IRQ_STAT, UDC_IRQ_BUS_RESET);
@@ -1063,6 +1065,7 @@ bool udc_recovery_run(uint64_t load_addr,
     }
 
     recovery_reset();
+    recovery_console_reset();
     udc_detach();
     return true;
 }
