@@ -599,17 +599,20 @@ bool udc_dfu_run(uint64_t load_addr,
 
 #if !__SecureROM__
 
-#define UDC_EP_BASE(n)      (0x80 + ((uint64_t)(n) * 0x20))
-#define UDC_REG_EP_CTRL(n)  (UDC_EP_BASE(n) + 0x00)
-#define UDC_REG_EP_DMA(n)   (UDC_EP_BASE(n) + 0x08)
-#define UDC_REG_EP_LEN(n)   (UDC_EP_BASE(n) + 0x10)
-#define UDC_REG_EP_STAT(n)  (UDC_EP_BASE(n) + 0x18)
-#define UDC_EP_ENABLE       (1ULL << 4)
-#define RECOVERY_EP         4
-#define RECOVERY_CHUNK      0x8000UL
-#define RECOVERY_EP0_SPACE  0x1000UL
-#define RECOVERY_OVERHEAD   (RECOVERY_EP0_SPACE + RECOVERY_CHUNK)
-#define RECOVERY_CMD_MAX    256
+#define UDC_EP_BASE(n)          (0x80 + ((uint64_t)(n) * 0x20))
+#define UDC_REG_EP_CTRL(n)      (UDC_EP_BASE(n) + 0x00)
+#define UDC_REG_EP_DMA(n)       (UDC_EP_BASE(n) + 0x08)
+#define UDC_REG_EP_LEN(n)       (UDC_EP_BASE(n) + 0x10)
+#define UDC_REG_EP_STAT(n)      (UDC_EP_BASE(n) + 0x18)
+#define UDC_EP_ENABLE           (1ULL << 4)
+#define RECOVERY_EP             4
+#define RECOVERY_CONSOLE_EP     1
+#define RECOVERY_CHUNK          0x8000UL
+#define RECOVERY_EP0_SPACE      0x1000UL
+#define RECOVERY_CONSOLE_DMA    0x200UL
+#define RECOVERY_OVERHEAD       (RECOVERY_EP0_SPACE + RECOVERY_CONSOLE_DMA + RECOVERY_CHUNK)
+#define RECOVERY_CMD_MAX        256
+#define RECOVERY_CONSOLE_CAP    2048
 
 static const uint8_t recovery_device_desc[] = {
     18, USB_DESC_DEVICE, 0x00, 0x02, 0, 0, 0, 64,
@@ -617,10 +620,82 @@ static const uint8_t recovery_device_desc[] = {
 };
 
 static const uint8_t recovery_config_desc[] = {
-    9, USB_DESC_CONFIGURATION, 25, 0, 1, 1, 0, 0x80, 250,
+    9, USB_DESC_CONFIGURATION, 50, 0, 2, 1, 0, 0x80, 250,
     9, 0x04, 0, 0, 1, 0xFF, 0xFF, 0xFF, 0,
-    7, 0x05, 0x04, 0x02, 0x00, 0x02, 0
+    7, 0x05, 0x04, 0x02, 0x00, 0x02, 0,
+    9, 0x04, 1, 0, 0, 0xFF, 0xFF, 0xFF, 0,
+    9, 0x04, 1, 1, 1, 0xFF, 0xFF, 0xFF, 0,
+    7, 0x05, 0x81, 0x02, 0x00, 0x02, 0
 };
+
+static struct {
+    uint8_t *tx_dma;
+    char ring[RECOVERY_CONSOLE_CAP];
+    size_t head;
+    size_t tail;
+    bool open;
+    bool armed;
+} recovery_console;
+
+static void recovery_console_arm(void)
+{
+    if(!recovery.config || !recovery_console.open || recovery_console.armed)
+    {
+        return;
+    }
+
+    size_t avail = recovery_console.head - recovery_console.tail;
+    if(avail == 0)
+    {
+        return;
+    }
+
+    size_t n = avail < RECOVERY_CONSOLE_DMA ? avail : RECOVERY_CONSOLE_DMA;
+    for(size_t i = 0; i < n; i++)
+    {
+        recovery_console.tx_dma[i] = (uint8_t)recovery_console.ring[(recovery_console.tail + i) % RECOVERY_CONSOLE_CAP];
+    }
+    recovery_console.tail += n;
+    recovery_console.armed = true;
+
+    udc_write(UDC_REG_EP_DMA(RECOVERY_CONSOLE_EP), (uint64_t)(uintptr_t)recovery_console.tx_dma);
+    udc_write(UDC_REG_EP_LEN(RECOVERY_CONSOLE_EP), n);
+    udc_write(UDC_REG_EP_CTRL(RECOVERY_CONSOLE_EP), UDC_EP_ENABLE | UDC_EP_START | UDC_EP_DIR_IN);
+}
+
+static void recovery_console_done(void)
+{
+    udc_write(UDC_REG_IRQ_STAT, UDC_IRQ_EP_IN_DONE);
+    recovery_console.armed = false;
+    recovery_console_arm();
+}
+
+static void udc_console_write(const char *s, size_t len)
+{
+    for(size_t i = 0; i < len; i++)
+    {
+        if(recovery_console.head - recovery_console.tail >= RECOVERY_CONSOLE_CAP)
+        {
+            recovery_console.tail++;
+        }
+        recovery_console.ring[recovery_console.head % RECOVERY_CONSOLE_CAP] = s[i];
+        recovery_console.head++;
+    }
+    recovery_console_arm();
+}
+
+static void udc_console_puts(const char *s)
+{
+    if(s != NULL)
+    {
+        udc_console_write(s, strlen(s));
+    }
+}
+
+static void recovery_queue_motd(void)
+{
+    udc_console_puts("\n\nTestTestMeowMrrp\n\n");
+}
 
 static bool recovery_equal(const char *a,
                            const char *b)
@@ -668,6 +743,14 @@ static void recovery_bulk_done(void)
     udc_memcpy(recovery.image + recovery.size, recovery.chunk, (size_t)count);
     recovery.size += (size_t)count;
     recovery_arm();
+}
+
+static void recovery_console_reset(void)
+{
+    udc_write(UDC_REG_EP_CTRL(RECOVERY_CONSOLE_EP), 0);
+    udc_write(UDC_REG_IRQ_STAT, UDC_IRQ_EP_IN_DONE);
+    recovery_console.open = false;
+    recovery_console.armed = false;
 }
 
 static void recovery_reset(void)
@@ -854,9 +937,20 @@ static void recovery_setup(uint64_t setup)
             }
             break;
         case USB_REQ_SET_INTERFACE:
-            if(type == 1 && value <= 1 && !index && !length && recovery.config)
+            if(type == 1 && !length && recovery.config && ((index == 0 && value == 0) || (index == 1 && value <= 1)))
             {
-                ep0_send(NULL, 0, 0);
+                if(ep0_send(NULL, 0, 0) && index == 1)
+                {
+                    if(value == 1)
+                    {
+                        recovery_console.open = true;
+                        recovery_console_arm();
+                    }
+                    else
+                    {
+                        recovery_console_reset();
+                    }
+                }
             }
             else
             {
@@ -865,8 +959,8 @@ static void recovery_setup(uint64_t setup)
             break;
         case USB_REQ_GET_INTERFACE:
         {
-            uint8_t alt = 0;
-            if(type == 0x81 && !index && recovery.config)
+            uint8_t alt = (index == 1 && recovery_console.open) ? 1 : 0;
+            if(type == 0x81 && index <= 1 && recovery.config)
             {
                 ep0_send(&alt, 1, length);
             }
@@ -919,7 +1013,10 @@ bool udc_recovery_run(uint64_t load_addr,
     }
 
     ep0_dma_buf = (uint8_t *)(uintptr_t)load_addr;
-    recovery.chunk = ep0_dma_buf + RECOVERY_EP0_SPACE;
+    recovery_console.tx_dma = ep0_dma_buf + RECOVERY_EP0_SPACE;
+    recovery_console.head = 0;
+    recovery_console.tail = 0;
+    recovery.chunk = recovery_console.tx_dma + RECOVERY_CONSOLE_DMA;
     recovery.image = recovery.chunk + RECOVERY_CHUNK;
     recovery.capacity = (size_t)(max_size - RECOVERY_OVERHEAD);
     recovery.config = 0;
@@ -929,6 +1026,8 @@ bool udc_recovery_run(uint64_t load_addr,
 
     udc_init();
     recovery_reset();
+    recovery_console_reset();
+    recovery_queue_motd();
     udc_write(UDC_REG_CTRL, UDC_CTRL_RUN);
     verbosef("[%T:UDCIO] USB recovery mode ready (PID=0x1281)\n");
 
@@ -946,6 +1045,10 @@ bool udc_recovery_run(uint64_t load_addr,
         if(irq & UDC_IRQ_EP_OUT_DONE)
         {
             recovery_bulk_done();
+        }
+        if(irq & UDC_IRQ_EP_IN_DONE)
+        {
+            recovery_console_done();
         }
         if(irq & UDC_IRQ_SETUP_PKT)
         {
