@@ -20,9 +20,10 @@
  * See LICENSE for the full license terms.
  */
 
+#include <stdio.h>
 #include <fw.h>
 #include <interrupt.h>
-#include <stdio.h>
+#include <exc.h>
 
 static const char *exception_str = NULL;
 static const char *exception_names[] = {
@@ -103,4 +104,48 @@ void fw_hang(void)
     {
         fw_hlt();
     }
+}
+
+/*
+ * the shit that makes sure new SecureROM/eBoot
+ * can run on old hardware... remastered
+ */
+static volatile uintptr_t __probe_recover_pc = 0;
+static void __exception_existance_exception_handler(struct fw_frame *frame)
+{
+    frame->pc = __probe_recover_pc;
+    __probe_recover_pc = 0;
+    fw_cr_write(FW_CR_CREXC, 0);
+}
+
+static bool __exception_phys_addr_is_readable(uintptr_t addr)
+{
+    /* the recovery fishhook =3 */
+    __probe_recover_pc = (uintptr_t)&&fault;
+    __asm__ volatile goto("" : : : "memory" : fault);
+    (void)mmio_read64(addr);
+    __probe_recover_pc = 0;
+    return true;
+fault:
+    return false;
+}
+
+bool exception_phys_addr_is_readable(uintptr_t addr)
+{
+    /* swapping handlers */
+    interrupt_handler_t old_handler = interrupt_get_handler(EMEX64_IC_IRQ_EXCEPTION);
+    interrupt_unregister_handler(EMEX64_IC_IRQ_EXCEPTION);
+    interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, __exception_existance_exception_handler);
+
+    bool readable = __exception_phys_addr_is_readable(addr);
+
+    /* swapping handlers back */
+    interrupt_unregister_handler(EMEX64_IC_IRQ_EXCEPTION);
+    if(old_handler != NULL)
+    {
+        /* if applicable */
+        interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, old_handler);
+    }
+
+    return readable;
 }

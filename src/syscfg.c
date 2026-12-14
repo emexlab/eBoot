@@ -28,6 +28,7 @@
 #include <stdbool.h>
 #include <interrupt.h>
 #include <syscfg.h>
+#include <exc.h>
 
 /* RCFG (Read-Only Configuration (OTP)) */
 #define EMEX64_SYSCFG_RCFG_REG_MVER         0x00
@@ -55,35 +56,7 @@
 
 #define SYSCFG_CHIPSET_STR_LEN    10u
 
-/*
- * the shit that makes sure new SecureROM/eBoot
- * can run on old hardware.
- */
-static volatile uintptr_t __probe_recover_pc = 0;
-static void __syscfg_existance_exception_handler(struct fw_frame *frame)
-{
-    frame->pc = __probe_recover_pc;
-    __probe_recover_pc = 0;
-    fw_cr_write(FW_CR_CREXC, 0);
-}
-
 static bool __syscfg_exists = false;
-static bool __syscfg_probe_syscfg(void)
-{
-    /* the recovery fishhook =3 */
-    __probe_recover_pc = (uintptr_t)&&fault;
-
-    /* the probe it self */
-    __asm__ volatile goto("" : : : "memory" : fault);
-    (void)mmio_read64(EMEX64_SYSCFG_BASE);
-    __probe_recover_pc = 0;
-    return true;
-
-fault:
-    /* definetly does not exist */
-    return false;
-}
-
 static bool __syscfg_probed = false;
 static bool __syscfg_init(void)
 {
@@ -92,25 +65,8 @@ static bool __syscfg_init(void)
     {
         return __syscfg_exists;
     }
-
-    /* arming existance */
     __syscfg_probed = true;
-
-    /* swapping handler */
-    interrupt_handler_t old_handler = interrupt_get_handler(EMEX64_IC_IRQ_EXCEPTION);
-    interrupt_unregister_handler(EMEX64_IC_IRQ_EXCEPTION);
-    interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, __syscfg_existance_exception_handler);
-
-    /* probing existance of mapping */
-    __syscfg_exists = __syscfg_probe_syscfg();
-
-    /* reswapping */
-    interrupt_unregister_handler(EMEX64_IC_IRQ_EXCEPTION);
-    if(old_handler != NULL)
-    {
-        interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, old_handler);
-    }
-
+    __syscfg_exists = exception_phys_addr_is_readable(EMEX64_SYSCFG_BASE);
     return __syscfg_exists;
 }
 

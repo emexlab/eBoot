@@ -174,7 +174,10 @@ void eboot_main(struct e64_boot_info *info,
     put_tlabel_set(tlabel_table[eboot_info->stage]);
 
     /* finding syscfg read-only data for crypto verification */
-    img4_bootstrap(eboot_info);
+    if(!img4_bootstrap(eboot_info))
+    {
+        return;
+    }
 
     if(eboot_info->stage == kEBootStageLLB ||
        eboot_info->stage == kEBootStageEBSS)
@@ -523,7 +526,10 @@ void securerom_main(void)
     banner_output();
 
     /* finding syscfg read-only data for crypto verification */
-    img4_bootstrap(NULL);
+    if(!img4_bootstrap(NULL))
+    {
+        return;
+    }
 
     /* bring PCIe controller to life */
     if(pcie_init() <= 0)
