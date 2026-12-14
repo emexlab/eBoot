@@ -55,7 +55,6 @@
 #define EMEX64_SYSCFG_BASE      (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 33))    /* System Configuration */
 #define EMEX64_LLBF_BASE        (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 35))    /* Low Level Bootloader Flash */
 
-
 /* PCIe related crap*/
 #define EMEX64_PCIE_ECAM_BASE   (EMEX64_MMIO_BASE + 0x0000000100000000)
 #define EMEX64_PCIE_ECAM_SIZE   0x0000000020000000

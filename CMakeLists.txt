@@ -281,6 +281,7 @@ set(FIRMWARE_VERSION_INPUTS
     src/io/uart.c
     src/io/sata.c
     src/io/nvme.c
+    src/io/llbf.c
     src/fs/fat.c
     src/fs/ext4.c
     src/fs/universal.c
@@ -396,6 +397,7 @@ set(SECUREROM_SOURCES
     src/io/usb.c
     src/io/usbms.c
     src/io/udc.c
+    src/io/llbf.c
     src/fs/fat.c
     src/fs/ext4.c
     src/fs/universal.c

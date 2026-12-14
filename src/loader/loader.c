@@ -110,7 +110,7 @@ int loader_load_img4(struct universal_fs_volume *boot_volume,
     if(err != IMG4_OK)
     {
         free(buf);
-        printf("[%T:IMG4Loader] '%s' %s, not showing it\n", path, img4_error(err));
+        printf("[%T:IMG4Loader] '%s' %s, not loading it\n", path, img4_error(err));
         return IMG4_ERR_FORMAT;
     }
 

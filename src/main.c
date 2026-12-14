@@ -41,6 +41,7 @@
 #include <io/nvme.h>
 #include <io/sata.h>
 #include <io/usb.h>
+#include <io/llbf.h>
 #include <fs/fat.h>
 #include <interrupt.h>
 #include <display.h>
@@ -531,6 +532,45 @@ void securerom_main(void)
         return;
     }
 
+    /* initializing installed boot personalization */
+    uint8_t nonce[NVRAM_NONCE_BYTES];
+    uint8_t hash[IMG4_NONCE_HASH_SIZE];
+    nvram_read_boot_nonce(nonce);
+    shake256(hash, sizeof(hash), nonce, sizeof(nonce));
+    memcpy(img4_this_device.nonce_hash, hash, sizeof(hash));
+
+    if(llbf_is_available())
+    {
+        void *buffer = memalign(EMEX64_PAGE_SIZE, EMEX64_LLBF_SIZE);
+        if(buffer == NULL)
+        {
+            printf("[%T] out of memory??? im oblivious?!\n");
+            return;
+        }
+        printf("[%T] LLB buffer allocated (%p)\n", buffer);
+
+        if(!llbf_read(buffer, EMEX64_LLBF_SIZE))
+        {
+            free(buffer);
+            goto disk_mode;
+        }
+
+        struct img4_image llb_image;
+        int err = img4_verify((const uint8_t *)buffer, EMEX64_LLBF_SIZE, EBOOT_LOADER_IMAGE_LLB_TYPE, &img4_root_master, &img4_this_device, &llb_image, false);
+        if(err != IMG4_OK)
+        {
+            free(buffer);
+            printf("[%T] LLB %s, not loading it\n", img4_error(err));
+            goto disk_mode;
+        }
+
+        /* booting into LLB */
+        securerom_boot_into_next_stage(&llb_image, 0, 0, "LLB", kEBootStageLLB);
+
+        free(buffer);
+    }
+
+disk_mode:
     /* bring PCIe controller to life */
     if(pcie_init() <= 0)
     {
@@ -541,13 +581,6 @@ void securerom_main(void)
     nvme_init();
     sata_init();
     usb_init();
-
-    /* initializing installed boot personalization */
-    uint8_t nonce[NVRAM_NONCE_BYTES];
-    uint8_t hash[IMG4_NONCE_HASH_SIZE];
-    nvram_read_boot_nonce(nonce);
-    shake256(hash, sizeof(hash), nonce, sizeof(nonce));
-    memcpy(img4_this_device.nonce_hash, hash, sizeof(hash));
 
     /* trying to boot from each block device */
     int blkc = blk_count();
