@@ -98,5 +98,5 @@ _start:
     bl eboot_main@plt
 .poweroff:
     /* telling platform device to turn off */
-    stq EMEX64_PLATFORM_REG_PWR, 0
+    stq EMEX64_PLATFORM_REG_PWR, 1  /* default shall be reboot */
     b .poweroff@pcrel

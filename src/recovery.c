@@ -127,7 +127,6 @@ int recovery_command(const char *command,
             "bgcolor     set the display background color\n"
             "getenv      retrieve an environment variable\n"
             "setenv      set an environment variable\n"
-            "printenv    display environment variable\n"
             "saveenv     save environment to NVRAM\n"
             "reboot      reboot the device\n"
             "status      display recovery status\n"
