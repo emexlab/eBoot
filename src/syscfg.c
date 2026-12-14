@@ -112,7 +112,7 @@ uint32_t syscfg_get_bdid(void)
 {
     if(__syscfg_init())
     {
-        return (uint16_t)(mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_BDID) & 0xFFFFULL);
+        return (uint16_t)(mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_BDID) & 0xFFFFFFFFULL);
     }
     return 0x0;
 }
