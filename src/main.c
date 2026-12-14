@@ -251,7 +251,7 @@ void eboot_main(struct e64_boot_info *info,
             for(;;)
             {
                 size_t dfu_size = 0;
-                if(!udc_dfu_run((uint64_t)(uintptr_t)dfu_buf, dfu_max, &dfu_size))
+                if(!udc_dfu_run((uint64_t)(uintptr_t)dfu_buf, dfu_max, &dfu_size, true))
                 {
                     continue;
                 }
@@ -635,7 +635,7 @@ void securerom_main(void)
     for(;;)
     {
         size_t dfu_size = 0;
-        if(!udc_dfu_run((uint64_t)(uintptr_t)dfu_buf, dfu_max, &dfu_size))
+        if(!udc_dfu_run((uint64_t)(uintptr_t)dfu_buf, dfu_max, &dfu_size, false))
         {
             continue;
         }

@@ -249,7 +249,8 @@ static size_t append_str(char *buf,
 
 static void format_serial_string(char *buf,
                                  uint64_t ecid,
-                                 uint16_t cpid)
+                                 uint16_t cpid,
+                                 bool ommit_srtg)
 {
     static const char hex[] = "0123456789ABCDEF";
     size_t pos = 0;
@@ -272,7 +273,7 @@ static void format_serial_string(char *buf,
         }
     }
 
-    pos = append_str(buf, pos, " IBFL:3C SRTG:[" EBOOT_BUILD_TAG "]");
+    pos = append_str(buf, pos, ommit_srtg ? " IBFL:3C" : " IBFL:3C SRTG:[" EBOOT_BUILD_TAG "]");
     buf[pos] = '\0';
 }
 
@@ -315,7 +316,8 @@ static void dfu_reset_state(void)
 }
 
 static void handle_get_descriptor(uint16_t wValue,
-                                  uint16_t wLength)
+                                  uint16_t wLength,
+                                  bool ommit_srtg)
 {
     uint8_t desc_type = (uint8_t)(wValue >> 8);
     uint8_t desc_idx = (uint8_t)(wValue & 0xFF);
@@ -348,7 +350,7 @@ static void handle_get_descriptor(uint16_t wValue,
             else if(desc_idx == 3)
             {
                 char serial[121];
-                format_serial_string(serial, img4_this_device.ecid, (uint16_t)img4_this_device.chip);
+                format_serial_string(serial, img4_this_device.ecid, (uint16_t)img4_this_device.chip, ommit_srtg);
                 uint16_t len = build_utf16_string(str_desc, serial);
                 ep0_send(str_desc, len, wLength);
             }
@@ -461,7 +463,8 @@ static void handle_dfu_request(uint8_t bmRequestType,
     ep0_stall();
 }
 
-static void handle_setup_packet(uint64_t setup)
+static void handle_setup_packet(uint64_t setup,
+                                bool ommit_srtg)
 {
     uint8_t bmRequestType = (uint8_t)(setup & 0xFF);
     uint8_t bRequest = (uint8_t)((setup >> 8) & 0xFF);
@@ -491,7 +494,7 @@ static void handle_setup_packet(uint64_t setup)
             udc_write(UDC_REG_DEV_ADDR, wValue & 0x7F);
             break;
         case USB_REQ_GET_DESCRIPTOR:
-            handle_get_descriptor(wValue, wLength);
+            handle_get_descriptor(wValue, wLength, ommit_srtg);
             break;
         case USB_REQ_GET_CONFIGURATION:
             ep0_send(&dfu.usb_config, 1, wLength);
@@ -529,7 +532,8 @@ void udc_detach(void)
 
 bool udc_dfu_run(uint64_t load_addr,
                  uint64_t max_size,
-                 size_t *out_size)
+                 size_t *out_size,
+                 bool ommit_srtg)
 {
     if(max_size <= 0x2000 || max_size > UINT64_MAX - load_addr)
     {
@@ -562,7 +566,7 @@ bool udc_dfu_run(uint64_t load_addr,
         {
             uint64_t setup = udc_read(UDC_REG_SETUP);
             udc_write(UDC_REG_IRQ_STAT, UDC_IRQ_SETUP_PKT);
-            handle_setup_packet(setup);
+            handle_setup_packet(setup, ommit_srtg);
         }
         if(dfu.manifest_ready)
         {
@@ -698,7 +702,7 @@ static void recovery_descriptor(uint16_t value,
             }
             else
             {
-                handle_get_descriptor(value, length);
+                handle_get_descriptor(value, length, true);
             }
             break;
         default:
