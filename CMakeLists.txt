@@ -44,9 +44,6 @@ endif()
 set(LOGO_PNG            "${CMAKE_CURRENT_SOURCE_DIR}/logo.png" CACHE FILEPATH "Boot logo PNG")
 set(LOGO_SIZE           "128" CACHE STRING "Boot logo dimension")
 set(IMG4_KEYS           "$ENV{HOME}/.emexlabs/img4" CACHE PATH "Directory holding IMG4 signing keys")
-set(EXTRA_DISK_FILES    "" CACHE STRING "Additional files to copy into disk.img")
-set(EXTRA_BOOT_IM4P     "" CACHE STRING "Additional normal boot IM4P components")
-set(EXTRA_RESTORE_IM4P  "" CACHE STRING "Additional restore IM4P components")
 
 # Output directories
 set(GEN_INCLUDE_DIR "${CMAKE_BINARY_DIR}/include")
@@ -55,7 +52,6 @@ set(ELF_DIR         "${CMAKE_BINARY_DIR}/elf")
 set(BIN_DIR         "${CMAKE_BINARY_DIR}/bin")
 set(IM4P_DIR        "${CMAKE_BINARY_DIR}/im4p")
 set(IMG4_DIR        "${CMAKE_BINARY_DIR}/img4")
-set(IM4M_DIR        "${CMAKE_BINARY_DIR}/im4m")
 
 file(MAKE_DIRECTORY
     "${GEN_INCLUDE_DIR}/loader"
@@ -345,6 +341,7 @@ add_custom_command(
     COMMENT "Generating test ECID"
     VERBATIM
 )
+add_custom_target(generate_ecid DEPENDS "${ECID_FILE}")
 
 # Common compile flags
 set(EMEX64_BASE_CFLAGS
@@ -546,7 +543,7 @@ img4_pack_elf(llb   illb "LLB"  "${ELF_DIR}/llb.elf")
 img4_pack_elf(ebss  ebss "eBSS" "${ELF_DIR}/ebss.elf")
 img4_pack_elf(ebec  ebec "eBEC" "${ELF_DIR}/ebec.elf")
 
-# Logo & Bootable GPT/ESP Disk Image
+# Logo
 set(LOGO_BIN  "${BIN_DIR}/emexlogo.bin")
 set(LOGO_IM4P "${IM4P_DIR}/emexlogo.im4p")
 add_custom_command(
@@ -566,18 +563,15 @@ add_custom_command(
     VERBATIM
 )
 
-# Manifest
 img4_manifest(boot
     "${IM4P_DIR}/llb.im4p"
     "${IM4P_DIR}/eboot.im4p"
-    "${IM4P_DIR}/emexlogo.im4p"
-    ${EXTRA_BOOT_IM4P}
+    "${LOGO_IM4P}"
 )
 
 img4_manifest(restore
     "${IM4P_DIR}/ebss.im4p"
     "${IM4P_DIR}/ebec.im4p"
-    ${EXTRA_RESTORE_IM4P}
 )
 
 img4_stitch(llb boot)
@@ -586,86 +580,17 @@ img4_stitch(emexlogo boot)
 img4_stitch(ebss restore)
 img4_stitch(ebec restore)
 
-foreach(PAYLOAD IN LISTS EXTRA_BOOT_IM4P)
-    get_filename_component(NAME "${PAYLOAD}" NAME_WE)
-    set(OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/../Build/${NAME}.img4")
-
-    add_custom_command(
-        OUTPUT "${OUTPUT}"
-        COMMAND sh -c
-                "\"${IMG4_TOOL}\" --ecid $(cat \"${ECID_FILE}\") stitch \"${IMG4_KEYS}\" \"${PAYLOAD}\" \"${IM4M_DIR}/boot.im4m\" \"${OUTPUT}\""
-        DEPENDS
-            "${PAYLOAD}"
-            "${IM4M_DIR}/boot.im4m"
-            "${IMG4_TOOL}"
-            "${ECID_FILE}"
-            "${IMG4_KEYS}/root.der"
-        COMMENT "Stitching ${OUTPUT}"
-        VERBATIM
-    )
-endforeach()
-
-set(LLB_IMG4   "${IMG4_DIR}/llb.img4")
-set(EBOOT_IMG4 "${IMG4_DIR}/eboot.img4")
-set(EBSS_IMG4  "${IMG4_DIR}/ebss.img4")
-set(EBEC_IMG4  "${IMG4_DIR}/ebec.img4")
-set(LOGO_IMG4  "${IMG4_DIR}/emexlogo.img4")
-
-set(BOOT_DISK_FILES "${LLB_IMG4}" "${EBOOT_IMG4}" "${LOGO_IMG4}")
-set(ALL_DISK_FILES  ${BOOT_DISK_FILES} ${EXTRA_DISK_FILES})
-
-set(DISK_IMG        "${CMAKE_BINARY_DIR}/disk.img")
-set(BOOT_IMG        "${CMAKE_BINARY_DIR}/boot.img")
-set(BOOT_ROOT       "${CMAKE_BINARY_DIR}/bootroot")
-
-find_program(MKE2FS NAMES mke2fs
-    HINTS
-        /opt/homebrew/opt/e2fsprogs/sbin
-        /usr/local/opt/e2fsprogs/sbin
-    REQUIRED
-)
-
-find_program(SGDISK NAMES sgdisk REQUIRED)
-
-add_custom_command(
-    OUTPUT "${DISK_IMG}"
-
-    COMMAND "${CMAKE_COMMAND}" -E rm -f "${DISK_IMG}" "${BOOT_IMG}"
-    COMMAND "${CMAKE_COMMAND}" -E rm -rf "${BOOT_ROOT}"
-    COMMAND "${CMAKE_COMMAND}" -E make_directory "${BOOT_ROOT}"
-    COMMAND "${CMAKE_COMMAND}" -E copy ${ALL_DISK_FILES} "${BOOT_ROOT}/"
-
-    COMMAND dd if=/dev/zero "of=${BOOT_IMG}" bs=1048576 count=64
-    COMMAND "${MKE2FS}" -t ext4 -F -q
-            -b 4096
-            -I 256
-            -m 0
-            -O none,extent,filetype,64bit,sparse_super,large_file
-            -L BOOTROM
-            -d "${BOOT_ROOT}"
-            "${BOOT_IMG}"
-
-    COMMAND dd if=/dev/zero "of=${DISK_IMG}" bs=1048576 count=66
-    COMMAND "${SGDISK}"
-            -n 1:2048:+64M
-            -t 1:8300
-            -c 1:BOOTROM
-            "${DISK_IMG}"
-
-    COMMAND dd "if=${BOOT_IMG}" "of=${DISK_IMG}"
-            bs=1048576 seek=1 conv=notrunc
-
-    COMMAND "${CMAKE_COMMAND}" -E rm -f "${BOOT_IMG}"
-    COMMAND "${CMAKE_COMMAND}" -E rm -rf "${BOOT_ROOT}"
-
-    DEPENDS ${ALL_DISK_FILES}
-    COMMENT "Building GPT/ext4 image ${DISK_IMG}"
-    VERBATIM
-)
-
 add_custom_target(firmware ALL
-    DEPENDS "${SECUREROM_IMG}" "${EBSS_IMG4}" "${EBEC_IMG4}" "${DISK_IMG}"
+    DEPENDS
+        "${SECUREROM_IMG}"
+        "${IM4P_DIR}/llb.im4p"
+        "${IM4P_DIR}/eboot.im4p"
+        "${IM4P_DIR}/ebss.im4p"
+        "${IM4P_DIR}/ebec.im4p"
+        "${LOGO_IM4P}"
 )
+
+add_dependencies(firmware generate_ecid)
 
 # Firebloom inspired compiler hardening 🔥🌸
 option(EBOOT_FIREBLOOM "Enable strict firmware compiler diagnostics" ON)
