@@ -74,6 +74,21 @@ bool llbf_is_available(void)
     return __llbf_exists;
 }
 
+static void __llbf_wait_till_ready(void)
+{
+    /* maybe we shall wait till it's ready */
+    printf("[%T:LLBFIO] waiting till ready\n");
+    for(;;)
+    {
+        uint64_t status = mmio_read64(EMEX64_LLBF_BASE + LLBF_REG_STATUS);
+        if((status & LLBF_STATUS_READY) == LLBF_STATUS_READY)
+        {
+            break;
+        }
+    }
+    printf("[%T:LLBFIO] is ready\n");
+}
+
 bool llbf_read(void *buffer,
                size_t size)
 {
@@ -82,13 +97,15 @@ bool llbf_read(void *buffer,
         return false;
     }
 
-    printf("[%T:LLBFIO] initial status: 0x%llx\n", (unsigned long long)mmio_read64( EMEX64_LLBF_BASE + LLBF_REG_STATUS));
+    printf("[%T:LLBFIO] initial status: 0x%llx\n", (uint64_t)mmio_read64(EMEX64_LLBF_BASE + LLBF_REG_STATUS));
     mmio_write64(EMEX64_LLBF_BASE + LLBF_REG_CTRL, LLBF_CTRL_CLEAR_ERROR);
+
+    __llbf_wait_till_ready();
 
     printf("[%T:LLBFIO] setting DMA address\n");
     mmio_write64(EMEX64_LLBF_BASE + LLBF_REG_DMA_ADDR, (uint64_t)(uintptr_t)buffer);
 
-    printf("[%T:LLBFIO] triggering read mode\n");
+    printf("[%T:LLBFIO] triggering read operation\n");
     mmio_write64(EMEX64_LLBF_BASE + LLBF_REG_CTRL, LLBF_CTRL_READ);
 
     printf("[%T:LLBFIO] waiting on read to complete\n");
@@ -109,4 +126,39 @@ bool llbf_read(void *buffer,
     }
     printf("[%T:LLBFIO] read completed\n");
     return true;
+}
+
+bool llbf_is_locked(void)
+{
+    if(!llbf_is_available())
+    {
+        return true;
+    }
+
+    uint64_t status = mmio_read64(EMEX64_LLBF_BASE + LLBF_REG_STATUS);
+    bool locked = ((status & LLBF_STATUS_LOCKED) == LLBF_STATUS_LOCKED);
+    return locked;
+}
+
+bool llbf_lock(void)
+{
+    if(!llbf_is_available())
+    {
+        return true;
+    }
+
+    if(llbf_is_locked())
+    {
+        printf("[%T:LLBFIO] already locked\n");
+        return true;
+    }
+
+    __llbf_wait_till_ready();
+
+    uint64_t ctrl = mmio_read64(EMEX64_LLBF_BASE + LLBF_REG_CTRL);
+    mmio_write64(EMEX64_LLBF_BASE + LLBF_REG_CTRL, ctrl & LLBF_CTRL_LOCK);
+
+    bool success = llbf_is_locked();
+    printf("[%T:LLBFIO] %s\n", success ? "successfully locked" : "failed to lock");
+    return success;
 }
