@@ -221,7 +221,6 @@ void eboot_main(struct e64_boot_info *info,
         banner_output(eboot_info->stage);
         verbosef("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
 
-        uint64_t fb_addr = (uint64_t)FB_ADDR(gui.fb);
         __eboot_malloc_init(info);
 
         /* for the eBoot load stage */
@@ -305,6 +304,7 @@ void eboot_main(struct e64_boot_info *info,
         info->image_start = dram_base;
         info->firmware_end = (uint64_t)__bss_end;
         info->image_end = dram_base + eboot_image.size;
+        uintptr_t fb_addr = (uintptr_t)FB_ADDR(gui.fb);
         if(fb_addr)
         {
             info->screen_y = (uint64_t)(gui.line + (gui.column != 0)) * GUI_LINE_HEIGHT + GUI_MARGIN;
