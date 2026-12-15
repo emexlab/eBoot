@@ -152,6 +152,8 @@ EBootMode wait_on_combo(uint64_t sec)
     if(freq == 0)
     {
         /* oop =< */
+        interrupt_unregister_handler(EMEX64_IC_IRQ_TIMER);
+        interrupt_unregister_handler(EMEX64_IC_IRQ_8042);
         return kbd_state.requested_mode;
     }
 

@@ -560,6 +560,12 @@ void securerom_main(void)
     shake256(hash, sizeof(hash), nonce, sizeof(nonce));
     memcpy(img4_this_device.nonce_hash, hash, sizeof(hash));
 
+    /* bring PCIe controller to life */
+    if(pcie_init() <= 0)
+    {
+        return;
+    }
+
     /* in what mode does the user want to boot? */
     EBootMode mode = wait_on_combo(2);
     printf("[%T] EBootMode: 0x%x\n", mode);
@@ -600,12 +606,6 @@ void securerom_main(void)
     }
 
 disk_mode:
-    /* bring PCIe controller to life */
-    if(pcie_init() <= 0)
-    {
-        return;
-    }
-
     /* each driver registers their block device */
     nvme_init();
     sata_init();
