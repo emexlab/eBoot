@@ -102,6 +102,69 @@ static bool img4_bootstrap(struct eboot_info *eboot_info)
     return true;
 }
 
+static void eboot_switch_nonce_bootnonce(void)
+{
+    /* initializing installed boot personalization */
+    uint8_t nonce[NVRAM_NONCE_BYTES];
+    uint8_t hash[IMG4_NONCE_HASH_SIZE];
+    nvram_read_boot_nonce(nonce);
+    shake256(hash, sizeof(hash), nonce, sizeof(nonce));
+    memcpy(img4_this_device.nonce_hash, hash, sizeof(hash));
+}
+
+static void eboot_switch_nonce_apnonce(void)
+{
+    /* initializing ApNonce generator if needed */
+    uint8_t nonce[NVRAM_NONCE_BYTES];
+    uint8_t hash[IMG4_NONCE_HASH_SIZE];
+    uint64_t nonce_generator = mmio_read64(NVRAM_BASE + NVRAM_REG_AP_NONCE_GENERATOR);
+    if(nonce_generator == 0)
+    {
+        printf("[%T] ApNonce generator is 0, trying to generate\n");
+
+        /* trying to generate new random number for nonce generator */
+        for(uint32_t attempt = 0; attempt < 16 && nonce_generator == 0; attempt++)
+        {
+            /* on real hardware it could be the case it is not yet ready */
+            __asm__ __volatile__("rdrnd %0" : "=r"(nonce_generator));
+            if(nonce_generator != 0)
+            {
+                break;
+            }
+
+            /*
+             * TODO: add a sleep symbol to libc (must be timer based
+             * we don't wanna burn CPU cycles), 2nd of all, we wanna
+             * give TRNG time to setup, and 3rd of all we don't wanna
+             * generate heat in a SecureROM, like at all.
+             *
+             * usleep(500);
+             */
+        }
+
+        /* assigning new nonce generator */
+        mmio_write64(NVRAM_BASE + NVRAM_REG_AP_NONCE_GENERATOR, nonce_generator);
+
+        /* checking if nonce generator value write was successful */
+        nonce_generator = mmio_read64(NVRAM_BASE + NVRAM_REG_AP_NONCE_GENERATOR);
+        if(nonce_generator == 0)
+        {
+            printf("[%T] ApNonce generator is still 0 which is illegal\n");
+            return;
+        }
+    }
+
+    /* initializing DFU personalization =3 */
+    if(nvram_generate_nonce())
+    {
+        printf("[%T] ApNonce generation failed\n");
+        return;
+    }
+    nvram_read_nonce(nonce);
+    shake256(hash, sizeof(hash), nonce, sizeof(nonce));
+    memcpy(img4_this_device.nonce_hash, hash, sizeof(hash));
+}
+
 #if !__SecureROM__
 
 static void __eboot_malloc_init(struct e64_boot_info *info)
@@ -444,7 +507,9 @@ void eboot_main(struct e64_boot_info *info,
         {
             if(eboot_info->mode == kEBootModeRecovery)
             {
+                eboot_switch_nonce_apnonce();
                 eboot_recovery_mode_run(info, eboot_info, &symtab);
+                eboot_switch_nonce_bootnonce();
             }
 
             /* first open the boot disk */
@@ -647,12 +712,7 @@ void securerom_main(void)
         return;
     }
 
-    /* initializing installed boot personalization */
-    uint8_t nonce[NVRAM_NONCE_BYTES];
-    uint8_t hash[IMG4_NONCE_HASH_SIZE];
-    nvram_read_boot_nonce(nonce);
-    shake256(hash, sizeof(hash), nonce, sizeof(nonce));
-    memcpy(img4_this_device.nonce_hash, hash, sizeof(hash));
+    eboot_switch_nonce_bootnonce();
 
     /* in what mode does the user want to boot? */
     EBootMode mode = wait_on_combo(2);
@@ -752,53 +812,7 @@ disk_mode:
     printf("[%T] no bootable disk found, fallback into DFU download mode\n");
 
 dfu_mode:
-    /* initializing ApNonce generator if needed */
-    uint64_t nonce_generator = mmio_read64(NVRAM_BASE + NVRAM_REG_AP_NONCE_GENERATOR);
-    if(nonce_generator == 0)
-    {
-        printf("[%T] ApNonce generator is 0, trying to generate\n");
-
-        /* trying to generate new random number for nonce generator */
-        for(uint32_t attempt = 0; attempt < 16 && nonce_generator == 0; attempt++)
-        {
-            /* on real hardware it could be the case it is not yet ready */
-            __asm__ __volatile__("rdrnd %0" : "=r"(nonce_generator));
-            if(nonce_generator != 0)
-            {
-                break;
-            }
-
-            /*
-             * TODO: add a sleep symbol to libc (must be timer based
-             * we don't wanna burn CPU cycles), 2nd of all, we wanna
-             * give TRNG time to setup, and 3rd of all we don't wanna
-             * generate heat in a SecureROM, like at all.
-             *
-             * usleep(500);
-             */
-        }
-
-        /* assigning new nonce generator */
-        mmio_write64(NVRAM_BASE + NVRAM_REG_AP_NONCE_GENERATOR, nonce_generator);
-
-        /* checking if nonce generator value write was successful */
-        nonce_generator = mmio_read64(NVRAM_BASE + NVRAM_REG_AP_NONCE_GENERATOR);
-        if(nonce_generator == 0)
-        {
-            printf("[%T] ApNonce generator is still 0 which is illegal\n");
-            return;
-        }
-    }
-
-    /* initializing DFU personalization =3 */
-    if(nvram_generate_nonce())
-    {
-        printf("[%T] ApNonce generation failed\n");
-        return;
-    }
-    nvram_read_nonce(nonce);
-    shake256(hash, sizeof(hash), nonce, sizeof(nonce));
-    memcpy(img4_this_device.nonce_hash, hash, sizeof(hash));
+    eboot_switch_nonce_apnonce();
 
     /* DFU download mode */
     size_t dfu_max = malloc_max_aligned(EMEX64_PAGE_SIZE);

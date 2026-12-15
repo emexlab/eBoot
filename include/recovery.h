@@ -25,6 +25,7 @@
 
 #include <fw.h>
 #include <stdint.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <boot/header.h>
 #include <EmexToolchain/Boot/e64boot.h>
@@ -40,6 +41,7 @@ struct recovery_context {
     uint64_t ramdisk_base;
     uint64_t ramdisk_size;
     uint8_t im4m_digest[IMG4_DIGEST_SIZE];
+    bool boot_manifest_locked;
 };
 
 int recovery_command(const char *command, const uint8_t *upload, size_t size, char *reply, size_t reply_cap, void *opaque);

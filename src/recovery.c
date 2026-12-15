@@ -213,23 +213,34 @@ int recovery_command(const char *command,
     else if(strcmp(command, "boot-manifest") == 0)
     {
         struct recovery_context *ctx = opaque;
+        if(ctx->boot_manifest_locked)
+        {
+            printf("[%T] install manifest authorization failed, because a other one was already authorized\n");
+            return -1;
+        }
+
         struct img4_image image;
         if(!ctx || !ctx->einfo || ctx->einfo->magic != EBOOT_INFO_MAGIC || ctx->einfo->version != EBOOT_INFO_VERSION)
         {
             return -1;
         }
 
+        bool pinned = (ctx->einfo->stage == kEBootStageEBEC);
         ctx->einfo->im4m_flags &= ~EBOOT_IM4M_INSTALL;
         memset(ctx->einfo->install_im4m_digest, 0, 64);
-        if(!upload || !size || img4_verify(upload, size, EBOOT_LOADER_IMAGE_BOOTMANIFEST_TYPE, &img4_root_master, &img4_this_device, &image, true) != IMG4_OK || image.size != 64 || image.kbag_count != 0)
+        if(!upload || !size || img4_verify(upload, size, EBOOT_LOADER_IMAGE_BOOTMANIFEST_TYPE, &img4_root_master, &img4_this_device, &image, pinned) != IMG4_OK || image.size != 64 || image.kbag_count != 0)
         {
             printf("[%T] install manifest authorization rejected\n");
             return -1;
         }
 
+        memcpy(img4_this_device.im4m_digest, image.im4m_digest, IMG4_DIGEST_SIZE);
+        memcpy(ctx->einfo->im4m_digest, image.im4m_digest, IMG4_DIGEST_SIZE);
         memcpy(ctx->einfo->install_im4m_digest, image.data, 64);
         ctx->einfo->im4m_flags |= EBOOT_IM4M_INSTALL;
         verbosef("[%T] install manifest authorized\n");
+
+        ctx->boot_manifest_locked = true;
 
         return 0;
     }
