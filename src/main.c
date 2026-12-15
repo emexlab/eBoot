@@ -541,6 +541,10 @@ void securerom_main(void)
     /* in what mode does the user want to boot? */
     EBootMode mode = wait_on_combo(2);
     printf("[%T] EBootMode: 0x%x\n", mode);
+    if(mode == kEBootModeDFU)
+    {
+        goto dfu_mode;
+    }
 
     if(llbf_is_available())
     {
@@ -622,6 +626,7 @@ disk_mode:
     /* ouweeeeee */
     printf("[%T] no bootable disk found, fallback into DFU download mode\n");
 
+dfu_mode:
     /* initializing ApNonce generator if needed */
     uint64_t nonce_generator = mmio_read64(NVRAM_BASE + NVRAM_REG_AP_NONCE_GENERATOR);
     if(nonce_generator == 0)
