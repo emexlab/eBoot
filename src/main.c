@@ -513,6 +513,16 @@ void eboot_main(struct e64_boot_info *info,
                 eboot_switch_nonce_apnonce();
                 eboot_recovery_mode_run(info, eboot_info, &symtab);
                 eboot_switch_nonce_bootnonce();
+
+                /*
+                 * this means LLB never locked syscfg
+                 * and LLBF and when we got here it
+                 * means the users commited a
+                 * "fsboot" command, so we shall
+                 * lock it here...
+                 */
+                syscfg_lock();
+                llbf_lock();
             }
 
             /* first open the boot disk */
