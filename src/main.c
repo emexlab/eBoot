@@ -351,6 +351,11 @@ void eboot_main(struct e64_boot_info *info,
 
         if(eboot_info->stage == kEBootStageEBoot)
         {
+            if(eboot_info->mode == kEBootModeRecovery)
+            {
+                goto recovery_mode;
+            }
+
             /* first open the boot disk */
             static struct disk boot_disk;
             if(!loader_open_disk(info->boot_device, info->boot_port, &boot_disk))
@@ -418,6 +423,7 @@ void eboot_main(struct e64_boot_info *info,
             /* should never return */
         }
         else if(eboot_info->stage == kEBootStageEBEC)
+    recovery_mode:
         {
             /* reserve half of free DRAM for USB uploads so ramdisk + kernel fit alongside it */
             size_t upload_capacity = (malloc_max_aligned(EMEX64_PAGE_SIZE) / 2) & ~(size_t)(EMEX64_PAGE_SIZE - 1);
