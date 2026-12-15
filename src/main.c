@@ -274,22 +274,79 @@ void eboot_main(struct e64_boot_info *info,
 
             jmp_component_name = "eBoot";
 
-            /* first open the boot disk */
             static struct disk boot_disk;
-            if(!loader_open_disk(info->boot_device, info->boot_port, &boot_disk))
-            {
-                return;
-            }
-
             static struct universal_fs_volume boot_volume;
-            if(!loader_open_volume(&boot_disk, info->partition_lba, &boot_volume))
+            bool loaded = false;
+
+            if(info->boot_device != 0)
             {
-                return;
+                if(!loader_open_disk(info->boot_device, info->boot_port, &boot_disk))
+                {
+                    return;
+                }
+
+                if(!loader_open_volume(&boot_disk, info->partition_lba, &boot_volume))
+                {
+                    return;
+                }
+
+                verbosef("[%T] loading eBoot img4 payload\n");
+                if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE, &eboot_image, true) != IMG4_OK)
+                {
+                    return;
+                }
+
+                loaded = true;
+            }
+            else
+            {
+                /*
+                 * booted from LLBF, since SecureROM doesn't
+                 * initialize IO drivers in that case,
+                 * we need to do that and also find the boot
+                 * disk.
+                 */
+                nvme_init();
+                sata_init();
+                usb_init();
+
+                int blkc = blk_count();
+                for(int i = 0; i < blkc && !loaded; i++)
+                {
+                    struct blkdev *d = blk_get(i);
+                    if(d == NULL)
+                    {
+                        continue;
+                    }
+
+                    if(!loader_open_disk(d->target.device, d->target.port, &boot_disk))
+                    {
+                        continue;
+                    }
+
+                    for(uint32_t j = 0; j < BLK_MAX_PARTITIONS && d->target.partitions[j].sectors > 0; j++)
+                    {
+                        if(!loader_open_volume(&boot_disk, d->target.partitions[j].lba, &boot_volume))
+                        {
+                            continue;
+                        }
+
+                        verbosef("[%T] loading eBoot img4 payload\n");
+
+                        if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE, &eboot_image, true) == IMG4_OK)
+                        {
+                            info->boot_device = d->target.device;
+                            info->boot_port = d->target.port;
+                            info->partition_lba = d->target.partitions[j].lba;
+                            info->partition_sectors = d->target.partitions[j].sectors;
+                            loaded = true;
+                            break;
+                        }
+                    }
+                }
             }
 
-            verbosef("[%T] loading eBoot img4 payload\n");
-
-            if(loader_load_img4(&boot_volume, EBOOT_LOADER_IMAGE_EBOOT_PATH, EBOOT_LOADER_IMAGE_EBOOT_TYPE, &eboot_image, true) != IMG4_OK)
+            if(!loaded)
             {
                 return;
             }
@@ -459,6 +516,37 @@ void eboot_main(struct e64_boot_info *info,
 
 #elif __SecureROM__
 
+static size_t img4_der_size(const uint8_t *buf,
+                            size_t max_len)
+{
+    if(max_len < 2 || buf[0] != 0x30)
+    {
+        return 0;
+    }
+
+    uint8_t len_byte = buf[1];
+    if((len_byte & 0x80) == 0)
+    {
+        size_t total = 2 + (size_t)len_byte;
+        return total <= max_len ? total : 0;
+    }
+
+    size_t num_octets = len_byte & 0x7f;
+    if(num_octets == 0 || num_octets > 4 || max_len < 2 + num_octets)
+    {
+        return 0;
+    }
+
+    size_t content_len = 0;
+    for(size_t i = 0; i < num_octets; i++)
+    {
+        content_len = (content_len << 8) | buf[2 + i];
+    }
+
+    size_t total = 2 + num_octets + content_len;
+    return total <= max_len ? total : 0;
+}
+
 #define STACK_SIZE 0x4000UL
 
 static void securerom_boot_into_next_stage(struct img4_image *next_image,
@@ -590,8 +678,17 @@ void securerom_main(void)
             goto disk_mode;
         }
 
+        size_t der_size = img4_der_size(buffer, EMEX64_LLBF_SIZE);
+        if(der_size <= 0)
+        {
+            printf("[%T] LLB is no valid DER\n");
+            free(buffer);
+            goto disk_mode;
+        }
+        printf("[%T] LLB DER size is %zu bytes\n", der_size);
+
         struct img4_image llb_image;
-        int err = img4_verify((const uint8_t *)buffer, EMEX64_LLBF_SIZE, EBOOT_LOADER_IMAGE_LLB_TYPE, &img4_root_master, &img4_this_device, &llb_image, false);
+        int err = img4_verify((const uint8_t *)buffer, der_size, EBOOT_LOADER_IMAGE_LLB_TYPE, &img4_root_master, &img4_this_device, &llb_image, false);
         if(err != IMG4_OK)
         {
             free(buffer);
