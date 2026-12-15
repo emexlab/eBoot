@@ -77,7 +77,7 @@ bool llbf_is_available(void)
 static void __llbf_wait_till_ready(void)
 {
     /* maybe we shall wait till it's ready */
-    printf("[%T:LLBFIO] waiting till ready\n");
+    verbosef("[%T:LLBFIO] waiting till ready\n");
     for(;;)
     {
         uint64_t status = mmio_read64(EMEX64_LLBF_BASE + LLBF_REG_STATUS);
@@ -86,7 +86,7 @@ static void __llbf_wait_till_ready(void)
             break;
         }
     }
-    printf("[%T:LLBFIO] is ready\n");
+    verbosef("[%T:LLBFIO] is ready\n");
 }
 
 bool llbf_read(void *buffer,
@@ -97,25 +97,25 @@ bool llbf_read(void *buffer,
         return false;
     }
 
-    printf("[%T:LLBFIO] initial status: 0x%llx\n", (uint64_t)mmio_read64(EMEX64_LLBF_BASE + LLBF_REG_STATUS));
+    verbosef("[%T:LLBFIO] initial status: 0x%llx\n", (uint64_t)mmio_read64(EMEX64_LLBF_BASE + LLBF_REG_STATUS));
     mmio_write64(EMEX64_LLBF_BASE + LLBF_REG_CTRL, LLBF_CTRL_CLEAR_ERROR);
 
     __llbf_wait_till_ready();
 
-    printf("[%T:LLBFIO] setting DMA address\n");
+    verbosef("[%T:LLBFIO] setting DMA address\n");
     mmio_write64(EMEX64_LLBF_BASE + LLBF_REG_DMA_ADDR, (uint64_t)(uintptr_t)buffer);
 
-    printf("[%T:LLBFIO] triggering read operation\n");
+    verbosef("[%T:LLBFIO] triggering read operation\n");
     mmio_write64(EMEX64_LLBF_BASE + LLBF_REG_CTRL, LLBF_CTRL_READ);
 
-    printf("[%T:LLBFIO] waiting on read to complete\n");
+    verbosef("[%T:LLBFIO] waiting on read to complete\n");
     for(;;)
     {
         uint64_t status = mmio_read64(EMEX64_LLBF_BASE + LLBF_REG_STATUS);
         if(status & LLBF_STATUS_ERROR)
         {
             uint64_t error = mmio_read64(EMEX64_LLBF_BASE + LLBF_REG_ERROR);
-            printf("[%T:LLBFIO] error occured while reading (error=0x%llx)\n", (unsigned long long)error);
+            verbosef("[%T:LLBFIO] error occured while reading (error=0x%llx)\n", (unsigned long long)error);
             return false;
         }
 
@@ -124,7 +124,7 @@ bool llbf_read(void *buffer,
             break;
         }
     }
-    printf("[%T:LLBFIO] read completed\n");
+    verbosef("[%T:LLBFIO] read completed\n");
     return true;
 }
 
@@ -149,7 +149,7 @@ bool llbf_lock(void)
 
     if(llbf_is_locked())
     {
-        printf("[%T:LLBFIO] already locked\n");
+        verbosef("[%T:LLBFIO] already locked\n");
         return true;
     }
 
@@ -159,6 +159,6 @@ bool llbf_lock(void)
     __llbf_wait_till_ready();
 
     bool success = llbf_is_locked();
-    printf("[%T:LLBFIO] %s\n", success ? "successfully locked" : "failed to lock");
+    verbosef("[%T:LLBFIO] %s\n", success ? "successfully locked" : "failed to lock");
     return success;
 }
