@@ -131,6 +131,7 @@ static void __exception_existance_exception_handler(struct fw_frame *frame)
     {
         /* fuck it is not the probe */
         exception_handler(frame);
+        return;
     }
 
     frame->pc = __probe_recover_pc;
