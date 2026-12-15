@@ -118,9 +118,21 @@ int recovery_command(const char *command,
 
     if(strncmp(command, "help", 4) == 0 && (command[4] == ' ' || command[4] == '\0'))
     {
+        struct recovery_context *ctx = opaque;
+
         printf(
             "command list:\n"
             "help        display this list\n"
+        );
+
+        if(ctx->einfo->stage == kEBootStageEBoot)
+        {
+            printf(
+                "fsboot      boot existing kernelcache from file system\n"
+            );
+        }
+
+        printf(
             "bootx       boot the loaded kernelcache\n"
             "ramdisk     load a ramdisk\n"
             "setpicture  set the display image\n"
@@ -220,6 +232,19 @@ int recovery_command(const char *command,
         verbosef("[%T] install manifest authorized\n");
 
         return 0;
+    }
+    else if(strcmp(command, "fsboot") == 0)
+    {
+        struct recovery_context *ctx = opaque;
+
+        if(ctx->einfo->stage != kEBootStageEBEC)
+        {
+            printf("[%T] cannot boot existing kernelcache from remote booted eBoot\n");
+            return -1;
+        }
+
+        udc_detach();
+        return 1;
     }
     else if(strcmp(command, "bootx") == 0)
     {
@@ -378,7 +403,7 @@ int recovery_command(const char *command,
     else if(strcmp(command, "reset") == 0 || strcmp(command, "reboot") == 0)
     {
         udc_detach();
-        return 1;
+        fw_poweroff();
     }
     else if(strncmp(command, "bgcolor", 7) == 0 && (command[7] == ' ' || command[7] == '\0'))
     {

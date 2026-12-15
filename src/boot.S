@@ -96,7 +96,11 @@ _start:
      * return)
      */
     bl eboot_main@plt
-.poweroff:
+
+.global fw_poweroff
+.type fw_poweroff, @function
+fw_poweroff:
+.Lpoweroff_loop:
     /* telling platform device to turn off */
     stq EMEX64_PLATFORM_REG_PWR, 1  /* default shall be reboot */
-    b .poweroff@pcrel
+    b .Lpoweroff_loop@pcrel
