@@ -152,7 +152,8 @@ void eboot_main(struct e64_boot_info *info,
     /* setting verbose mode */
     verbose_set(eboot_info->verbose);
 
-    if(eboot_info->version < EBOOT_INFO_VERSION)
+    /* header compat */
+    if(eboot_info->version < 4)
     {
         /*
          * pretty determinstic, if we branch into
@@ -188,6 +189,15 @@ void eboot_main(struct e64_boot_info *info,
         eboot_info_new.version = EBOOT_INFO_VERSION;
 
         /* and now we simply reassign the header ptr */
+        eboot_info = &eboot_info_new;
+    }
+
+    /* mode compatibility */
+    if(eboot_info->version < 5)
+    {
+        static struct eboot_info eboot_info_new;
+        memcpy(&eboot_info_new, eboot_info, offsetof(struct eboot_info, mode));
+        eboot_info_new.mode = kEBootModeNormal;
         eboot_info = &eboot_info_new;
     }
 
