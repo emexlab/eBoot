@@ -414,7 +414,7 @@ int nvme_init(void)
         d->blk.write = blk_write;
         d->blk.strerror = blk_error;
         blk_register(&d->blk);
-        verbosef("[NVMe] %s (namespace %u): ", d->blk.name, id);
+        verbosef("[%T:NVMeIO] %s (namespace %u): ", d->blk.name, id);
         fw_put_size(d->blk.sectors * NVME_LBA_SIZE, true);
         verbosef(", read only\n");
         disk_count++;
