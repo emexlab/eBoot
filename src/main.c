@@ -337,7 +337,7 @@ void eboot_main(struct e64_boot_info *info,
 
         if(eboot_info->stage == kEBootStageLLB)
         {
-            if(eboot_info->mode == kEBootModeRecovery)
+            if(eboot_info->mode != kEBootModeRecovery)
             {
                 /* lock down configuration and LLB flash */
                 syscfg_lock();
