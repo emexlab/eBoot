@@ -103,6 +103,25 @@ static bool img4_bootstrap(struct eboot_info *eboot_info)
 
 #if !__SecureROM__
 
+static void __eboot_malloc_init(struct e64_boot_info *info)
+{
+    uint64_t heap_start = ((uint64_t)(uintptr_t)__eboot_end + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
+    uint64_t ram_end = fw_ram_end();
+
+    if(info->fb_base != 0 && info->fb_base > heap_start && info->fb_base < ram_end)
+    {
+        ram_end = info->fb_base;
+    }
+
+    if(ram_end <= heap_start)
+    {
+        printf("[%T] invalid memory layout\n");
+        return;
+    }
+
+    malloc_init((uintptr_t)heap_start, (size_t)(ram_end - heap_start));
+}
+
 struct put_sink gui_sink = {
     .fn = gui_putc,
     .always = false,
@@ -202,18 +221,8 @@ void eboot_main(struct e64_boot_info *info,
         banner_output(eboot_info->stage);
         verbosef("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
 
-        uint64_t heap_end = fw_ram_end();
         uint64_t fb_addr = (uint64_t)FB_ADDR(gui.fb);
-        if(fb_addr > dram_base && fb_addr < heap_end)
-        {
-            heap_end = fb_addr;
-        }
-        if(heap_end <= dram_base)
-        {
-            printf("[%T] invalid DRAM heap layout\n");
-            return;
-        }
-        malloc_init(dram_base, heap_end - dram_base);
+        __eboot_malloc_init(info);
 
         /* for the eBoot load stage */
         struct img4_image eboot_image;
@@ -327,21 +336,7 @@ void eboot_main(struct e64_boot_info *info,
         elf_symtab_t symtab;
         elf_symtab_init(&symtab);
 
-        uint64_t heap_start = ((uint64_t)(uintptr_t)__eboot_end + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
-        uint64_t ram_end = fw_ram_end();
-
-        if(info->fb_base != 0 && info->fb_base > heap_start && info->fb_base < ram_end)
-        {
-            ram_end = info->fb_base;
-        }
-
-        if(ram_end <= heap_start)
-        {
-            printf("[%T] invalid memory layout\n");
-            return;
-        }
-
-        malloc_init((uintptr_t)heap_start, (size_t)(ram_end - heap_start));
+        __eboot_malloc_init(info);
 
         if(eboot_info->stage == kEBootStageEBoot)
         {
