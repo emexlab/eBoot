@@ -35,6 +35,10 @@ static uint8_t logo_storage[LOGO_STORAGE_SIZE];
 gui_t gui = { 0 };
 gui_logo_t gui_logo = { 0 };
 
+static uint32_t utf8_cp;
+static uint32_t utf8_min;
+static uint8_t utf8_rem;
+
 static int __gui_is_logo(uint8_t pixel)
 {
     return pixel != COLOR_BACK && pixel != gui.color;
@@ -74,7 +78,7 @@ static uint32_t __gui_le32(const uint8_t *p)
 static void __gui_scroll(void)
 {
     uint8_t *fb = NULL;
-    memcpy((void*)&fb, (void*)&gui.fb, sizeof(uint8_t*));
+    memcpy((void *)&fb, (void *)&gui.fb, sizeof(uint8_t *));
     uint64_t rows = gui.height - LINE_HEIGHT;
     uint64_t stride = gui.stride;
 
@@ -148,41 +152,8 @@ static void __gui_draw_glyph(unsigned char c,
     }
 }
 
-void gui_putc(int c)
+static void __gui_put_char(unsigned char ch)
 {
-    unsigned char ch = (unsigned char)c;
-    if(gui.fb == 0 || ch == 0)
-    {
-        return;
-    }
-
-    if(ch == '\n')
-    {
-        while((gui.column + 1) * GLYPH_WIDTH + MARGIN <= gui.width)
-        {
-            uint64_t x = gui.column * GLYPH_WIDTH + MARGIN;
-            uint64_t y = gui.line * LINE_HEIGHT + MARGIN;
-            gui.column++;
-            __gui_draw_glyph(' ', x, y);
-        }
-        gui.column = 0;
-        if(gui.line + 1 >= gui.height / LINE_HEIGHT)
-        {
-            __gui_scroll();
-        }
-        else
-        {
-            gui.line++;
-        }
-        return;
-    }
-    if(ch == '\r')
-    {
-        gui.column = 0;
-        return;
-    }
-
-    /* the next glyph would not fit, wrap */
     if((gui.column + 1) * GLYPH_WIDTH + MARGIN > gui.width)
     {
         gui_putc('\n');
@@ -192,6 +163,127 @@ void gui_putc(int c)
     uint64_t y = gui.line * LINE_HEIGHT + MARGIN;
     gui.column++;
     __gui_draw_glyph(ch, x, y);
+}
+
+static void __gui_put_codepoint(uint32_t cp)
+{
+    if(cp == 0xFE0E || cp == 0xFE0F || cp == 0x200D)
+    {
+        return;
+    }
+
+    if(cp == 0x1F525)
+    {
+        __gui_put_char('F');
+    }
+    else if(cp == 0x1F338)
+    {
+        __gui_put_char('B');
+    }
+    else if(cp < 0x80)
+    {
+        __gui_put_char((unsigned char)cp);
+    }
+    else
+    {
+        __gui_put_char('?');
+    }
+}
+
+void gui_putc(int c)
+{
+    unsigned char ch = (unsigned char)c;
+    if(gui.fb == 0 || ch == 0)
+    {
+        return;
+    }
+
+    if(ch < 0x80)
+    {
+        if(utf8_rem != 0)
+        {
+            utf8_rem = 0;
+            __gui_put_char('?');
+        }
+
+        if(ch == '\n')
+        {
+            while((gui.column + 1) * GLYPH_WIDTH + MARGIN <= gui.width)
+            {
+                uint64_t x = gui.column * GLYPH_WIDTH + MARGIN;
+                uint64_t y = gui.line * LINE_HEIGHT + MARGIN;
+                gui.column++;
+                __gui_draw_glyph(' ', x, y);
+            }
+            gui.column = 0;
+            if(gui.line + 1 >= gui.height / LINE_HEIGHT)
+            {
+                __gui_scroll();
+            }
+            else
+            {
+                gui.line++;
+            }
+            return;
+        }
+        if(ch == '\r')
+        {
+            gui.column = 0;
+            return;
+        }
+
+        __gui_put_char(ch);
+        return;
+    }
+
+    if((ch & 0xC0) == 0x80)
+    {
+        if(utf8_rem == 0)
+        {
+            __gui_put_char('?');
+            return;
+        }
+        utf8_cp = (utf8_cp << 6) | (uint32_t)(ch & 0x3F);
+        if(--utf8_rem == 0)
+        {
+            uint32_t cp = utf8_cp;
+            if(cp < utf8_min || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF))
+            {
+                cp = '?';
+            }
+            __gui_put_codepoint(cp);
+        }
+        return;
+    }
+
+    if(utf8_rem != 0)
+    {
+        utf8_rem = 0;
+        __gui_put_char('?');
+    }
+
+    if((ch & 0xE0) == 0xC0)
+    {
+        utf8_cp = (uint32_t)(ch & 0x1F);
+        utf8_min = 0x80;
+        utf8_rem = 1;
+    }
+    else if((ch & 0xF0) == 0xE0)
+    {
+        utf8_cp = (uint32_t)(ch & 0x0F);
+        utf8_min = 0x800;
+        utf8_rem = 2;
+    }
+    else if((ch & 0xF8) == 0xF0)
+    {
+        utf8_cp = (uint32_t)(ch & 0x07);
+        utf8_min = 0x10000;
+        utf8_rem = 3;
+    }
+    else
+    {
+        __gui_put_char('?');
+    }
 }
 
 static void __gui_palette_set(int entry,
@@ -304,6 +396,9 @@ bool gui_init_with_header(struct e64_boot_info *info)
     gui.column = 0;
     gui.line = info->screen_y > MARGIN ? (info->screen_y - MARGIN) / LINE_HEIGHT : 0;
     gui.color = 0xFF;
+    utf8_cp = 0;
+    utf8_min = 0;
+    utf8_rem = 0;
 
     /* processing GUI */
     uint64_t above = gui.line * LINE_HEIGHT + MARGIN;
@@ -356,6 +451,9 @@ bool gui_init(void)
     gui.column = 0;
     gui.line = 0;
     gui.color = 0xFF;
+    utf8_cp = 0;
+    utf8_min = 0;
+    utf8_rem = 0;
 
     for(int i = 0; i < 256; i++)
     {
