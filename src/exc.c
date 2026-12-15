@@ -25,18 +25,30 @@
 #include <interrupt.h>
 #include <exc.h>
 
+#define EXC_UNKNOWN                 0b00000000
+#define EXC_BAD_ACCESS              0b00000001
+#define EXC_PERMISSION_DENIED       0b00000010
+#define EXC_BAD_INSTRUCTION         0b00000011
+#define EXC_BAD_ARITHMETIC          0b00000100
+#define EXC_PAGE_FAULT              0b00000101
+#define EXC_KTRR_VIOLATION          0b00000110
+#define EXC_SVC                     0b00000111
+#define EXC_POINTER_AUTHENTICATION  0b00001000
+#define EXC_BREAKPOINT              0b00001001
+#define EXC_MAX                     EXC_BREAKPOINT
+
 static const char *exception_str = NULL;
 static const char *exception_names[] = {
-    "unknown",
-    "bad access",
-    "permission denied",
-    "bad instruction",
-    "bad arithmetic",
-    "page fault",
-    "ktrr violation",
-    "svc",
-    "pointer authentication",
-    "breakpoint",
+    [EXC_UNKNOWN] =                 "unknown",
+    [EXC_BAD_ACCESS] =              "bad access",
+    [EXC_PERMISSION_DENIED] =       "permission denied",
+    [EXC_BAD_INSTRUCTION] =         "bad instruction",
+    [EXC_BAD_ARITHMETIC] =          "bad arithmetic",
+    [EXC_PAGE_FAULT] =              "page fault",
+    [EXC_KTRR_VIOLATION] =          "ktrr violation",
+    [EXC_SVC] =                     "svc",
+    [EXC_POINTER_AUTHENTICATION] =  "pointer authentication",
+    [EXC_BREAKPOINT] =              "breakpoint",
 };
 
 static const char *exception_str_for_code(uint64_t code)
@@ -45,9 +57,9 @@ static const char *exception_str_for_code(uint64_t code)
     {
         return exception_str;
     }
-    if(code >= sizeof(exception_names) / sizeof(exception_names[0]))
+    if(code > EXC_MAX)
     {
-        return exception_names[0];
+        return exception_names[EXC_UNKNOWN];
     }
     return exception_names[code];
 }
@@ -113,6 +125,14 @@ void fw_hang(void)
 static volatile uintptr_t __probe_recover_pc = 0;
 static void __exception_existance_exception_handler(struct fw_frame *frame)
 {
+    /* checking that it is bad access */
+    uint64_t code = fw_cr_read(FW_CR_CREXC);
+    if(code != EXC_BAD_ACCESS)
+    {
+        /* fuck it is not the probe */
+        exception_handler(frame);
+    }
+
     frame->pc = __probe_recover_pc;
     __probe_recover_pc = 0;
     fw_cr_write(FW_CR_CREXC, 0);
