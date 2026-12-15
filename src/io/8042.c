@@ -59,7 +59,7 @@ static volatile struct {
     bool extended;
     bool left_cmd;
     bool right_cmd;
-    BootMode requested_mode;
+    EBootMode requested_mode;
 } kbd_state = {0};
 
 static void ps2_interrupt_handler(struct fw_frame *frame)
@@ -114,11 +114,11 @@ static void ps2_interrupt_handler(struct fw_frame *frame)
         {
             if(key == PS2_KEY_D)
             {
-                kbd_state.requested_mode = kBootModeDFU;
+                kbd_state.requested_mode = kEBootModeDFU;
             }
             else if(key == PS2_KEY_R)
             {
-                kbd_state.requested_mode = kBootModeRecovery;
+                kbd_state.requested_mode = kEBootModeRecovery;
             }
         }
     }
@@ -138,7 +138,7 @@ static void timer_interrupt_handler(struct fw_frame *frame)
     }
 }
 
-BootMode wait_on_combo(uint64_t sec)
+EBootMode wait_on_combo(uint64_t sec)
 {
     /* initialize timer */
     interrupt_register_handler(EMEX64_IC_IRQ_8042, ps2_interrupt_handler);
@@ -166,7 +166,7 @@ BootMode wait_on_combo(uint64_t sec)
 
     while(!timer_expired)
     {
-        if(kbd_state.requested_mode != kBootModeNormal)
+        if(kbd_state.requested_mode != kEBootModeNormal)
         {
             break;
         }

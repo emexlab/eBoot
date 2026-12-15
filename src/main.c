@@ -443,7 +443,8 @@ static void securerom_boot_into_next_stage(struct img4_image *next_image,
                                            struct blkdev *blk,
                                            uint32_t partition,
                                            const char *name_stage,
-                                           EBootStage stage)
+                                           EBootStage stage,
+                                           EBootMode mode)
 {
     uintptr_t exec_start = ((uint64_t)__bss_end + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
 
@@ -483,6 +484,7 @@ static void securerom_boot_into_next_stage(struct img4_image *next_image,
     eboot_info.magic = EBOOT_INFO_MAGIC;
     eboot_info.version = EBOOT_INFO_VERSION;
     eboot_info.stage = stage;
+    eboot_info.mode = mode;
     memcpy(eboot_info.img4_nonce_hash, img4_this_device.nonce_hash, IMG4_NONCE_HASH_SIZE);
     memcpy(eboot_info.im4m_digest, next_image->im4m_digest, sizeof(eboot_info.im4m_digest));
 
@@ -537,8 +539,8 @@ void securerom_main(void)
     memcpy(img4_this_device.nonce_hash, hash, sizeof(hash));
 
     /* in what mode does the user want to boot? */
-    BootMode mode = wait_on_combo(2);
-    printf("[%T] BootMode: 0x%x\n", mode);
+    EBootMode mode = wait_on_combo(2);
+    printf("[%T] EBootMode: 0x%x\n", mode);
 
     if(llbf_is_available())
     {
@@ -566,7 +568,7 @@ void securerom_main(void)
         }
 
         /* booting into LLB */
-        securerom_boot_into_next_stage(&llb_image, 0, 0, "LLB", kEBootStageLLB);
+        securerom_boot_into_next_stage(&llb_image, 0, 0, "LLB", kEBootStageLLB, mode);
 
         free(buffer);
     }
@@ -613,7 +615,7 @@ disk_mode:
             }
 
             /* booting into LLB */
-            securerom_boot_into_next_stage(&llb_image, d, j, "LLB", kEBootStageLLB);
+            securerom_boot_into_next_stage(&llb_image, d, j, "LLB", kEBootStageLLB, mode);
         }
     }
 
@@ -696,7 +698,7 @@ disk_mode:
         verbosef("[%T] loaded eBSS (codesignature valid) at %p - %p\n", dfu_buf, (void *)((uint8_t *)dfu_buf + dfu_size));
 
         /* booting into eBSS */
-        securerom_boot_into_next_stage(&ebss_image, NULL, 0, "eBSS", kEBootStageEBSS);
+        securerom_boot_into_next_stage(&ebss_image, NULL, 0, "eBSS", kEBootStageEBSS, kEBootModeRecovery);
     }
 }
 

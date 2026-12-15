@@ -25,13 +25,8 @@
 
 #include <stdint.h>
 #include <interrupt.h>
+#include <boot/header.h>
 
-typedef enum {
-    kBootModeNormal = 0,
-    kBootModeDFU,
-    kBootModeRecovery,
-} BootMode;
-
-BootMode wait_on_combo(uint64_t sec);
+EBootMode wait_on_combo(uint64_t sec);
 
 #endif /* EBOOT_IO_8042_H */

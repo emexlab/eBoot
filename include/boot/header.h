@@ -26,14 +26,13 @@
 #include <stdint.h>
 
 #define EBOOT_INFO_MAGIC        0x4F464E49544F4245ULL
-#define EBOOT_INFO_VERSION      4
+#define EBOOT_INFO_VERSION      5
 #define EBOOT_IM4M_DIGEST_SIZE  64
 
 #define EBOOT_IM4M_CURRENT      (1ULL << 0)
 #define EBOOT_IM4M_INSTALL      (1ULL << 1)
 
-typedef enum: uint8_t
-{
+typedef enum: uint8_t {
     kEBootStageInvalid  = 0,
 
     /* Local */
@@ -46,6 +45,12 @@ typedef enum: uint8_t
 
     kEBootStageCount    = 5,
 } EBootStage;
+
+typedef enum: uint8_t {
+    kEBootModeNormal    = 0,
+    kEBootModeDFU       = 1,
+    kEBootModeRecovery  = 2,
+} EBootMode;
 
 struct eboot_info {
     uint64_t magic;
@@ -68,6 +73,9 @@ struct eboot_info {
 
     /* version 4: eboot stage */
     EBootStage stage;
+
+    /* version 5: eboot mode */
+    EBootMode mode;
 };
 
 #endif /* EBOOT_BOOT_HEADER_H */
