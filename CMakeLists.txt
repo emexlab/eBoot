@@ -398,6 +398,7 @@ set(SECUREROM_SOURCES
     src/io/usbms.c
     src/io/udc.c
     src/io/llbf.c
+    src/io/8042.c
     src/fs/fat.c
     src/fs/ext4.c
     src/fs/universal.c
@@ -460,6 +461,7 @@ set(COMMON_BOOT_SOURCES
     src/io/usb.c
     src/io/usbms.c
     src/io/llbf.c
+    src/io/8042.c
     src/fs/fat.c
     src/fs/ext4.c
     src/fs/universal.c

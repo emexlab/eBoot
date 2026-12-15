@@ -42,6 +42,7 @@
 #include <io/sata.h>
 #include <io/usb.h>
 #include <io/llbf.h>
+#include <io/8042.h>
 #include <fs/fat.h>
 #include <interrupt.h>
 #include <display.h>
@@ -517,6 +518,8 @@ void securerom_main(void)
     put_register(uart_sink);
     put_tlabel_set("SecureROM");
     verbose_set(true);  /* SecureROM shall be loud in UART */
+
+    keyboard_interrupt_init();
 
     malloc_init((uintptr_t)__bss_end, (EMEX64_SRAM_END - STACK_SIZE) - (uintptr_t)__bss_end);
 
