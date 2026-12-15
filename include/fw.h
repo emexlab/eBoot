@@ -23,6 +23,7 @@
 #ifndef EBOOT_FW_H
 #define EBOOT_FW_H
 
+#include <firebloom.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>

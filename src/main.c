@@ -52,7 +52,6 @@
 #include <banner.h>
 #include <syscfg.h>
 #include <dram.h>
-#include <firebloom.h>
 #include <kcboot.h>
 #include <recovery.h>
 #include <ota.h>

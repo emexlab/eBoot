@@ -28,7 +28,6 @@
 #include <build_version.h>
 #include <string.h>
 #include <gui.h>
-#include <firebloom.h>
 
 static uint64_t __display_cfg = 0;
 static uint64_t display_get_cfg(void)
