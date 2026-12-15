@@ -237,7 +237,7 @@ int recovery_command(const char *command,
     {
         struct recovery_context *ctx = opaque;
 
-        if(ctx->einfo->stage != kEBootStageEBEC)
+        if(ctx->einfo->stage != kEBootStageEBoot)
         {
             printf("[%T] cannot boot existing kernelcache from remote booted eBoot\n");
             return -1;
