@@ -392,7 +392,7 @@ int usb_init(void)
     }
     if(controller_count != 0 && device_count == 0)
     {
-        printf("[%T:USBIO] no devices attached\n");
+        verbosef("[%T:USBIO] no devices attached\n");
     }
     return device_count;
 }
