@@ -338,7 +338,7 @@ static void enumerate_port(struct usb_hc *hc,
         return;
     }
 
-    printf("[%T:USBIO] port %d: %04x:%04x '%s', %s, address %u, class %02x/%02x/%02x\n", p, dev->vendor, dev->product, dev->name, speed_name(dev->speed), dev->address, class_code ? class_code : dev->if_class, dev->if_subclass, dev->if_protocol);
+    verbosef("[%T:USBIO] port %d: %04x:%04x '%s', %s, address %u, class %02x/%02x/%02x\n", p, dev->vendor, dev->product, dev->name, speed_name(dev->speed), dev->address, class_code ? class_code : dev->if_class, dev->if_subclass, dev->if_protocol);
     device_count++;
 
     if(dev->if_class == 0x08)
@@ -374,7 +374,7 @@ static void init_controller(struct pcie_dev *pci)
 
     uint64_t cap = pcie_bar_read(pci, 0, USB_REG_CAP);
     hc->ports = (int)(cap & 0xFF);
-    printf("[%T:USBIO] controller at 00:%02x.%u, %d ports, v%lu\n", pci->dev, pci->fn, hc->ports, cap >> 32);
+    verbosef("[%T:USBIO] controller at 00:%02x.%u, %d ports, v%lu\n", pci->dev, pci->fn, hc->ports, cap >> 32);
 
     for(int p = 0; p < hc->ports; p++)
     {
