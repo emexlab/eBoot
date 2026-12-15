@@ -358,7 +358,7 @@ int usbms_probe(struct usb_device *dev)
 
     char name[8] = { 'u', 's', 'b', (char)('0' + disk_count), 0 };
     verbosef("[:USBMSIO] %s (port %d): %s %s, ", name, dev->port, d->vendor, d->product);
-    fw_put_size(d->blocks * d->block_size);
+    fw_put_size(d->blocks * d->block_size, true);
     verbosef("%s%s\n", max_lun ? ", LUN 0 only" : "", readonly ? ", write protected" : "");
 
     if(d->block_size != BLK_SECTOR_SIZE)

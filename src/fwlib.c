@@ -24,7 +24,8 @@
 #include <config.h>
 #include <stdio.h>
 
-void fw_put_size(uint64_t bytes)
+void fw_put_size(uint64_t bytes,
+                 bool verbose)
 {
     static const char *units[] = { "B", "KiB", "MiB", "GiB", "TiB" };
     int u = 0;
@@ -33,7 +34,14 @@ void fw_put_size(uint64_t bytes)
         bytes /= 1024;
         u++;
     }
-    printf("%lu %s", bytes, units[u]);
+    if(verbose)
+    {
+        verbosef("%lu %s", bytes, units[u]);
+    }
+    else
+    {
+        printf("%lu %s", bytes, units[u]);
+    }
 }
 
 static uint32_t crc_table[256];

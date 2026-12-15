@@ -235,7 +235,7 @@ static void init_controller(struct pcie_dev *ctrl)
         }
 
         verbosef("[%T:SATAIO] sata%d (port %d): %s, serial %s, ", disk_count, p, d->model, d->serial);
-        fw_put_size(d->sectors * SATA_SECTOR_SIZE);
+        fw_put_size(d->sectors * SATA_SECTOR_SIZE, true);
         verbosef("%s\n", d->readonly ? ", read only" : "");
 
         d->blk.name[0] = 's'; d->blk.name[1] = 'a'; d->blk.name[2] = 't'; d->blk.name[3] = 'a';
