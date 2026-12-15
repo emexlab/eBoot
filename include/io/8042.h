@@ -26,6 +26,12 @@
 #include <stdint.h>
 #include <interrupt.h>
 
-void keyboard_interrupt_init(void);
+typedef enum {
+    kBootModeNormal = 0,
+    kBootModeDFU,
+    kBootModeRecovery,
+} BootMode;
+
+BootMode wait_on_combo(uint64_t sec);
 
 #endif /* EBOOT_IO_8042_H */

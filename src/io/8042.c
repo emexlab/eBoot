@@ -31,6 +31,19 @@
 
 #define EMEX64_8042_MOUSE_BUFFER    (512 * 3 + 3)
 
+/* shouldn't be here but who cares */
+#define EMEX64_TIMER_SIZE           0x28
+#define EMEX64_TIMER_REG_CTRL       0x00
+#define EMEX64_TIMER_REG_COUNT      0x08
+#define EMEX64_TIMER_REG_COMPARE    0x10
+#define EMEX64_TIMER_REG_STATUS     0x18
+#define EMEX64_TIMER_REG_FREQ       0x20
+
+#define EMEX64_TIMER_CTRL_ENABLE    (1 << 0)
+#define EMEX64_TIMER_CTRL_IRQ_EN    (1 << 1)
+#define EMEX64_TIMER_CTRL_PERIODIC  (1 << 2)
+#define EMEX64_TIMER_STATUS_IRQ     (1 << 0)
+
 #define PS2_STATUS_OBF              0x01
 #define PS2_STATUS_MOUSE_OBF        0x20
 
@@ -42,11 +55,12 @@
 #define PS2_EXT_LEFT_CMD            0x5B
 #define PS2_EXT_RIGHT_CMD           0x5C
 
-static struct {
+static volatile struct {
     bool extended;
     bool left_cmd;
     bool right_cmd;
-} kbd_state = { 0 };
+    BootMode requested_mode;
+} kbd_state = {0};
 
 static void ps2_interrupt_handler(struct fw_frame *frame)
 {
@@ -62,13 +76,13 @@ static void ps2_interrupt_handler(struct fw_frame *frame)
 
         /* checking if it is mouse (cuz we skip it) */
         bool is_mouse = (status & PS2_STATUS_MOUSE_OBF) != 0;
+        uint8_t scancode = (uint8_t)mmio_read64(EMEX64_8042_BASE + EMEX64_8042_DATA);
         if(is_mouse)
         {
             continue;
         }
 
         /* checking if extended */
-        uint8_t scancode = (uint8_t)mmio_read64(EMEX64_8042_BASE + EMEX64_8042_DATA);
         if(scancode == PS2_SCANCODE_EXTENDED)
         {
             kbd_state.extended = true;
@@ -100,17 +114,75 @@ static void ps2_interrupt_handler(struct fw_frame *frame)
         {
             if(key == PS2_KEY_D)
             {
-                verbosef("[%T:PS2IO] CMD + D detected\n");
+                kbd_state.requested_mode = kBootModeDFU;
             }
             else if(key == PS2_KEY_R)
             {
-                verbosef("[%T:PS2IO] CMD + R detected\n");
+                kbd_state.requested_mode = kBootModeRecovery;
             }
         }
     }
 }
 
-void keyboard_interrupt_init(void)
+static volatile bool timer_expired = false;
+
+static void timer_interrupt_handler(struct fw_frame *frame)
 {
+    (void)frame;
+    uint64_t status = mmio_read64(EMEX64_TIMER_BASE + EMEX64_TIMER_REG_STATUS);
+    if((status & EMEX64_TIMER_STATUS_IRQ) != 0)
+    {
+        mmio_write64(EMEX64_TIMER_BASE + EMEX64_TIMER_REG_STATUS, EMEX64_TIMER_STATUS_IRQ);
+        mmio_write64(EMEX64_TIMER_BASE + EMEX64_TIMER_REG_CTRL, EMEX64_TIMER_CTRL_ENABLE);
+        timer_expired = true;
+    }
+}
+
+BootMode wait_on_combo(uint64_t sec)
+{
+    /* initialize timer */
     interrupt_register_handler(EMEX64_IC_IRQ_8042, ps2_interrupt_handler);
+    mmio_write64(EMEX64_TIMER_BASE + EMEX64_TIMER_REG_CTRL, 0);
+    mmio_write64(EMEX64_TIMER_BASE + EMEX64_TIMER_REG_STATUS, EMEX64_TIMER_STATUS_IRQ);
+    interrupt_register_handler(EMEX64_IC_IRQ_TIMER, timer_interrupt_handler);
+    mmio_write64(EMEX64_TIMER_BASE + EMEX64_TIMER_REG_CTRL, EMEX64_TIMER_CTRL_ENABLE);
+
+    /* getting timer's native frequency */
+    uint64_t freq = mmio_read64(EMEX64_TIMER_BASE + EMEX64_TIMER_REG_FREQ);
+    if(freq == 0)
+    {
+        /* oop =< */
+        return kbd_state.requested_mode;
+    }
+
+    uint64_t wait_ticks = freq * sec;
+    uint64_t start = mmio_read64(EMEX64_TIMER_BASE + EMEX64_TIMER_REG_COUNT);
+
+    timer_expired = false;
+
+    mmio_write64(EMEX64_TIMER_BASE + EMEX64_TIMER_REG_STATUS, EMEX64_TIMER_STATUS_IRQ);
+    mmio_write64(EMEX64_TIMER_BASE + EMEX64_TIMER_REG_COMPARE, start + wait_ticks);
+    mmio_write64(EMEX64_TIMER_BASE + EMEX64_TIMER_REG_CTRL, EMEX64_TIMER_CTRL_ENABLE | EMEX64_TIMER_CTRL_IRQ_EN);
+
+    while(!timer_expired)
+    {
+        if(kbd_state.requested_mode != kBootModeNormal)
+        {
+            break;
+        }
+        uint64_t now = mmio_read64(EMEX64_TIMER_BASE + EMEX64_TIMER_REG_COUNT);
+        if((now - start) >= wait_ticks)
+        {
+            break;
+        }
+        __asm__ volatile ("hlt");
+    }
+
+    mmio_write64(EMEX64_TIMER_BASE + EMEX64_TIMER_REG_CTRL, EMEX64_TIMER_CTRL_ENABLE);
+    mmio_write64(EMEX64_TIMER_BASE + EMEX64_TIMER_REG_STATUS, EMEX64_TIMER_STATUS_IRQ);
+
+    interrupt_unregister_handler(EMEX64_IC_IRQ_TIMER);
+    interrupt_unregister_handler(EMEX64_IC_IRQ_8042);
+
+    return kbd_state.requested_mode;
 }

@@ -519,8 +519,6 @@ void securerom_main(void)
     put_tlabel_set("SecureROM");
     verbose_set(true);  /* SecureROM shall be loud in UART */
 
-    keyboard_interrupt_init();
-
     malloc_init((uintptr_t)__bss_end, (EMEX64_SRAM_END - STACK_SIZE) - (uintptr_t)__bss_end);
 
     banner_output();
@@ -537,6 +535,10 @@ void securerom_main(void)
     nvram_read_boot_nonce(nonce);
     shake256(hash, sizeof(hash), nonce, sizeof(nonce));
     memcpy(img4_this_device.nonce_hash, hash, sizeof(hash));
+
+    /* in what mode does the user want to boot? */
+    BootMode mode = wait_on_combo(2);
+    printf("[%T] BootMode: 0x%x\n", mode);
 
     if(llbf_is_available())
     {
