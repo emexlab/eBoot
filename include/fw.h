@@ -55,7 +55,7 @@
 #define EMEX64_SYSCFG_BASE      (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 33))    /* System Configuration */
 #define EMEX64_LLBF_BASE        (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 35))    /* Low Level Bootloader Flash */
 
-/* PCIe related crap*/
+/* PCIe related crap */
 #define EMEX64_PCIE_ECAM_BASE   (EMEX64_MMIO_BASE + 0x0000000100000000)
 #define EMEX64_PCIE_ECAM_SIZE   0x0000000020000000
 #define EMEX64_PCIE_MMIO_BASE   (EMEX64_MMIO_BASE + 0x0000000200000000)
@@ -117,19 +117,10 @@ do                                                                              
     __asm__ __volatile__("cmov %0, %1" : : "i"(cr), "r"(__v) : "memory");       \
 } while(0)
 
-static inline void fw_hlt(void)
-{
-    __asm__ __volatile__("hlt" ::: "memory");
-}
-
 /* fwlib.c */
 EBOOT_EXPORT uint32_t fw_crc32_update(uint32_t crc, const void *data, uint64_t len);
 EBOOT_EXPORT void fw_put_size(uint64_t bytes);
 EBOOT_EXPORT void fw_jump(uint64_t entry, void *boot_header, void *eboot_header) __attribute__((noreturn));
-
-/* exc.c */
-EBOOT_EXPORT void fw_hang(void) __attribute__((noreturn));
-EBOOT_EXPORT void panic(const char *why) __attribute__((noreturn));
 
 /* the linker script exposes those */
 extern char __data_start[] __attribute__((visibility("hidden")));

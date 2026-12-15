@@ -70,6 +70,15 @@ static void exception_putreg(const char *name,
     printf("%s: 0x%lx (%lu)\n", name, value, value);
 }
 
+static void exception_hang(void)
+{
+    printf("[%T] ur computer has likely hung it self, you shall resurrect it\n");
+    for(;;)
+    {
+        __asm__ __volatile__("hlt" ::: "memory");
+    }
+}
+
 void exception_handler(struct fw_frame *frame)
 {
     uint64_t code = fw_cr_read(FW_CR_CREXC);
@@ -98,24 +107,15 @@ void exception_handler(struct fw_frame *frame)
 
     interrupt_unregister_all();
 
-    frame->pc = (uint64_t)fw_hang;
+    frame->pc = (uint64_t)exception_hang;
     fw_cr_write(FW_CR_CREXC, 0);
 }
 
-void panic(const char *why)
+[[noreturn]] void panic(const char *why)
 {
     exception_str = why;
     __builtin_trap();
     __builtin_unreachable();
-}
-
-void fw_hang(void)
-{
-    printf("[%T] ur computer has likely hung it self, you shall resurrect it\n");
-    for(;;)
-    {
-        fw_hlt();
-    }
 }
 
 /*

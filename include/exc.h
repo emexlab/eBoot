@@ -29,6 +29,8 @@
 
 void exception_handler(struct fw_frame *frame);
 
+[[noreturn]] void panic(const char *why) __attribute__((noreturn));
+
 bool exception_phys_addr_is_readable(uintptr_t addr);
 
 #endif /* EBOOT_EXC_H */
