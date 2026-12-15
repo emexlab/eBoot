@@ -152,9 +152,7 @@ EBootMode wait_on_combo(uint64_t sec)
     if(freq == 0)
     {
         /* oop =< */
-        interrupt_unregister_handler(EMEX64_IC_IRQ_TIMER);
-        interrupt_unregister_handler(EMEX64_IC_IRQ_8042);
-        return kbd_state.requested_mode;
+        goto unregister_and_return;
     }
 
     uint64_t wait_ticks = freq * sec;
@@ -183,6 +181,7 @@ EBootMode wait_on_combo(uint64_t sec)
     mmio_write64(EMEX64_TIMER_BASE + EMEX64_TIMER_REG_CTRL, EMEX64_TIMER_CTRL_ENABLE);
     mmio_write64(EMEX64_TIMER_BASE + EMEX64_TIMER_REG_STATUS, EMEX64_TIMER_STATUS_IRQ);
 
+unregister_and_return:
     interrupt_unregister_handler(EMEX64_IC_IRQ_TIMER);
     interrupt_unregister_handler(EMEX64_IC_IRQ_8042);
 
