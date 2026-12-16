@@ -166,6 +166,9 @@ void eboot_main(struct e64_boot_info *info,
     put_register(uart_sink);
     put_tlabel_set("prestage");
 
+    /* making sure the ApNonce is always generated */
+    nvram_generate_nonce();
+
     if(info == NULL || info->magic != E64BOOT_INFO_MAGIC)
     {
         printf("[%T] earlier stage gave no valid boot info\n");
