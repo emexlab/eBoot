@@ -410,6 +410,7 @@ set(SECUREROM_SOURCES
     src/loader/root.c
     src/loader/loader.c
     src/syscfg.c
+    src/nonce.c
     "${IMG4_ROOT_HEADER}"
 )
 
@@ -480,6 +481,7 @@ set(COMMON_BOOT_SOURCES
     src/kcboot.c
     src/recovery.c
     src/ota.c
+    src/nonce.c
     "${IMG4_ROOT_HEADER}"
 )
 
