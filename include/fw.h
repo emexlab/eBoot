@@ -32,15 +32,8 @@
 #include <gui.h>
 #include <arch/emex64/mmio.h>
 
-/* PCIe related crap */
-#define EMEX64_PCIE_ECAM_BASE   (EMEX64_MMIO_BASE + 0x0000000100000000)
-#define EMEX64_PCIE_ECAM_SIZE   0x0000000020000000
-#define EMEX64_PCIE_MMIO_BASE   (EMEX64_MMIO_BASE + 0x0000000200000000)
-#define EMEX64_PCIE_MMIO_SIZE   0x0000000100000000
-
 /* fwlib.c */
 EBOOT_EXPORT uint32_t fw_crc32_update(uint32_t crc, const void *data, uint64_t len);
-EBOOT_EXPORT void fw_put_size(uint64_t bytes, bool verbose);
 EBOOT_EXPORT void fw_jump(uint64_t entry, void *boot_header, void *eboot_header) __attribute__((noreturn));
 EBOOT_EXPORT void fw_poweroff(void) __attribute__((noreturn));
 

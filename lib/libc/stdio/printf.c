@@ -320,3 +320,23 @@ const char *put_tlabel_get(void)
 {
     return __tlabel;
 }
+
+void put_size(uint64_t bytes,
+              bool verbose)
+{
+    static const char *units[] = { "B", "KiB", "MiB", "GiB", "TiB" };
+    int u = 0;
+    while(u < 4 && bytes >= 1024 && (bytes % 1024 == 0 || bytes >= 1024 * 10))
+    {
+        bytes /= 1024;
+        u++;
+    }
+    if(verbose)
+    {
+        verbosef("%lu %s", bytes, units[u]);
+    }
+    else
+    {
+        printf("%lu %s", bytes, units[u]);
+    }
+}

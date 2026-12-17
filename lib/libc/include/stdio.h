@@ -25,6 +25,7 @@
 
 #include <stddef.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdbool.h>
 #include <sys/cdefs.h>
 
@@ -32,6 +33,7 @@
 
 __libc_export void putc(int c);
 __libc_export void puts(const char *s);
+__libc_export void put_size(uint64_t bytes, bool verbose);
 
 /* TODO: shall return int, am aware */
 __libc_export int printf(const char *fmt, ...);

@@ -171,7 +171,7 @@ static void probe(uint64_t ecam,
         }
 
         verbosef("[%T:PCIeIO]        BAR%d: 0x%lx (", b, d->bar[b]);
-        fw_put_size(size, true);
+        put_size(size, true);
         verbosef(")\n");
     }
 }
