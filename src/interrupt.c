@@ -20,9 +20,10 @@
  * See LICENSE for the full license terms.
  */
 
-#include <fw.h>
 #include <interrupt.h>
 #include <config.h>
+#include <arch/emex64/mmio.h>
+#include <arch/emex64/cr.h>
 
 #define INTERRUPT_STACK_SIZE    EMEX64_PAGE_SIZE
 
@@ -77,7 +78,7 @@ void interrupt_init(void)
     #endif /* !__SecureROM__ */
 
     /* the stack the CPU switches to for a handler */
-    fw_cr_write(FW_CR_CRKSP, (uint64_t)interrupt_stack + INTERRUPT_STACK_SIZE - 8);
+    cr_write(EMEX64_CR_CRKSP, (uint64_t)interrupt_stack + INTERRUPT_STACK_SIZE - 8);
 
     /* setting up vector table onto interrupt controller */
     mmio_write64(EMEX64_IC_REG_VECTOR, (uint64_t)ivec);

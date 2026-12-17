@@ -20,8 +20,11 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_IO_MMIO_H
-#define EBOOT_IO_MMIO_H
+#ifndef __ARCH_EMEX64_MMIO_H
+#define __ARCH_EMEX64_MMIO_H
+
+#include <stdint.h>
+#include <stdlib.h>
 
 /* base information */
 #define EMEX64_PAGE_SIZE                    0x2000UL
@@ -189,4 +192,16 @@
 #define EMEX64_LLBF_REG_DMA_ADDR            (EMEX64_LLBF_BASE + 0x30)
 #define EMEX64_LLBF_REG_ERROR               (EMEX64_LLBF_BASE + 0x38)
 
-#endif /* EBOOT_IO_MMIO_H */
+/* helper symbols */
+static inline uint64_t mmio_read64(uint64_t addr)
+{
+    return *(volatile uint64_t *)addr;
+}
+
+static inline void mmio_write64(uint64_t addr,
+                                uint64_t value)
+{
+    *(volatile uint64_t *)addr = value;
+}
+
+#endif /* __ARCH_EMEX64_MMIO_H */

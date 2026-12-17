@@ -23,14 +23,7 @@
 #ifndef EBOOT_INTERRUPT_H
 #define EBOOT_INTERRUPT_H
 
-#include <fw.h>
-
-#define EMEX64_IC_REG_PENDING   (EMEX64_IC_BASE + 0x00)
-#define EMEX64_IC_REG_ENABLED   (EMEX64_IC_BASE + 0x08)
-#define EMEX64_IC_REG_CTRL      (EMEX64_IC_BASE + 0x10)
-#define EMEX64_IC_REG_VECTOR    (EMEX64_IC_BASE + 0x18)
-#define EMEX64_IC_REG_ACK       (EMEX64_IC_BASE + 0x20)
-#define EMEX64_IC_REG_CURRENT   (EMEX64_IC_BASE + 0x28)
+#include <stdint.h>
 
 #define EMEX64_IC_CTRL_ENABLE   0x1
 
