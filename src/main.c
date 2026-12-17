@@ -229,7 +229,7 @@ void eboot_main(struct e64_boot_info *info,
     {
         static struct eboot_info eboot_info_new;
         memcpy(&eboot_info_new, eboot_info, offsetof(struct eboot_info, mode));
-        eboot_info_new.mode = kEBootModeNormal;
+        eboot_info_new.mode = wait_on_combo(2) != kEBootModeNormal ? kEBootModeDFU : kEBootModeNormal;
         eboot_info = &eboot_info_new;
     }
 
