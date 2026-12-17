@@ -23,6 +23,10 @@
 #ifndef EBOOT_IO_UART_H
 #define EBOOT_IO_UART_H
 
+#include <stdio.h>
+
+extern struct put_sink uart_sink;
+
 void uart_putc(const int c);
 char uart_getc(void);
 

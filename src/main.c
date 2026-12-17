@@ -67,12 +67,6 @@ const char *tlabel_table[kEBootStageCount] = {
     [kEBootStageEBEC] = "eBEC",
 };
 
-/* default sinks */
-struct put_sink uart_sink = {
-    .fn = uart_putc,
-    .always = true,
-};
-
 #if !__SecureROM__
 
 static void __eboot_malloc_init(struct e64_boot_info *info)
@@ -93,11 +87,6 @@ static void __eboot_malloc_init(struct e64_boot_info *info)
 
     malloc_init((uintptr_t)heap_start, (size_t)(ram_end - heap_start));
 }
-
-struct put_sink gui_sink = {
-    .fn = gui_putc,
-    .always = false,
-};
 
 void eboot_main(struct e64_boot_info *info, struct eboot_info *eboot_info) __asm__("eboot_main");
 void eboot_main(struct e64_boot_info *info,

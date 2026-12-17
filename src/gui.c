@@ -27,6 +27,11 @@
 #include <gui.h>
 #include <logo.h>
 
+struct put_sink gui_sink = {
+    .fn = gui_putc,
+    .always = false,
+};
+
 extern unsigned char iso_font[256 * 16];
 
 /* shall later be heap allocated memory */

@@ -23,6 +23,7 @@
 #ifndef EBOOT_GUI_H
 #define EBOOT_GUI_H
 
+#include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include <EmexToolchain/Boot/e64boot.h>
@@ -58,6 +59,8 @@ typedef struct {
     uint64_t x1, y1;
     uint64_t sx, sy;
 } gui_logo_t;
+
+extern struct put_sink gui_sink;
 
 extern gui_t gui;
 extern gui_logo_t gui_logo;
