@@ -454,3 +454,31 @@ fail:
         __asm__ __volatile__("hlt");
     }
 }
+
+void eboot_recovery_mode_run(struct e64_boot_info *info,
+                             struct eboot_info *eboot_info,
+                             elf_symtab_t *symtab)
+{
+    /* reserve half of free DRAM for USB uploads so ramdisk + kernel fit alongside it */
+    size_t upload_capacity = (malloc_max_aligned(EMEX64_PAGE_SIZE) / 2) & ~(size_t)(EMEX64_PAGE_SIZE - 1);
+    void *upload_buf = memalign(EMEX64_PAGE_SIZE, upload_capacity);
+    if(upload_buf == NULL)
+    {
+        printf("[%T] out of memory for recovery upload buffer\n");
+        return;
+    }
+
+    struct recovery_context ctx = {
+        .info = info,
+        .einfo = eboot_info,
+        .symtab = symtab,
+        .upload_buf = upload_buf,
+    };
+
+    verbosef("[%T] upload buffer: %p (capacity=%llu)\n", upload_buf, (unsigned long long)upload_capacity);
+
+    /* zero out cmdline before doing anything */
+    memset(info->cmdline, 0, sizeof(info->cmdline));
+
+    udc_recovery_run((uintptr_t)upload_buf, upload_capacity, recovery_command, &ctx);
+}

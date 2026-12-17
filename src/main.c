@@ -124,34 +124,6 @@ static void __eboot_malloc_init(struct e64_boot_info *info)
     malloc_init((uintptr_t)heap_start, (size_t)(ram_end - heap_start));
 }
 
-static void eboot_recovery_mode_run(struct e64_boot_info *info,
-                                    struct eboot_info *eboot_info,
-                                    elf_symtab_t *symtab)
-{
-    /* reserve half of free DRAM for USB uploads so ramdisk + kernel fit alongside it */
-    size_t upload_capacity = (malloc_max_aligned(EMEX64_PAGE_SIZE) / 2) & ~(size_t)(EMEX64_PAGE_SIZE - 1);
-    void *upload_buf = memalign(EMEX64_PAGE_SIZE, upload_capacity);
-    if(upload_buf == NULL)
-    {
-        printf("[%T] out of memory for recovery upload buffer\n");
-        return;
-    }
-
-    struct recovery_context ctx = {
-        .info = info,
-        .einfo = eboot_info,
-        .symtab = symtab,
-        .upload_buf = upload_buf,
-    };
-
-    verbosef("[%T] upload buffer: %p (capacity=%llu)\n", upload_buf, (unsigned long long)upload_capacity);
-
-    /* zero out cmdline before doing anything */
-    memset(info->cmdline, 0, sizeof(info->cmdline));
-
-    udc_recovery_run((uintptr_t)upload_buf, upload_capacity, recovery_command, &ctx);
-}
-
 struct put_sink gui_sink = {
     .fn = gui_putc,
     .always = false,
@@ -468,13 +440,9 @@ void eboot_main(struct e64_boot_info *info,
 
             /* first open the boot disk */
             static struct disk boot_disk;
-            if(!loader_open_disk(info->boot_device, info->boot_port, &boot_disk))
-            {
-                return;
-            }
-
             static struct universal_fs_volume boot_volume;
-            if(!loader_open_volume(&boot_disk, info->partition_lba, &boot_volume))
+            if(!loader_open_disk(info->boot_device, info->boot_port, &boot_disk) ||
+               !loader_open_volume(&boot_disk, info->partition_lba, &boot_volume))
             {
                 return;
             }

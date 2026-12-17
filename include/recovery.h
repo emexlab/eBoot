@@ -46,4 +46,6 @@ struct recovery_context {
 
 int recovery_command(const char *command, const uint8_t *upload, size_t size, char *reply, size_t reply_cap, void *opaque);
 
+void eboot_recovery_mode_run(struct e64_boot_info *info, struct eboot_info *eboot_info, elf_symtab_t *symtab);
+
 #endif /* EBOOT_RECOVERY_H */
