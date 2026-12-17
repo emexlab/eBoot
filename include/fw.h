@@ -30,26 +30,7 @@
 #include <stdarg.h>
 #include <export.h>
 #include <gui.h>
-
-#define EMEX64_SRAM_END         0x00400000UL
-#define EMEX64_PAGE_SIZE        0x2000UL
-#define EMEX64_MMIO_BASE        0x0020000000000000UL
-
-#define EMEX64_MC_REG_SIZE      (EMEX64_MMIO_BASE + EMEX64_PAGE_SIZE * 5)
-#define EMEX64_APIC_REG_VERSION (EMEX64_MMIO_BASE + EMEX64_PAGE_SIZE * 1 + 0x08)
-
-#define EMEX64_APIC_BASE        (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 1))     /* Advanced Programmable Interrupt Controller */
-#define EMEX64_TIMER_BASE       (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 2))
-#define EMEX64_RTC_BASE         (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 3))
-#define EMEX64_UART_BASE        (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 4))
-#define EMEX64_MC_BASE          (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 5))
-#define EMEX64_PLATFORM_BASE    (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 6))
-#define EMEX64_8042_BASE        (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 7))
-#define EMEX64_PCIE_BASE        (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 8))     /* PCIe Root Complex */
-#define EMEX64_IOAPIC_BASE      (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 9))     /* Input Output Advanced Programmable Interrupt Controller */
-#define EMEX64_CPUID_BASE       (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 10))    /* CPU Identification */
-#define EMEX64_SYSCFG_BASE      (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 33))    /* System Configuration */
-#define EMEX64_LLBF_BASE        (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 35))    /* Low Level Bootloader Flash */
+#include <arch/emex64/mmio.h>
 
 /* PCIe related crap */
 #define EMEX64_PCIE_ECAM_BASE   (EMEX64_MMIO_BASE + 0x0000000100000000)
@@ -71,28 +52,6 @@ static inline uint64_t fw_ram_end(void)
 #define TIMER_CTRL_ENABLE       (1UL << 0)
 #define TIMER_CTRL_IRQ          (1UL << 1)
 #define TIMER_CTRL_PERIODIC     (1UL << 2)
-
-#define EMEX64_PLATFORM_REG_PWR (EMEX64_PLATFORM_BASE + 0x00)
-
-#define EMEX64_MC_REG_KTRR_SIZE   (EMEX64_MC_REG_SIZE + 0x08)
-#define EMEX64_MC_REG_KTRR_LOCKED (EMEX64_MC_REG_SIZE + 0x10)
-#define EMEX64_MC_REG_KTRR_BASE   (EMEX64_MC_REG_SIZE + 0x18)
-
-/* CPUID ECID shit */
-#define EMEX64_CPUID_REG_ECID   (EMEX64_CPUID_BASE + 0x20)
-#define EMEX64_CPUID_REG_MODEL  (EMEX64_CPUID_BASE + 0x08)
-
-/* MMIO registers are aligned to a quad word boundary */
-static inline uint64_t mmio_read64(uint64_t addr)
-{
-    return *(volatile uint64_t *)addr;
-}
-
-static inline void mmio_write64(uint64_t addr,
-                                uint64_t value)
-{
-    *(volatile uint64_t *)addr = value;
-}
 
 #define FW_CR_CREL      0
 #define FW_CR_CRKSP     1

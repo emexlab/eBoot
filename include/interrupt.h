@@ -25,8 +25,6 @@
 
 #include <stdint.h>
 
-#define EMEX64_IC_CTRL_ENABLE   0x1
-
 #define EMEX64_IC_IRQ_EXCEPTION 0
 #define EMEX64_IC_IRQ_TIMER     1
 #define EMEX64_IC_IRQ_DISK      2
@@ -34,8 +32,6 @@
 #define EMEX64_IC_IRQ_SOFTWARE  4
 #define EMEX64_IC_IRQ_UART      5
 #define EMEX64_IC_IRQ_8042      6
-
-#define EMEX64_IC_IRQS          64
 
 struct fw_frame {
     uint64_t rr;

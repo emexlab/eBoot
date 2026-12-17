@@ -53,6 +53,17 @@
 #define EMEX64_IC_REG_ACK                   (EMEX64_IC_BASE + 0x20)
 #define EMEX64_IC_REG_CURRENT               (EMEX64_IC_BASE + 0x28)
 
+#define EMEX64_IC_CTRL_ENABLE               0x1
+
+#define EMEX64_IC_IRQ_EXCEPTION             0
+#define EMEX64_IC_IRQ_TIMER                 1
+#define EMEX64_IC_IRQ_DISK                  2
+#define EMEX64_IC_IRQ_NETWORK               3
+#define EMEX64_IC_IRQ_SOFTWARE              4
+#define EMEX64_IC_IRQ_UART                  5
+#define EMEX64_IC_IRQ_8042                  6
+#define EMEX64_IC_IRQ_MAX                   64
+
 /* advanced programmable interrupt controller */
 #define EMEX64_APIC_BASE                    (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 1))
 #define EMEX64_APIC_REG_ID                  EMEX64_APIC_BASE
@@ -72,6 +83,12 @@
 #define EMEX64_TIMER_REG_STATUS             (EMEX64_TIMER_BASE + 0x18)
 #define EMEX64_TIMER_REG_FREQ               (EMEX64_TIMER_BASE + 0x20)
 
+#define EMEX64_TIMER_CTRL_ENABLE            (1 << 0)
+#define EMEX64_TIMER_CTRL_IRQ_EN            (1 << 1)
+#define EMEX64_TIMER_CTRL_PERIODIC          (1 << 2)
+
+#define EMEX64_TIMER_STATUS_IRQ             (1 << 0)
+
 /* real time clock */
 #define EMEX64_RTC_BASE                     (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 3))
 #define EMEX64_RTC_REG_SECONDS              EMEX64_RTC_BASE
@@ -88,6 +105,15 @@
 #define EMEX64_UART_REG_STATUS              (EMEX64_UART_BASE + 0x08)
 #define EMEX64_UART_REG_CONTROL             (EMEX64_UART_BASE + 0x10)
 
+#define EMEX64_UART_STATUS_RX_READY         (1 << 0)
+#define EMEX64_UART_STATUS_TX_EMPTY         (1 << 1)
+#define EMEX64_UART_STATUS_RX_FULL          (1 << 2)
+#define EMEX64_UART_STATUS_OVERFLOW         (1 << 3)
+
+#define EMEX64_UART_CTRL_RX_IRQ_EN          (1 << 0)
+#define EMEX64_UART_CTRL_TX_IRQ_EN          (1 << 1)
+#define EMEX64_UART_CTRL_RESET              (1 << 2)
+
 /* memory controller */
 #define EMEX64_MC_BASE                      (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 5))
 #define EMEX64_MC_REG_SIZE                  EMEX64_MC_BASE
@@ -101,6 +127,21 @@
 #define EMEX64_MC_REG_DRAM_PATTERN          (EMEX64_MC_BASE + 0x40)
 #define EMEX64_MC_REG_DRAM_EYE              (EMEX64_MC_BASE + 0x48)
 #define EMEX64_MC_REG_DRAM_LOCK             (EMEX64_MC_BASE + 0x50)
+
+#define EMEX64_MC_CTRL_PWR_EN               (1ULL << 0)
+#define EMEX64_MC_CTRL_PLL_EN               (1ULL << 1)
+#define EMEX64_MC_CTRL_ZQ_CAL               (1ULL << 2)
+#define EMEX64_MC_CTRL_EYE_TRAIN            (1ULL << 3)
+#define EMEX64_MC_CTRL_DRAM_EN              (1ULL << 4)
+
+#define EMEX64_MC_STAT_PWR_OK               (1ULL << 0)
+#define EMEX64_MC_STAT_PLL_LOCKED           (1ULL << 1)
+#define EMEX64_MC_STAT_ZQ_DONE              (1ULL << 2)
+#define EMEX64_MC_STAT_TRAIN_DONE           (1ULL << 3)
+#define EMEX64_MC_STAT_READY                (1ULL << 4)
+#define EMEX64_MC_ERR_MASK                  (0xFFULL << 8)
+
+#define EMEX64_MC_TIMING_PACK(tcl, trcd, trp, tras) ((uint64_t)(tcl) | ((uint64_t)(trcd) << 8) | ((uint64_t)(trp) << 16) | ((uint64_t)(tras) << 24))
 
 /* platform */
 #define EMEX64_PLATFORM_BASE                (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 6))
@@ -142,6 +183,12 @@
 #define EMEX64_NVRAM_REG_AP_NONCE           (EMEX64_NVRAM_BASE + 0x10010)
 #define EMEX64_NVRAM_REG_BOOT_NONCE         (EMEX64_NVRAM_BASE + 0x10030)
 #define EMEX64_NVRAM_REG_AP_NONCE_GENERATOR (EMEX64_NVRAM_BASE + 0x10050)
+
+#define EMEX64_NVRAM_BYTES                  0x10000UL
+
+#define EMEX64_NVRAM_NONCE_BYTES            32
+#define EMEX64_NVRAM_NONCE_GENERATE         1
+#define EMEX64_NVRAM_NONCE_COMMIT           2
 
 /* USB device controller */
 #define EMEX64_UDC_BASE                     (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 32))

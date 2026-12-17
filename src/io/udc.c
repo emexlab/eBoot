@@ -281,14 +281,14 @@ static void format_serial_string(char *buf,
 static void format_nonce_string(char *buf)
 {
     static const char hex[] = "0123456789ABCDEF";
-    uint8_t nonce[NVRAM_NONCE_BYTES];
+    uint8_t nonce[EMEX64_NVRAM_NONCE_BYTES];
 
     nvram_read_nonce(nonce);
 
     memcpy(buf, "NONC:", 5);
 
     size_t pos = 5;
-    for(int i = 0; i < NVRAM_NONCE_BYTES; i++)
+    for(int i = 0; i < EMEX64_NVRAM_NONCE_BYTES; i++)
     {
         buf[pos++] = hex[nonce[i] >> 4];
         buf[pos++] = hex[nonce[i] & 0xF];
@@ -338,7 +338,7 @@ static void handle_get_descriptor(uint16_t wValue,
             }
             else if(desc_idx == 1)
             {
-                char nonce[5 + NVRAM_NONCE_BYTES * 2 + 1];
+                char nonce[5 + EMEX64_NVRAM_NONCE_BYTES * 2 + 1];
                 format_nonce_string(nonce);
                 uint16_t len = build_utf16_string(str_desc, nonce);
                 ep0_send(str_desc, len, wLength);

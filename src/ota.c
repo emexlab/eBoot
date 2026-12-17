@@ -186,7 +186,7 @@ bool ota_load_images(struct universal_fs_volume *volume,
 
     verbosef("[%T] entering OTA update mode\n");
 
-    uint8_t nonce[NVRAM_NONCE_BYTES];
+    uint8_t nonce[EMEX64_NVRAM_NONCE_BYTES];
     nvram_read_nonce(nonce);
     shake256(img4_this_device.nonce_hash, IMG4_NONCE_HASH_SIZE, nonce, sizeof(nonce));
 

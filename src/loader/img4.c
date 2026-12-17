@@ -48,7 +48,7 @@ bool img4_bootstrap(struct eboot_info *eboot_info)
     else
     {
         /* initializing installed boot personalization */
-        uint8_t nonce[NVRAM_NONCE_BYTES];
+        uint8_t nonce[EMEX64_NVRAM_NONCE_BYTES];
         uint8_t hash[IMG4_NONCE_HASH_SIZE];
         nvram_read_boot_nonce(nonce);
         shake256(hash, sizeof(hash), nonce, sizeof(nonce));

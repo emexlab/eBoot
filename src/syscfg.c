@@ -30,30 +30,6 @@
 #include <syscfg.h>
 #include <exc.h>
 
-/* RCFG (Read-Only Configuration (OTP)) */
-#define EMEX64_SYSCFG_RCFG_REG_MVER         0x00
-#define EMEX64_SYSCFG_RCFG_REG_ECID         0x08
-#define EMEX64_SYSCFG_RCFG_REG_CPID         0x10
-#define EMEX64_SYSCFG_RCFG_REG_BDID         0x18
-#define EMEX64_SYSCFG_RCFG_REG_CPRO         0x20
-#define EMEX64_SYSCFG_RCFG_REG_CSEC         0x28
-#define EMEX64_SYSCFG_RCFG_REG_CEPO         0x30
-#define EMEX64_SYSCFG_RCFG_REG_SDOM         0x38
-#define EMEX64_SYSCFG_RCFG_REG_CPRV         0x40
-
-/* WCFG (Writable Configuration) */
-#define EMEX64_SYSCFG_WCFG_REG_LOCK         0x00
-#define EMEX64_SYSCFG_WCFG_REG_SRNM         0x08
-#define EMEX64_SYSCFG_WCFG_REG_OBSN         0x18
-#define EMEX64_SYSCFG_WCFG_REG_MODL         0x38
-#define EMEX64_SYSCFG_WCFG_REG_REGN         0x48
-#define EMEX64_SYSCFG_WCFG_REG_BREV         0x50
-#define EMEX64_SYSCFG_WCFG_REG_WMAC         0x58
-#define EMEX64_SYSCFG_WCFG_REG_BMAC         0x60
-#define EMEX64_SYSCFG_WCFG_REG_EMAC         0x68
-#define EMEX64_SYSCFG_WCFG_REG_DCLR         0x70
-#define EMEX64_SYSCFG_WCFG_REG_CSRL         0x78
-
 #define SYSCFG_CHIPSET_STR_LEN    10u
 
 static bool __syscfg_exists = false;
@@ -77,7 +53,7 @@ uint64_t syscfg_get_mapping_version(void)
 {
     if(__syscfg_init())
     {
-        return mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_MVER);
+        return mmio_read64(EMEX64_SYSCFG_RCFG_REG_MVER);
     }
 
     /* before syscfg there was no syscfg imagine OWO */
@@ -88,7 +64,7 @@ uint64_t syscfg_get_ecid(void)
 {
     if(__syscfg_init())
     {
-        return mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_ECID);
+        return mmio_read64(EMEX64_SYSCFG_RCFG_REG_ECID);
     }
     return mmio_read64(EMEX64_CPUID_REG_ECID);
 }
@@ -103,7 +79,7 @@ uint16_t syscfg_get_cpid(void)
      */
     if(__syscfg_init())
     {
-        return (uint16_t)(mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_CPID) & 0xFFFFULL);
+        return (uint16_t)(mmio_read64(EMEX64_SYSCFG_RCFG_REG_CPID) & 0xFFFFULL);
     }
     return (uint16_t)(mmio_read64(EMEX64_CPUID_REG_MODEL) & 0xFFFFULL);
 }
@@ -112,7 +88,7 @@ uint32_t syscfg_get_bdid(void)
 {
     if(__syscfg_init())
     {
-        return (uint16_t)(mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_BDID) & 0xFFFFFFFFULL);
+        return (uint16_t)(mmio_read64(EMEX64_SYSCFG_RCFG_REG_BDID) & 0xFFFFFFFFULL);
     }
     return 0x0;
 }
@@ -121,7 +97,7 @@ SCChipProductionType syscfg_get_cpro(void)
 {
     if(__syscfg_init())
     {
-        return (SCChipProductionType)mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_CPRO);
+        return (SCChipProductionType)mmio_read64(EMEX64_SYSCFG_RCFG_REG_CPRO);
     }
     return kSCChipProductionTypeProduction;
 }
@@ -130,7 +106,7 @@ SCChipSecurityEnforcement syscfg_get_csec(void)
 {
     if(__syscfg_init())
     {
-        return (SCChipSecurityEnforcement)mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_CSEC);
+        return (SCChipSecurityEnforcement)mmio_read64(EMEX64_SYSCFG_RCFG_REG_CSEC);
     }
     return (kSCChipSecurityEnforcementCodeSignature | kSCChipSecurityEnforcementNonce);
 }
@@ -139,7 +115,7 @@ uint64_t syscfg_get_cepo(void)
 {
     if(__syscfg_init())
     {
-        return mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_CEPO);
+        return mmio_read64(EMEX64_SYSCFG_RCFG_REG_CEPO);
     }
     return 0x0;
 }
@@ -148,7 +124,7 @@ uint64_t syscfg_get_cprv(void)
 {
     if(__syscfg_init())
     {
-        return mmio_read64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_RCFG_REG_CPRV);
+        return mmio_read64(EMEX64_SYSCFG_RCFG_REG_CPRV);
     }
     return 0x0;
 }
@@ -158,7 +134,7 @@ void syscfg_lock(void)
     if(__syscfg_init())
     {
         verbosef("[%T:Syscfg] locking write access\n");
-        return mmio_write64(EMEX64_SYSCFG_BASE + EMEX64_SYSCFG_WCFG_REG_LOCK + EMEX64_PAGE_SIZE, 0x1);
+        return mmio_write64(EMEX64_SYSCFG_WCFG_REG_LOCK + EMEX64_PAGE_SIZE, 0x1);
     }
 }
 

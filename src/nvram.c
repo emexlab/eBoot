@@ -116,18 +116,18 @@ void nvram_read_boot_args(char *out,
 {
     const char *value;
     size_t value_size, offset, length;
-    uint64_t bytes = mmio_read64(NVRAM_BASE + NVRAM_BYTES);
+    uint64_t bytes = mmio_read64(EMEX64_NVRAM_BASE + EMEX64_NVRAM_BYTES);
 
     out[0] = 0;
-    if(bytes == 0 || bytes > NVRAM_BYTES)
+    if(bytes == 0 || bytes > EMEX64_NVRAM_BYTES)
     {
-        bytes = NVRAM_BYTES;
+        bytes = EMEX64_NVRAM_BYTES;
     }
 
-    static uint8_t nvram_buf[NVRAM_BYTES];
+    static uint8_t nvram_buf[EMEX64_NVRAM_BYTES];
     for(uint64_t i = 0; i + 8 <= bytes; i += 8)
     {
-        uint64_t value_cpy = mmio_read64(NVRAM_BASE + i);
+        uint64_t value_cpy = mmio_read64(EMEX64_NVRAM_BASE + i);
         memcpy(nvram_buf + i, &value_cpy, sizeof(value_cpy));
     }
 
@@ -148,16 +148,16 @@ int nvram_ota_update_requested(void)
 {
     const char *value;
     size_t value_size, offset, length;
-    uint64_t bytes = mmio_read64(NVRAM_BASE + NVRAM_BYTES);
-    if(bytes == 0 || bytes > NVRAM_BYTES)
+    uint64_t bytes = mmio_read64(EMEX64_NVRAM_BASE + EMEX64_NVRAM_BYTES);
+    if(bytes == 0 || bytes > EMEX64_NVRAM_BYTES)
     {
-        bytes = NVRAM_BYTES;
+        bytes = EMEX64_NVRAM_BYTES;
     }
 
-    static uint8_t nvram_buf[NVRAM_BYTES];
+    static uint8_t nvram_buf[EMEX64_NVRAM_BYTES];
     for(uint64_t i = 0; i < bytes; i += 8)
     {
-        uint64_t word = mmio_read64(NVRAM_BASE + i);
+        uint64_t word = mmio_read64(EMEX64_NVRAM_BASE + i);
         size_t n = bytes - i < 8 ? bytes - i : 8;
         memcpy(nvram_buf + i, &word, n);
     }
@@ -171,12 +171,12 @@ int nvram_ota_update_requested(void)
     return value_size == 1 && value[0] == '1';
 }
 
-static void nvram_read_nonce_at(uint8_t nonce[NVRAM_NONCE_BYTES],
+static void nvram_read_nonce_at(uint8_t nonce[EMEX64_NVRAM_NONCE_BYTES],
                                 uint64_t reg)
 {
-    for(uint64_t i = 0; i < NVRAM_NONCE_BYTES; i += 8)
+    for(uint64_t i = 0; i < EMEX64_NVRAM_NONCE_BYTES; i += 8)
     {
-        uint64_t value = mmio_read64(NVRAM_BASE + reg + i);
+        uint64_t value = mmio_read64(reg + i);
         for(uint64_t j = 0; j < 8; j++)
         {
             nonce[i + j] = (uint8_t)(value >> (j * 8));
@@ -184,20 +184,20 @@ static void nvram_read_nonce_at(uint8_t nonce[NVRAM_NONCE_BYTES],
     }
 }
 
-void nvram_read_nonce(uint8_t nonce[NVRAM_NONCE_BYTES])
+void nvram_read_nonce(uint8_t nonce[EMEX64_NVRAM_NONCE_BYTES])
 {
-    nvram_read_nonce_at(nonce, NVRAM_REG_AP_NONCE);
+    nvram_read_nonce_at(nonce, EMEX64_NVRAM_REG_AP_NONCE);
 }
 
-void nvram_read_boot_nonce(uint8_t nonce[NVRAM_NONCE_BYTES])
+void nvram_read_boot_nonce(uint8_t nonce[EMEX64_NVRAM_NONCE_BYTES])
 {
-    nvram_read_nonce_at(nonce, NVRAM_REG_BOOT_NONCE);
+    nvram_read_nonce_at(nonce, EMEX64_NVRAM_REG_BOOT_NONCE);
 }
 
 int nvram_generate_nonce(void)
 {
-    mmio_write64(NVRAM_BASE + NVRAM_REG_NONCE_CTRL, NVRAM_NONCE_GENERATE);
-    return mmio_read64(NVRAM_BASE + NVRAM_REG_NONCE_CTRL) ? -1 : 0;
+    mmio_write64(EMEX64_NVRAM_REG_NONCE_CTRL, EMEX64_NVRAM_NONCE_GENERATE);
+    return mmio_read64(EMEX64_NVRAM_REG_NONCE_CTRL) ? -1 : 0;
 }
 
 #endif /* __eBootSource__ */

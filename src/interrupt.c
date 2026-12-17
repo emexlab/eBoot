@@ -27,8 +27,8 @@
 
 #define INTERRUPT_STACK_SIZE    EMEX64_PAGE_SIZE
 
-static uint64_t ivec[EMEX64_IC_IRQS];
-static interrupt_handler_t handlers[EMEX64_IC_IRQS];
+static uint64_t ivec[EMEX64_IC_IRQ_MAX];
+static interrupt_handler_t handlers[EMEX64_IC_IRQ_MAX];
 static uint8_t interrupt_stack[INTERRUPT_STACK_SIZE] __attribute__((aligned(16)));
 
 void interrupt_dispatch(struct fw_frame *frame);
@@ -46,7 +46,7 @@ __attribute__((naked)) static void interrupt_entry(void)
 void interrupt_dispatch(struct fw_frame *frame)
 {
     uint64_t irq = mmio_read64(EMEX64_IC_REG_CURRENT);
-    if(irq < EMEX64_IC_IRQS && handlers[irq] != NULL)
+    if(irq < EMEX64_IC_IRQ_MAX && handlers[irq] != NULL)
     {
         handlers[irq](frame);
     }
@@ -62,7 +62,7 @@ static void interrupt_reset(void)
     mmio_write64(EMEX64_IC_REG_ACK, mmio_read64(EMEX64_IC_REG_CURRENT));
     mmio_write64(EMEX64_IC_REG_VECTOR, 0);
 
-    for(uint64_t irq = 0; irq < EMEX64_IC_IRQS; irq++)
+    for(uint64_t irq = 0; irq < EMEX64_IC_IRQ_MAX; irq++)
     {
         ivec[irq] = 0;
         handlers[irq] = NULL;
@@ -89,7 +89,7 @@ void interrupt_init(void)
 void interrupt_register_handler(uint64_t irq,
                                 interrupt_handler_t handler)
 {
-    if(irq >= EMEX64_IC_IRQS)
+    if(irq >= EMEX64_IC_IRQ_MAX)
     {
         return;
     }
@@ -101,7 +101,7 @@ void interrupt_register_handler(uint64_t irq,
 
 void interrupt_unregister_handler(uint64_t irq)
 {
-    if(irq >= EMEX64_IC_IRQS)
+    if(irq >= EMEX64_IC_IRQ_MAX)
     {
         return;
     }
@@ -113,7 +113,7 @@ void interrupt_unregister_handler(uint64_t irq)
 
 interrupt_handler_t interrupt_get_handler(uint64_t irq)
 {
-    if(irq >= EMEX64_IC_IRQS || !ivec[irq])
+    if(irq >= EMEX64_IC_IRQ_MAX || !ivec[irq])
     {
         return NULL;
     }
@@ -123,7 +123,7 @@ interrupt_handler_t interrupt_get_handler(uint64_t irq)
 
 void interrupt_unregister_all(void)
 {
-    for(uint64_t irq = 0; irq < EMEX64_IC_IRQS; irq++)
+    for(uint64_t irq = 0; irq < EMEX64_IC_IRQ_MAX; irq++)
     {
         interrupt_unregister_handler(irq);
     }

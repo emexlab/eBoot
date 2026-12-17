@@ -29,7 +29,7 @@
 
 void eboot_switch_nonce(EBootNonceKind nonceKind)
 {
-    uint8_t nonce[NVRAM_NONCE_BYTES];
+    uint8_t nonce[EMEX64_NVRAM_NONCE_BYTES];
     uint8_t hash[IMG4_NONCE_HASH_SIZE];
 
     switch(nonceKind)
@@ -42,7 +42,7 @@ void eboot_switch_nonce(EBootNonceKind nonceKind)
             return;
         case kEBootRestoreNonce:
             /* initializing ApNonce generator if needed */
-            uint64_t nonce_generator = mmio_read64(NVRAM_BASE + NVRAM_REG_AP_NONCE_GENERATOR);
+            uint64_t nonce_generator = mmio_read64(EMEX64_NVRAM_REG_AP_NONCE_GENERATOR);
             if(nonce_generator == 0)
             {
                 printf("[%T] ApNonce generator is 0, trying to generate\n");
@@ -68,10 +68,10 @@ void eboot_switch_nonce(EBootNonceKind nonceKind)
                 }
 
                 /* assigning new nonce generator */
-                mmio_write64(NVRAM_BASE + NVRAM_REG_AP_NONCE_GENERATOR, nonce_generator);
+                mmio_write64(EMEX64_NVRAM_REG_AP_NONCE_GENERATOR, nonce_generator);
 
                 /* checking if nonce generator value write was successful */
-                nonce_generator = mmio_read64(NVRAM_BASE + NVRAM_REG_AP_NONCE_GENERATOR);
+                nonce_generator = mmio_read64(EMEX64_NVRAM_REG_AP_NONCE_GENERATOR);
                 if(nonce_generator == 0)
                 {
                     printf("[%T] ApNonce generator is still 0 which is illegal\n");

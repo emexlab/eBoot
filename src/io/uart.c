@@ -20,15 +20,8 @@
  * See LICENSE for the full license terms.
  */
 
-#include <fw.h>
+#include <arch/emex64/mmio.h>
 #include <io/uart.h>
-
-#define EMEX64_UART_REG_DATA        (EMEX64_UART_BASE + 0x00)
-#define EMEX64_UART_REG_STATUS      (EMEX64_UART_BASE + 0x08)
-#define EMEX64_UART_REG_CONTROL     (EMEX64_UART_BASE + 0x10)
-
-#define EMEX64_UART_STATUS_RX_READY 0x01
-#define EMEX64_UART_STATUS_TX_EMPTY 0x02
 
 struct put_sink uart_sink = {
     .fn = uart_putc,
