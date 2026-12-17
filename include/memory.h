@@ -25,6 +25,7 @@
 
 #include <stdbool.h>
 #include <boot/header.h>
+#include <arch/emex64/mmio.h>
 
 int dram_init(uint64_t *base_out, uint64_t *size_out, uint64_t *eye_out);
 

@@ -21,7 +21,8 @@
  */
 
 #include <stdio.h>
-#include <fw.h>
+#include <arch/emex64/mmio.h>
+#include <arch/emex64/cr.h>
 #include <interrupt.h>
 #include <exc.h>
 
@@ -81,7 +82,7 @@ static void exception_hang(void)
 
 void exception_handler(struct fw_frame *frame)
 {
-    uint64_t code = fw_cr_read(FW_CR_CREXC);
+    uint64_t code = cr_read(EMEX64_CR_CREXC);
 
     printf("\n-- panic --\nexception code: 0x%lx\n", code);
     printf("reason: %s\n\n", exception_str_for_code(code));
@@ -108,7 +109,7 @@ void exception_handler(struct fw_frame *frame)
     interrupt_unregister_all();
 
     frame->pc = (uint64_t)exception_hang;
-    fw_cr_write(FW_CR_CREXC, 0);
+    cr_write(EMEX64_CR_CREXC, 0);
 }
 
 [[noreturn]] void panic(const char *why)
@@ -126,7 +127,7 @@ static volatile uintptr_t __probe_recover_pc = 0;
 static void __exception_existance_exception_handler(struct fw_frame *frame)
 {
     /* checking that it is bad access */
-    uint64_t code = fw_cr_read(FW_CR_CREXC);
+    uint64_t code = cr_read(EMEX64_CR_CREXC);
     if(code != EXC_BAD_ACCESS)
     {
         /* fuck it is not the probe */
@@ -136,7 +137,7 @@ static void __exception_existance_exception_handler(struct fw_frame *frame)
 
     frame->pc = __probe_recover_pc;
     __probe_recover_pc = 0;
-    fw_cr_write(FW_CR_CREXC, 0);
+    cr_write(EMEX64_CR_CREXC, 0);
 }
 
 static bool __exception_phys_addr_is_readable(uintptr_t addr)

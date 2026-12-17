@@ -72,7 +72,7 @@ const char *tlabel_table[kEBootStageCount] = {
 static void __eboot_malloc_init(struct e64_boot_info *info)
 {
     uint64_t heap_start = ((uint64_t)(uintptr_t)__eboot_end + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
-    uint64_t ram_end = fw_ram_end();
+    uint64_t ram_end = (uint64_t)gui.fb ? (uint64_t)gui.fb : *(volatile uint64_t *)EMEX64_MC_REG_SIZE;
 
     if(info->fb_base != 0 && info->fb_base > heap_start && info->fb_base < ram_end)
     {
