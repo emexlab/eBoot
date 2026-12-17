@@ -21,6 +21,7 @@
  */
 
 #include <fw.h>
+#include <firebloom.h>
 #include <config.h>
 #include <io/pcie.h>
 #include <io/uart.h>

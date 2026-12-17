@@ -31,6 +31,7 @@
 #include <build_version.h>
 #include <io/udc.h>
 #include <gui.h>
+#include <sys/reboot.h>
 
 static bool boot_args_allowed(const char *args)
 {
@@ -414,7 +415,7 @@ int recovery_command(const char *command,
     else if(strcmp(command, "reset") == 0 || strcmp(command, "reboot") == 0)
     {
         udc_detach();
-        fw_poweroff();
+        reboot(RB_AUTBOOT);
     }
     else if(strncmp(command, "bgcolor", 7) == 0 && (command[7] == ' ' || command[7] == '\0'))
     {

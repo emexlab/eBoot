@@ -24,6 +24,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <fw.h>
+#include <firebloom.h>
 #include <EmexToolchain/Boot/e64boot.h>
 #include <boot/header.h>
 #include <config.h>

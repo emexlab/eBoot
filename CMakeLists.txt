@@ -400,6 +400,7 @@ set(SECUREROM_SOURCES
     src/loader/img4.c
     src/syscfg.c
     src/nonce.c
+    src/arch/emex64/reboot.c
     "${IMG4_ROOT_HEADER}"
 )
 
@@ -474,6 +475,7 @@ set(COMMON_BOOT_SOURCES
     src/recovery.c
     src/ota.c
     src/nonce.c
+    src/arch/emex64/reboot.c
     "${IMG4_ROOT_HEADER}"
 )
 

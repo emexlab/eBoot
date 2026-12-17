@@ -23,16 +23,13 @@
 #ifndef EBOOT_FW_H
 #define EBOOT_FW_H
 
-#include <firebloom.h>
 #include <stdint.h>
-#include <stddef.h>
 #include <export.h>
 #include <arch/emex64/mmio.h>
 
 /* fwlib.c */
 EBOOT_EXPORT uint32_t fw_crc32_update(uint32_t crc, const void *data, uint64_t len);
 EBOOT_EXPORT void fw_jump(uint64_t entry, void *boot_header, void *eboot_header) __attribute__((noreturn));
-EBOOT_EXPORT void fw_poweroff(void) __attribute__((noreturn));
 
 /* the linker script exposes those */
 extern char __data_start[] __attribute__((visibility("hidden")));
