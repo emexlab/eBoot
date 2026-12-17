@@ -397,6 +397,7 @@ set(SECUREROM_SOURCES
     src/nvram.c
     src/loader/root.c
     src/loader/loader.c
+    src/loader/img4.c
     src/syscfg.c
     src/nonce.c
     "${IMG4_ROOT_HEADER}"
@@ -467,6 +468,7 @@ set(COMMON_BOOT_SOURCES
     src/loader/root.c
     src/loader/loader.c
     src/loader/elfreloc.c
+    src/loader/img4.c
     src/syscfg.c
     src/kcboot.c
     src/recovery.c
