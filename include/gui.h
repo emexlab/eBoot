@@ -63,7 +63,6 @@ extern gui_t gui;
 extern gui_logo_t gui_logo;
 
 bool gui_init_with_header(struct e64_boot_info *info);
-bool gui_init(void);
 
 const char *gui_draw_logo(const uint8_t *data, size_t size);
 

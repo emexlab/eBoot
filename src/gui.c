@@ -371,89 +371,78 @@ const char *gui_draw_logo(const uint8_t *data,
 
 bool gui_init_with_header(struct e64_boot_info *info)
 {
-    if(info->fb_base == 0)
+    if(info->fb_base != 0)
     {
-        printf("[%T:GUI] error: no frame buffer base was provided by SecureROM\n");
-        return false;
-    }
-    if(info->fb_format != 1)
-    {
-        printf("[%T:GUI] error: framebuffer format is not the one expected\n");
-        return false;
-    }
-    if(info->fb_height < LINE_HEIGHT)
-    {
-        printf("[%T:GUI] error: framebuffer is to small\n");
-        return false;
-    }
-
-    /* preparing GUI */
-    gui.fb = (volatile uint8_t *)info->fb_base;
-    gui.width = info->fb_width;
-    gui.height = info->fb_height;
-    gui.stride = info->fb_stride;
-    gui.gpu = info->gpu_regs;
-    gui.column = 0;
-    gui.line = info->screen_y > MARGIN ? (info->screen_y - MARGIN) / LINE_HEIGHT : 0;
-    gui.color = 0xFF;
-    utf8_cp = 0;
-    utf8_min = 0;
-    utf8_rem = 0;
-
-    /* processing GUI */
-    uint64_t above = gui.line * LINE_HEIGHT + MARGIN;
-    if(above > gui.height)
-    {
-        above = gui.height;
-    }
-    for(uint64_t i = above * gui.stride; i-- > 0;)
-    {
-        if(gui.fb[i] != COLOR_BACK)
+        if(info->fb_format != 1)
         {
-            gui.color = gui.fb[i];
-            break;
+            printf("[%T:GUI] error: framebuffer format is not the one expected\n");
+            return false;
+        }
+        if(info->fb_height < LINE_HEIGHT)
+        {
+            printf("[%T:GUI] error: framebuffer is to small\n");
+            return false;
+        }
+
+        /* preparing GUI */
+        gui.fb = (volatile uint8_t *)info->fb_base;
+        gui.width = info->fb_width;
+        gui.height = info->fb_height;
+        gui.stride = info->fb_stride;
+        gui.gpu = info->gpu_regs;
+        gui.column = 0;
+        gui.line = info->screen_y > MARGIN ? (info->screen_y - MARGIN) / LINE_HEIGHT : 0;
+        gui.color = 0xFF;
+        utf8_cp = 0;
+        utf8_min = 0;
+        utf8_rem = 0;
+
+        /* processing GUI */
+        uint64_t above = gui.line * LINE_HEIGHT + MARGIN;
+        if(above > gui.height)
+        {
+            above = gui.height;
+        }
+        for(uint64_t i = above * gui.stride; i-- > 0;)
+        {
+            if(gui.fb[i] != COLOR_BACK)
+            {
+                gui.color = gui.fb[i];
+                break;
+            }
+        }
+
+        while(gui.line >= gui.height / LINE_HEIGHT)
+        {
+            __gui_scroll();
+            gui.line--;
         }
     }
-
-    while(gui.line >= gui.height / LINE_HEIGHT)
+    else if(display_init())
     {
-        __gui_scroll();
-        gui.line--;
+        if(gui.fb == NULL)
+        {
+            printf("[%T:GUI] error: no frame buffer base was provided by SecureROM\n");
+            return false;
+        }
+        if(gui.height < LINE_HEIGHT)
+        {
+            printf("[%T:GUI] error: framebuffer is to small\n");
+            return false;
+        }
+
+        /* preparing GUI */
+        gui.column = 0;
+        gui.line = 0;
+        gui.color = 0xFF;
+        utf8_cp = 0;
+        utf8_min = 0;
+        utf8_rem = 0;
     }
-
-    for(int i = 0; i < 256; i++)
-    {
-        __gui_palette_set(i, (uint32_t)i * 0x010101);
-    }
-
-    return true;
-}
-
-bool gui_init(void)
-{
-    if(!display_init())
+    else
     {
         return false;
     }
-
-    if(gui.fb == NULL)
-    {
-        printf("[%T:GUI] error: no frame buffer base was provided by SecureROM\n");
-        return false;
-    }
-    if(gui.height < LINE_HEIGHT)
-    {
-        printf("[%T:GUI] error: framebuffer is to small\n");
-        return false;
-    }
-
-    /* preparing GUI */
-    gui.column = 0;
-    gui.line = 0;
-    gui.color = 0xFF;
-    utf8_cp = 0;
-    utf8_min = 0;
-    utf8_rem = 0;
 
     for(int i = 0; i < 256; i++)
     {
