@@ -34,32 +34,44 @@ void eboot_header_compatibility_apply(struct e64_boot_info *binfo,
         return;
     }
 
-    /* version 4 compatibility */
-    if((*info)->version < 4)
+    /* copy switch */
+    switch((*info)->version)
     {
-        /*
-         * pretty determinstic, if we branch into
-         * this we are LLB/eBSS, getting jump_fw'd
-         * from a old SecureROM.
-         *
-         * Quiz question... how do we know which flavour
-         * we are supposed to run as?
-         *
-         * It is easy.. the boot port.. and partition.
-         * They are zero when it is eBSS.
-         */
-        memcpy(&__eboot_info_compat_header, *info, offsetof(struct eboot_info, stage));
-        __eboot_info_compat_header.stage = (binfo->boot_device == 0 && binfo->boot_port == 0 && binfo->partition_lba == 0) ? kEBootStageEBSS : kEBootStageLLB;
-        __eboot_info_compat_header.version = EBOOT_INFO_VERSION;
-        *info = &__eboot_info_compat_header;
+        case 4:
+            memcpy(&__eboot_info_compat_header, *info, offsetof(struct eboot_info, stage));
+            break;
+        case 5:
+            memcpy(&__eboot_info_compat_header, *info, offsetof(struct eboot_info, mode));
+            break;
+        default:
+            break;
     }
 
-    /* version 5 compatibility */
-    if((*info)->version < 5)
+    /* compatibility switch */
+    switch((*info)->version)
     {
-        memcpy(&__eboot_info_compat_header, *info, offsetof(struct eboot_info, mode));
-        __eboot_info_compat_header.mode = wait_on_combo(2) != kEBootModeNormal ? kEBootModeDFU : kEBootModeNormal;
-        __eboot_info_compat_header.version = EBOOT_INFO_VERSION;
-        *info = &__eboot_info_compat_header;
+        case 4:
+            /*
+             * pretty determinstic, if we branch into
+             * this we are LLB/eBSS, getting jump_fw'd
+             * from a old SecureROM.
+             *
+             * Quiz question... how do we know which flavour
+             * we are supposed to run as?
+             *
+             * It is easy.. the boot port.. and partition.
+             * They are zero when it is eBSS.
+             */
+            __eboot_info_compat_header.stage = (binfo->boot_device == 0 && binfo->boot_port == 0 && binfo->partition_lba == 0) ? kEBootStageEBSS : kEBootStageLLB;
+            __eboot_info_compat_header.version = EBOOT_INFO_VERSION;
+            *info = &__eboot_info_compat_header;
+            [[fallthrough]];
+        case 5:
+            __eboot_info_compat_header.mode = wait_on_combo(2) != kEBootModeNormal ? kEBootModeDFU : kEBootModeNormal;
+            __eboot_info_compat_header.version = EBOOT_INFO_VERSION;
+            *info = &__eboot_info_compat_header;
+            [[fallthrough]];
+        default:
+            break;
     }
 }
