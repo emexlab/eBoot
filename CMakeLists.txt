@@ -440,6 +440,7 @@ add_custom_command(
 set(COMMON_BOOT_SOURCES
     src/boot.S
     src/banner.c
+    src/boot/header.c
     src/io/blk.c
     src/io/disk.c
     src/io/pcie.c

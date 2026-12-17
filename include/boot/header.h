@@ -24,6 +24,7 @@
 #define EBOOT_BOOT_HEADER_H
 
 #include <stdint.h>
+#include <EmexToolchain/Boot/e64boot.h>
 
 #define EBOOT_INFO_MAGIC        0x4F464E49544F4245ULL
 #define EBOOT_INFO_VERSION      5
@@ -77,5 +78,7 @@ struct eboot_info {
     /* version 5: eboot mode */
     EBootMode mode;
 };
+
+void eboot_header_compatibility_apply(struct e64_boot_info *binfo, struct eboot_info **info);
 
 #endif /* EBOOT_BOOT_HEADER_H */

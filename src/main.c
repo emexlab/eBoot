@@ -157,53 +157,7 @@ void eboot_main(struct e64_boot_info *info,
     verbose_set(eboot_info->verbose);
 
     /* header compat */
-    if(eboot_info->version < 4)
-    {
-        /*
-         * pretty determinstic, if we branch into
-         * this we are LLB/eBSS, getting jump_fw'd
-         * from a old SecureROM.
-         *
-         * Quiz question... how do we know which flavour
-         * we are supposed to run as?
-         *
-         * It is easy.. the boot port.. and partition.
-         * They are zero when it is eBSS.
-         */
-        static struct eboot_info eboot_info_new;
-        memcpy(&eboot_info_new, eboot_info, offsetof(struct eboot_info, stage));
-
-        /* now the check */
-        if(info->boot_device == 0 &&
-           info->boot_port == 0 &&
-           info->partition_lba == 0)
-        {
-            /* eBSS */
-            eboot_info_new.stage = kEBootStageEBSS;
-        }
-        else
-        {
-            eboot_info_new.stage = kEBootStageLLB;
-        }
-
-        /*
-         * don't forget updating, otherwise the next stage
-         * thinks, it is LLB or eBSS.
-         */
-        eboot_info_new.version = EBOOT_INFO_VERSION;
-
-        /* and now we simply reassign the header ptr */
-        eboot_info = &eboot_info_new;
-    }
-
-    /* mode compatibility */
-    if(eboot_info->version < 5)
-    {
-        static struct eboot_info eboot_info_new;
-        memcpy(&eboot_info_new, eboot_info, offsetof(struct eboot_info, mode));
-        eboot_info_new.mode = wait_on_combo(2) != kEBootModeNormal ? kEBootModeDFU : kEBootModeNormal;
-        eboot_info = &eboot_info_new;
-    }
+    eboot_header_compatibility_apply(info, &eboot_info);
 
     put_tlabel_set(tlabel_table[eboot_info->stage]);
 
