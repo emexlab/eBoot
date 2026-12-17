@@ -172,7 +172,8 @@ void eboot_main(struct e64_boot_info *info,
     }
 
     /* initialize PCIe, in case it is not */
-    if(pcie_init() <= 0)
+    if((eboot_info->stage == kEBootStageLLB || eboot_info->stage == kEBootStageEBSS) &&
+       pcie_init() <= 0)
     {
         return;
     }
