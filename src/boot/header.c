@@ -50,6 +50,8 @@ void eboot_header_compatibility_apply(struct e64_boot_info *binfo,
          */
         memcpy(&__eboot_info_compat_header, *info, offsetof(struct eboot_info, stage));
         __eboot_info_compat_header.stage = (binfo->boot_device == 0 && binfo->boot_port == 0 && binfo->partition_lba == 0) ? kEBootStageEBSS : kEBootStageLLB;
+        __eboot_info_compat_header.version = EBOOT_INFO_VERSION;
+        *info = &__eboot_info_compat_header;
     }
 
     /* version 5 compatibility */
@@ -57,14 +59,7 @@ void eboot_header_compatibility_apply(struct e64_boot_info *binfo,
     {
         memcpy(&__eboot_info_compat_header, *info, offsetof(struct eboot_info, mode));
         __eboot_info_compat_header.mode = wait_on_combo(2) != kEBootModeNormal ? kEBootModeDFU : kEBootModeNormal;
+        __eboot_info_compat_header.version = EBOOT_INFO_VERSION;
+        *info = &__eboot_info_compat_header;
     }
-
-    /*
-     * don't forget updating, otherwise the next stage
-     * thinks, it is LLB or eBSS.
-     */
-    __eboot_info_compat_header.version = EBOOT_INFO_VERSION;
-
-    /* and now we simply reassign the header ptr */
-    *info = &__eboot_info_compat_header;
 }

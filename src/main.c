@@ -177,7 +177,7 @@ void eboot_main(struct e64_boot_info *info,
         return;
     }
 
-     /* hello framebuffer basically */
+    /* hello framebuffer basically */
     bool gui_is_up = gui_init_with_header(info);
     if(gui_is_up)
     {
