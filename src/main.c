@@ -52,7 +52,7 @@
 #include <gui.h>
 #include <banner.h>
 #include <syscfg.h>
-#include <dram.h>
+#include <memory.h>
 #include <kcboot.h>
 #include <recovery.h>
 #include <ota.h>
@@ -133,8 +133,11 @@ void eboot_main(struct e64_boot_info *info, struct eboot_info *eboot_info) __asm
 void eboot_main(struct e64_boot_info *info,
                 struct eboot_info *eboot_info)
 {
+    /* initialize interrupt controller */
     interrupt_init();
     interrupt_register_handler(EMEX64_IC_IRQ_EXCEPTION, exception_handler);
+
+    /* pre register UART as the first sink */
     put_register(uart_sink);
     put_tlabel_set("prestage");
 
@@ -162,42 +165,32 @@ void eboot_main(struct e64_boot_info *info,
     put_tlabel_set(tlabel_table[eboot_info->stage]);
 
     /* finding syscfg read-only data for crypto verification */
-    if(!img4_bootstrap(eboot_info))
+    if(!img4_bootstrap(eboot_info) &&
+       !memory_bootstrap(eboot_info))
     {
         return;
     }
 
+    /* initialize PCIe, in case it is not */
+    if(pcie_init() <= 0)
+    {
+        return;
+    }
+
+     /* hello framebuffer basically */
+    bool gui_is_up = gui_init_with_header(info);
+    if(gui_is_up)
+    {
+        put_register(gui_sink);
+    }
+
+    banner_output(eboot_info->stage);
+
+    __eboot_malloc_init(info);
+
     if(eboot_info->stage == kEBootStageLLB ||
        eboot_info->stage == kEBootStageEBSS)
     {
-        uint64_t dram_base = 0;
-        uint64_t dram_size = 0;
-        uint64_t dram_eye = 0;
-        int dram_rc = dram_init(&dram_base, &dram_size, &dram_eye);
-        if(dram_rc != 0)
-        {
-            printf("[%T] DRAM training failed (%d, status=0x%llx)\n", dram_rc, (unsigned long long)mmio_read64(EMEX64_MC_REG_DRAM_STATUS));
-            return;
-        }
-
-        /* trying to initialize PCIe */
-        if(pcie_init() <= 0)
-        {
-            return;
-        }
-
-        /* hello framebuffer basically */
-        bool gui_is_up = gui_init_with_header(info);
-        if(gui_is_up)
-        {
-            put_register(gui_sink);
-        }
-
-        banner_output(eboot_info->stage);
-        verbosef("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
-
-        __eboot_malloc_init(info);
-
         /* for the eBoot load stage */
         struct img4_image eboot_image;
         const char *jmp_component_name = NULL;
@@ -331,11 +324,12 @@ void eboot_main(struct e64_boot_info *info,
         }
 
         /* relocating eBoot to DRAM base */
+        uint64_t dram_base = (uint64_t)mmio_read64(EMEX64_MC_REG_DRAM_BASE);
         verbosef("[%T] moving %s to %p - %p\n", jmp_component_name, dram_base, (void *)((uint8_t *)dram_base + eboot_image.size));
         memmove((void *)dram_base, eboot_image.data, eboot_image.size);
 
         /* repopulate the boot info */
-        info->memory_size = dram_size;
+        info->memory_size = mmio_read64(EMEX64_MC_REG_SIZE);
         info->image_start = dram_base;
         info->firmware_end = (uint64_t)__bss_end;
         info->image_end = dram_base + eboot_image.size;
@@ -361,17 +355,8 @@ void eboot_main(struct e64_boot_info *info,
     else if(eboot_info->stage == kEBootStageEBoot ||
             eboot_info->stage == kEBootStageEBEC)
     {
-        bool success = gui_init_with_header(info);
-        if(success)
-        {
-            put_register(gui_sink);
-        }
-        banner_output(eboot_info->stage);
-
         elf_symtab_t symtab;
         elf_symtab_init(&symtab);
-
-        __eboot_malloc_init(info);
 
         if(eboot_info->stage == kEBootStageEBoot)
         {
@@ -440,7 +425,7 @@ void eboot_main(struct e64_boot_info *info,
 
             /* acting upon loaded images */
             verbosef("[%T] setting up img4 payloads\n");
-            if(success)
+            if(gui.fb != NULL)
             {
                 verbosef("[%T] showing logo\n");
                 const char *why = gui_draw_logo(logo_image.data, logo_image.size);

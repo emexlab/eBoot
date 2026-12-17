@@ -463,7 +463,7 @@ set(COMMON_BOOT_SOURCES
     src/main.c
     src/iso_font.c
     src/gui.c
-    src/dram.c
+    src/memory.c
     src/loader/root.c
     src/loader/loader.c
     src/loader/elfreloc.c

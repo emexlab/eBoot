@@ -23,7 +23,9 @@
 #ifndef EBOOT_DRAM_H
 #define EBOOT_DRAM_H
 
+#include <stdbool.h>
 #include <fw.h>
+#include <boot/header.h>
 
 #ifndef EMEX64_MC_REG_DRAM_BASE
 #define EMEX64_MC_REG_DRAM_BASE     (EMEX64_MC_BASE + 0x20)
@@ -51,5 +53,7 @@
 #define MC_TIMING_PACK(tcl, trcd, trp, tras) ((uint64_t)(tcl) | ((uint64_t)(trcd) << 8) | ((uint64_t)(trp) << 16) | ((uint64_t)(tras) << 24))
 
 int dram_init(uint64_t *base_out, uint64_t *size_out, uint64_t *eye_out);
+
+bool memory_bootstrap(struct eboot_info *einfo);
 
 #endif /* EBOOT_DRAM_H */
