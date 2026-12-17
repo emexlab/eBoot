@@ -54,6 +54,6 @@
 
 int dram_init(uint64_t *base_out, uint64_t *size_out, uint64_t *eye_out);
 
-bool memory_bootstrap(struct eboot_info *einfo);
+bool memory_bootstrap(void);
 
 #endif /* EBOOT_DRAM_H */

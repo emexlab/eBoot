@@ -97,10 +97,15 @@ int dram_init(uint64_t *base_out,
     return 0;
 }
 
-bool memory_bootstrap(struct eboot_info *einfo)
+bool memory_bootstrap(void)
 {
-    if(einfo->stage == kEBootStageLLB ||
-       einfo->stage == kEBootStageEBSS)
+    /*
+     * no matter what stage we are in
+     * DRAM must be alive, but usually
+     * it is LLB bringing it to life.
+     */
+    uint64_t ctrl = mmio_read64(EMEX64_MC_REG_DRAM_CTRL);
+    if((ctrl & MC_CTRL_DRAM_EN) != MC_CTRL_DRAM_EN)
     {
         uint64_t dram_base = 0;
         uint64_t dram_size = 0;

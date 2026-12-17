@@ -20,6 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
+#include <stdio.h>
 #include <string.h>
 #include <boot/header.h>
 #include <io/8042.h>
@@ -37,10 +38,10 @@ void eboot_header_compatibility_apply(struct e64_boot_info *binfo,
     /* copy switch */
     switch((*info)->version)
     {
-        case 4:
+        case 3:
             memcpy(&__eboot_info_compat_header, *info, offsetof(struct eboot_info, stage));
             break;
-        case 5:
+        case 4:
             memcpy(&__eboot_info_compat_header, *info, offsetof(struct eboot_info, mode));
             break;
         default:
@@ -50,7 +51,7 @@ void eboot_header_compatibility_apply(struct e64_boot_info *binfo,
     /* compatibility switch */
     switch((*info)->version)
     {
-        case 4:
+        case 3:
             /*
              * pretty determinstic, if we branch into
              * this we are LLB/eBSS, getting jump_fw'd
@@ -66,7 +67,7 @@ void eboot_header_compatibility_apply(struct e64_boot_info *binfo,
             __eboot_info_compat_header.version = EBOOT_INFO_VERSION;
             *info = &__eboot_info_compat_header;
             [[fallthrough]];
-        case 5:
+        case 4:
             __eboot_info_compat_header.mode = wait_on_combo(2) != kEBootModeNormal ? kEBootModeDFU : kEBootModeNormal;
             __eboot_info_compat_header.version = EBOOT_INFO_VERSION;
             *info = &__eboot_info_compat_header;
