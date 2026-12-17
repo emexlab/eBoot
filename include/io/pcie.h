@@ -24,6 +24,7 @@
 #define EBOOT_IO_PCIE_H
 
 #include <fw.h>
+#include <boot/header.h>
 
 #define PCIE_RC_BASE            (EMEX64_MMIO_BASE + EMEX64_PAGE_SIZE * 8)
 #define PCIE_RC_REG_ID          0x00

@@ -165,7 +165,7 @@ void eboot_main(struct e64_boot_info *info,
     put_tlabel_set(tlabel_table[eboot_info->stage]);
 
     /* finding syscfg read-only data for crypto verification */
-    if(!img4_bootstrap(eboot_info) &&
+    if(!img4_bootstrap(eboot_info) ||
        !memory_bootstrap(eboot_info))
     {
         return;

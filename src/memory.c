@@ -108,11 +108,11 @@ bool memory_bootstrap(struct eboot_info *einfo)
         int dram_rc = dram_init(&dram_base, &dram_size, &dram_eye);
         if(dram_rc != 0)
         {
-            printf("[%T] DRAM training failed (%d, status=0x%llx)\n", dram_rc, (unsigned long long)mmio_read64(EMEX64_MC_REG_DRAM_STATUS));
+            printf("[%T:MemoryIO] DRAM training failed (%d, status=0x%llx)\n", dram_rc, (unsigned long long)mmio_read64(EMEX64_MC_REG_DRAM_STATUS));
             return false;
         }
 
-        verbosef("[%T] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
+        verbosef("[%T:MemoryIO] DRAM trained (base=0x%llx size=%llu MiB eye=0x%llx)\n", (unsigned long long)dram_base, (unsigned long long)(dram_size >> 20), (unsigned long long)dram_eye);
     }
 
     return true;
