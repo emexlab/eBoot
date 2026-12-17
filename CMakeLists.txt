@@ -146,7 +146,13 @@ set(COMMON_INCLUDE_DIRS
     "${EMEX64_TOOLCHAIN}/EmexToolchain/include/public"
 )
 
-file(GLOB_RECURSE PROJECT_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
+file(GLOB_RECURSE PROJECT_HEADERS CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/boot/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/fs/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/io/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/loader/*.h"
+)
 file(GLOB_RECURSE IMG4_TOOL_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tools/img4/*.h")
 file(GLOB_RECURSE LIBIMG4PQ_FILES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/lib/libimg4pq/CMakeLists.txt"
@@ -154,6 +160,13 @@ file(GLOB_RECURSE LIBIMG4PQ_FILES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/lib/libimg4pq/include/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/lib/mldsa/mldsa/*.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/lib/mldsa/mldsa/*.h"
+)
+file(GLOB_RECURSE EBOOT_SOURCE_ALL
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/boot/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/fs/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/io/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/*.c"
 )
 
 # Host tools
@@ -271,32 +284,7 @@ set(BUILD_COUNTER  "${CMAKE_BINARY_DIR}/.build_counter")
 
 set(FIRMWARE_VERSION_INPUTS
     src/boot.S
-    src/banner.c
-    src/io/blk.c
-    src/io/disk.c
-    src/io/udc.c
-    src/io/usb.c
-    src/io/usbms.c
-    src/io/pcie.c
-    src/io/uart.c
-    src/io/sata.c
-    src/io/nvme.c
-    src/io/llbf.c
-    src/fs/fat.c
-    src/fs/ext4.c
-    src/fs/universal.c
-    src/display.c
-    src/exc.c
-    src/fwlib.c
-    src/gui.c
-    src/interrupt.c
-    src/iso_font.c
-    src/main.c
-    src/nvram.c
-    src/loader/elfreloc.c
-    src/syscfg.c
-    ld/securerom.ld
-    ld/eboot.ld
+    ${EBOOT_SOURCE_ALL}
     ${PROJECT_HEADERS}
     ${LIBIMG4PQ_FILES}
 )
