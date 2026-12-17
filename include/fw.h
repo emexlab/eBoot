@@ -25,11 +25,8 @@
 
 #include <firebloom.h>
 #include <stdint.h>
-#include <stdbool.h>
 #include <stddef.h>
-#include <stdarg.h>
 #include <export.h>
-#include <gui.h>
 #include <arch/emex64/mmio.h>
 
 /* fwlib.c */
