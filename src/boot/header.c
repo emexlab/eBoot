@@ -44,6 +44,9 @@ void eboot_header_compatibility_apply(struct e64_boot_info *binfo,
         case 4:
             memcpy(&__eboot_info_compat_header, *info, offsetof(struct eboot_info, mode));
             break;
+        case 5:
+            memcpy(&__eboot_info_compat_header, *info, sizeof(struct eboot_info));
+            break;
         default:
             break;
     }
@@ -64,15 +67,15 @@ void eboot_header_compatibility_apply(struct e64_boot_info *binfo,
              * They are zero when it is eBSS.
              */
             __eboot_info_compat_header.stage = (binfo->boot_device == 0 && binfo->boot_port == 0 && binfo->partition_lba == 0) ? kEBootStageEBSS : kEBootStageLLB;
-            __eboot_info_compat_header.version = EBOOT_INFO_VERSION;
-            *info = &__eboot_info_compat_header;
             [[fallthrough]];
         case 4:
             __eboot_info_compat_header.mode = wait_on_combo(2) != kEBootModeNormal ? kEBootModeDFU : kEBootModeNormal;
-            __eboot_info_compat_header.version = EBOOT_INFO_VERSION;
-            *info = &__eboot_info_compat_header;
             [[fallthrough]];
         default:
             break;
     }
+
+    /* applying correct version information */
+    __eboot_info_compat_header.version = EBOOT_INFO_VERSION;
+    *info = &__eboot_info_compat_header;
 }

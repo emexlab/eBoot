@@ -6,10 +6,10 @@ eBoot is a bootloader inspired by Apple's iBoot using the same images and conven
 eBoot initially was based on emexFirmware and SecureROM's source was separate from eBoot's and now SecureROM's source and eBoot's source are the same source(So just like Apple's SecureROM, ours is a stripped down version of eBoot instead of a stripped down version of iBoot). eBoot surpassed emexFirmware obviously. Originally emexFirmware was written in emex64 assembly entirely, later it was rewritten in C and now it is the precessor of eBoot, some of eBoot's code is still the same as in emexFirmware. If you see some API duplication's that is because some SecureROM source is not yet the same with one convention of eBoot.
 
 ## ToDo
-- [ ] rewrite libimg4pq to use heap memory and make it a clean API like apples Security.framework
+- [ ] Rewrite libimg4pq to use heap memory and make it a clean API like apples Security.framework
 - [ ] Enable paging in eBoot to prevent stack overflows and possible memory corruption
 - [ ] Add a API to boot into the next IMG4 stage, not just for SecureROM
-- [ ] Copy to boot header into data section of the eBoot stage before initializing heap
+- [x] Copy to boot header into data section of the eBoot stage before initializing heap
 - [ ] Rewrite heap allocator
 - [ ] Switch to newer trap model
 - [ ] Add privelege levels
