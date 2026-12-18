@@ -238,44 +238,14 @@ static uint16_t build_utf16_string(uint8_t *out,
     return total;
 }
 
-static size_t append_str(char *buf,
-                         size_t pos,
-                         const char *s)
-{
-    while(*s && pos < 120)
-    {
-        buf[pos++] = *s++;
-    }
-    return pos;
-}
-
 static void format_serial_string(char *buf,
                                  uint64_t ecid,
                                  uint16_t cpid,
                                  udc_serial_configuration_t config)
 {
-    static const char hex[] = "0123456789ABCDEF";
     size_t pos = 0;
-
-    pos = append_str(buf, pos, "CPID:");
-    for(int shift = 12; shift >= 0; shift -= 4)
-    {
-        if(pos < 120)
-        {
-            buf[pos++] = hex[(cpid >> shift) & 0xFU];
-        }
-    }
-
-    pos = append_str(buf, pos, " CPRV:10 CPFM:03 SCEP:01 BDID:02 ECID:");
-    for(int shift = 60; shift >= 0; shift -= 4)
-    {
-        if(pos < 120)
-        {
-            buf[pos++] = hex[(ecid >> shift) & 0xFULL];
-        }
-    }
-
-    pos = append_str(buf, pos, config.srtg ? " IBFL:3C SRTG:[" EBOOT_BUILD_TAG "]" : " IBFL:3C");
+    pos += (size_t)snprintf(buf + pos, 121 - pos, "CPID:%llx CPRV:10 CPFM:03 SCEP:01 BDID:02 ECID:%llx", cpid, ecid);
+    pos += (size_t)snprintf(buf + pos, 121 - pos, "%s", config.srtg ? " IBFL:3C SRTG:[" EBOOT_BUILD_TAG "]" : " IBFL:3C");
     buf[pos] = '\0';
 
     if(config.srnm)
