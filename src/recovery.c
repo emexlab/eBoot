@@ -32,6 +32,7 @@
 #include <io/udc.h>
 #include <gui.h>
 #include <sys/reboot.h>
+#include <sys/pack.h>
 
 static bool boot_args_allowed(const char *args)
 {
@@ -108,6 +109,82 @@ static bool parse_rgb_component(const char **args,
     return true;
 }
 
+static int factory_recovery_command(const char *command,
+                                    const uint8_t *upload,
+                                    size_t size,
+                                    char *reply,
+                                    size_t reply_cap,
+                                    void *opaque)
+{
+    (void)upload;
+    (void)size;
+    (void)reply;
+    (void)reply_cap;
+    (void)opaque;
+
+    if(strncmp(command, "getsysenv", 9) == 0 && (command[9] == ' ' || command[9] == '\0'))
+    {
+        const char *var = command + 9;
+        while(*var == ' ')
+        {
+            var++;
+        }
+
+        uint64_t packed_var = pack_name(var);
+        if(packed_var == UINT64_MAX)
+        {
+            printf("[%T] too long or malformed variable name\n");
+            return -1;
+        }
+
+        uint64_t value = 0;
+        switch(packed_var)
+        {
+            /* read-only configuration */
+            case PACK('m','v','e','r'):
+                value = mmio_read64(EMEX64_SYSCFG_RCFG_REG_MVER);
+                break;
+            case PACK('e','c','i','d'):
+                value = mmio_read64(EMEX64_SYSCFG_RCFG_REG_ECID);
+                break;
+            case PACK('c','p','i','d'):
+                value = mmio_read64(EMEX64_SYSCFG_RCFG_REG_CPID);
+                break;
+            case PACK('b','d','i','d'):
+                value = mmio_read64(EMEX64_SYSCFG_RCFG_REG_BDID);
+                break;
+            case PACK('c','p','r','o'):
+                value = mmio_read64(EMEX64_SYSCFG_RCFG_REG_CPRO);
+                break;
+            case PACK('c','s','e','c'):
+                value = mmio_read64(EMEX64_SYSCFG_RCFG_REG_CSEC);
+                break;
+            case PACK('c','e','p','o'):
+                value = mmio_read64(EMEX64_SYSCFG_RCFG_REG_CEPO);
+                break;
+            case PACK('s','d','o','m'):
+                value = mmio_read64(EMEX64_SYSCFG_RCFG_REG_SDOM);
+                break;
+            case PACK('c','p','r','v'):
+                value = mmio_read64(EMEX64_SYSCFG_RCFG_REG_CPRV);
+                break;
+            default:
+                printf("[%T] unknown syscfg variable\n");
+                return -1;
+        }
+
+        printf("[%T] 0x%llx\n", value);
+
+        return 0;
+    }
+    else if(strncmp(command, "setsysenv", 9) == 0 && (command[9] == ' ' || command[9] == '\0'))
+    {
+        return 0;
+    }
+
+    return -1;
+}
+
 int recovery_command(const char *command,
                      const uint8_t *upload,
                      size_t size,
@@ -115,6 +192,22 @@ int recovery_command(const char *command,
                      size_t reply_cap,
                      void *opaque)
 {
+    /*
+     * incase the SRNM is zeroed this unlocks
+     * factory commands to program system
+     * configuration.
+     */
+    bool factory_mode = false;
+    {
+        uint64_t srnm_a = mmio_read64(EMEX64_SYSCFG_WCFG_REG_SRNM);
+        uint64_t srnm_b = mmio_read64(EMEX64_SYSCFG_WCFG_REG_SRNM + 0x08);
+        if(srnm_a == 0x0 && srnm_b == 0x0)
+        {
+            /* factory mode */
+            factory_mode = true;
+        }
+    }
+
     verbosef("[%T] command='%s', size=%llu\n", command, (unsigned long long)size);
 
     if(strncmp(command, "help", 4) == 0 && (command[4] == ' ' || command[4] == '\0'))
@@ -144,6 +237,14 @@ int recovery_command(const char *command,
             "reboot      reboot the device\n"
             "status      display recovery status\n"
         );
+
+        if(factory_mode)
+        {
+            printf(
+                "getsysenv   retrieve an syscfg variable\n"
+                "setsysenv   set an syscfg variable\n"
+            );
+        }
 
         return 0;
     }
@@ -447,12 +548,18 @@ int recovery_command(const char *command,
         return 0;
     }
 
+    if(factory_mode)
+    {
+        return factory_recovery_command(command, upload, size, reply, reply_cap, opaque);
+    }
+
     return -1;
 
 fail:
+    udc_detach();
     for(;;)
     {
-        __asm__ __volatile__("hlt");
+        reboot(RB_AUTBOOT);
     }
 }
 
