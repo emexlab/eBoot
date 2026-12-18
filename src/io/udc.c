@@ -241,10 +241,11 @@ static uint16_t build_utf16_string(uint8_t *out,
 static void format_serial_string(char *buf,
                                  uint64_t ecid,
                                  uint16_t cpid,
+                                 uint64_t bdid,
                                  udc_serial_configuration_t config)
 {
     size_t pos = 0;
-    pos += (size_t)snprintf(buf + pos, 121 - pos, "CPID:%llx CPRV:10 CPFM:03 SCEP:01 BDID:02 ECID:%llx", cpid, ecid);
+    pos += (size_t)snprintf(buf + pos, 121 - pos, "CPID:%llx CPRV:%llx CPFM:03 SCEP:01 BDID:%llx ECID:%llx", cpid, syscfg_get_cprv(), bdid, ecid);
     pos += (size_t)snprintf(buf + pos, 121 - pos, "%s", config.srtg ? " IBFL:3C SRTG:[" EBOOT_BUILD_TAG "]" : " IBFL:3C");
     buf[pos] = '\0';
 
@@ -336,7 +337,7 @@ static void handle_get_descriptor(uint16_t wValue,
             else if(desc_idx == 3)
             {
                 char serial[121];
-                format_serial_string(serial, img4_this_device.ecid, (uint16_t)img4_this_device.chip, config);
+                format_serial_string(serial, img4_this_device.ecid, (uint16_t)img4_this_device.chip, img4_this_device.board, config);
                 uint16_t len = build_utf16_string(str_desc, serial);
                 ep0_send(str_desc, len, wLength);
             }
