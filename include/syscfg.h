@@ -47,6 +47,7 @@ uint64_t syscfg_get_cprv(void);
 
 /* write configuration */
 void syscfg_lock(void);
+const char *syscfg_get_srnm(void);
 
 const char *syscfg_get_chipset_str(void);
 

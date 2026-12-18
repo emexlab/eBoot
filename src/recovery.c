@@ -175,14 +175,14 @@ static int factory_recovery_command(int argc,
                 };
 
                 /* unpack, packed strings */
-                char out_a[32];
+                char out_a[9];
                 int32_t len = unpack_name(parts[0], out_a, (int32_t)sizeof(out_a));
                 if(len == -1)
                 {
                     goto fallack_print;
                 }
 
-                char out_b[32];
+                char out_b[9];
                 len = unpack_name(parts[1], out_b, (int32_t)sizeof(out_b));
                 if(len == -1)
                 {

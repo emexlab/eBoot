@@ -29,6 +29,7 @@
 #include <interrupt.h>
 #include <syscfg.h>
 #include <exc.h>
+#include <sys/pack.h>
 
 #define SYSCFG_CHIPSET_STR_LEN    10u
 
@@ -136,6 +137,42 @@ void syscfg_lock(void)
         verbosef("[%T:Syscfg] locking write access\n");
         return mmio_write64(EMEX64_SYSCFG_WCFG_REG_LOCK + EMEX64_PAGE_SIZE, 0x1);
     }
+}
+
+static char srnm_buf[19];
+const char *syscfg_get_srnm(void)
+{
+    if(__syscfg_init())
+    {
+        uint64_t parts[2] = {
+            mmio_read64(EMEX64_SYSCFG_WCFG_REG_SRNM),
+            mmio_read64(EMEX64_SYSCFG_WCFG_REG_SRNM + 0x08),
+        };
+
+        if(parts[0] == 0x0 && parts[1] == 0x0)
+        {
+            return NULL;
+        }
+
+        /* unpack, packed strings */
+        char out_a[10];
+        int32_t len = unpack_name(parts[0], out_a, (int32_t)sizeof(out_a));
+        if(len == -1)
+        {
+            return NULL;
+        }
+
+        char out_b[10];
+        len = unpack_name(parts[1], out_b, (int32_t)sizeof(out_b));
+        if(len == -1)
+        {
+            return NULL;
+        }
+
+        snprintf(srnm_buf, sizeof(srnm_buf), "%s%s", out_a, out_b);
+        return srnm_buf;
+    }
+    return NULL;
 }
 
 /* im lazy, dont wanna write vnsprintf type of shit... */

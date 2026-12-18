@@ -33,6 +33,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <banner.h>
+#include <syscfg.h>
 
 #ifndef EMEX64_UDC_BASE
 #define EMEX64_UDC_BASE             (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 32))
@@ -276,6 +277,20 @@ static void format_serial_string(char *buf,
 
     pos = append_str(buf, pos, ommit_srtg ? " IBFL:3C" : " IBFL:3C SRTG:[" EBOOT_BUILD_TAG "]");
     buf[pos] = '\0';
+
+    if(ommit_srtg)
+    {
+        const char *serial_number = syscfg_get_srnm();
+        if(serial_number != NULL)
+        {
+            /*
+             * the other low level primitives shall
+             * be outdated for snprintf anyways.
+             */
+            size_t remaining = 121 - pos;
+            snprintf(buf + pos, remaining, " SRNM:[%s]", serial_number);
+        }
+    }
 }
 
 static void format_nonce_string(char *buf)
