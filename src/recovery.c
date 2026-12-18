@@ -166,9 +166,6 @@ static int factory_recovery_command(int argc,
                 break;
             
             /* writable configuration */
-            case PACK('l','o','c','k'):
-                value = mmio_read64(EMEX64_SYSCFG_WCFG_REG_LOCK);
-                break;
             case PACK('s','r','n','m'):
             {
                 /* alright guys */
@@ -207,6 +204,43 @@ static int factory_recovery_command(int argc,
     }
     if(argc >= 1 && strcmp(argv[0], "setsysenv") == 0)
     {
+        if(argc != 3)
+        {
+            printf("usage: %s <name> <value>\n", argv[0]);
+            return -1;
+        }
+
+        uint64_t packed_var = pack_name(argv[1]);
+        if(packed_var == UINT64_MAX)
+        {
+            printf("[%T] too long or malformed variable name\n");
+            return -1;
+        }
+
+        switch(packed_var)
+        {
+            /* read-only configuration */
+            case PACK('m','v','e','r'):
+            case PACK('e','c','i','d'):
+            case PACK('c','p','i','d'):
+            case PACK('b','d','i','d'):
+            case PACK('c','p','r','o'):
+            case PACK('c','s','e','c'):
+            case PACK('c','e','p','o'):
+            case PACK('s','d','o','m'):
+            case PACK('c','p','r','v'):
+                printf("[%T] cannot configure read-only configuration\n");
+                return -1;
+            case PACK('s','r','n','m'):
+            {
+                printf("[%T] work in progress\n");
+                return -1;
+            }
+            default:
+                printf("[%T] unknown syscfg variable\n");
+                return -1;
+        }
+
         return 0;
     }
 
