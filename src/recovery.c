@@ -79,10 +79,10 @@ static bool boot_args_allowed(const char *args)
     return true;
 }
 
-static bool parse_rgb_component(const char **args,
+static bool parse_rgb_component(const char *arg,
                                 uint8_t *out)
 {
-    const char *p = *args;
+    const char *p = arg;
     while(*p == ' ')
     {
         p++;
@@ -100,16 +100,12 @@ static bool parse_rgb_component(const char **args,
             return false;
         }
     }
-    if(*p != ' ' && *p != '\0')
-    {
-        return false;
-    }
     *out = (uint8_t)value;
-    *args = p;
     return true;
 }
 
-static int factory_recovery_command(const char *command,
+static int factory_recovery_command(int argc,
+                                    char **argv,
                                     const uint8_t *upload,
                                     size_t size,
                                     char *reply,
@@ -122,15 +118,15 @@ static int factory_recovery_command(const char *command,
     (void)reply_cap;
     (void)opaque;
 
-    if(strncmp(command, "getsysenv", 9) == 0 && (command[9] == ' ' || command[9] == '\0'))
+    if(argc >= 1 && strcmp(argv[0], "getsysenv") == 0)
     {
-        const char *var = command + 9;
-        while(*var == ' ')
+        if(argc != 2)
         {
-            var++;
+            printf("usage: %s <name>\n", argv[0]);
+            return -1;
         }
 
-        uint64_t packed_var = pack_name(var);
+        uint64_t packed_var = pack_name(argv[1]);
         if(packed_var == UINT64_MAX)
         {
             printf("[%T] too long or malformed variable name\n");
@@ -209,7 +205,7 @@ static int factory_recovery_command(const char *command,
         printf("[%T] 0x%llx\n", value);
         return 0;
     }
-    else if(strncmp(command, "setsysenv", 9) == 0 && (command[9] == ' ' || command[9] == '\0'))
+    if(argc >= 1 && strcmp(argv[0], "setsysenv") == 0)
     {
         return 0;
     }
@@ -217,8 +213,7 @@ static int factory_recovery_command(const char *command,
     return -1;
 }
 
-static int recovery_command_safe(const char *command, /* to be deprecated slowly */
-                                 int argc,
+static int recovery_command_safe(int argc,
                                  char **argv,
                                  const uint8_t *upload,
                                  size_t size,
@@ -226,10 +221,7 @@ static int recovery_command_safe(const char *command, /* to be deprecated slowly
                                  size_t reply_cap,
                                  void *opaque)
 {
-    (void)argc;
-    (void)argv;
-
-    if(strncmp(command, "help", 4) == 0 && (command[4] == ' ' || command[4] == '\0'))
+    if(argc >= 1 && strcmp(argv[0], "help") == 0)
     {
         struct recovery_context *ctx = opaque;
 
@@ -267,30 +259,27 @@ static int recovery_command_safe(const char *command, /* to be deprecated slowly
 
         return 0;
     }
-    else if(strncmp(command, "boot-args", 9) == 0 && (command[9] == ' ' || command[9] == '\0'))
+    else if(argc >= 1 && strcmp(argv[0], "boot-args") == 0)
     {
-        struct recovery_context *ctx = opaque;
+        if(argc != 2)
+        {
+            printf("usage: %s <arguments>\n", argv[0]);
+            return -1;
+        }
 
+        struct recovery_context *ctx = opaque;
         if(ctx == NULL || ctx->info == NULL)
         {
             return -1;
         }
 
-        const char *args = command + 9;
-
-        if(!boot_args_allowed(args))
+        if(!boot_args_allowed(argv[1]))
         {
             printf("[%T] unauthorized boot arguments rejected\n");
             return -1;
         }
 
-        while(*args == ' ')
-        {
-            args++;
-        }
-
-        size_t args_len = strlen(args);
-
+        size_t args_len = strlen(argv[1]);
         if(args_len >= sizeof(ctx->info->cmdline))
         {
             printf("[%T] boot arguments too long\n");
@@ -298,14 +287,20 @@ static int recovery_command_safe(const char *command, /* to be deprecated slowly
         }
 
         memset(ctx->info->cmdline, 0, sizeof(ctx->info->cmdline));
-        memcpy(ctx->info->cmdline, args, args_len);
+        memcpy(ctx->info->cmdline, argv[1], args_len);
 
         verbosef("[%T] boot-args: '%s'\n", ctx->info->cmdline);
 
         return 0;
     }
-    else if(strcmp(command, "setpicture 0") == 0)
+    else if(argc >= 1 && strcmp(argv[0], "setpicture") == 0)
     {
+        if(argc != 2)
+        {
+            printf("usage: %s <picture index>\n", argv[0]);
+            return -1;
+        }
+
         if(upload == NULL || size == 0)
         {
             printf("[%T] no image uploaded\n");
@@ -331,7 +326,7 @@ static int recovery_command_safe(const char *command, /* to be deprecated slowly
         verbosef("[%T] logo displayed\n");
         return 0;
     }
-    else if(strcmp(command, "boot-manifest") == 0)
+    else if(argc >= 1 && strcmp(argv[0], "boot-manifest") == 0)
     {
         struct recovery_context *ctx = opaque;
         if(ctx->boot_manifest_locked)
@@ -365,7 +360,7 @@ static int recovery_command_safe(const char *command, /* to be deprecated slowly
 
         return 0;
     }
-    else if(strcmp(command, "fsboot") == 0)
+    else if(argc >= 1 && strcmp(argv[0], "fsboot") == 0)
     {
         struct recovery_context *ctx = opaque;
 
@@ -378,7 +373,7 @@ static int recovery_command_safe(const char *command, /* to be deprecated slowly
         udc_detach();
         return 1;
     }
-    else if(strcmp(command, "bootx") == 0)
+    else if(argc >= 1 && strcmp(argv[0], "bootx") == 0)
     {
         struct recovery_context *ctx = opaque;
         if(ctx == NULL || upload == NULL || size == 0)
@@ -408,7 +403,7 @@ static int recovery_command_safe(const char *command, /* to be deprecated slowly
 
         return -1;
     }
-    else if(strcmp(command, "ramdisk") == 0)
+    else if(argc >= 1 && strcmp(argv[0], "ramdisk") == 0)
     {
         struct recovery_context *ctx = opaque;
 
@@ -454,20 +449,20 @@ static int recovery_command_safe(const char *command, /* to be deprecated slowly
         verbosef("[%T] ramdisk loaded at %p, size=%llu\n", rdsk_buf, (unsigned long long)ctx->ramdisk_size);
         return 0;
     }
-    else if(strncmp(command, "getenv", 6) == 0 && (command[6] == ' ' || command[6] == '\0'))
+    else if(argc >= 1 && strcmp(argv[0], "getenv") == 0)
     {
-        const char *var = command + 6;
-        while(*var == ' ')
+        if(argc != 2)
         {
-            var++;
+            printf("usage: %s <name>\n", argv[0]);
+            return -1;
         }
 
         const char *val = NULL;
-        if(strcmp(var, "build-version") == 0)
+        if(strcmp(argv[1], "build-version") == 0)
         {
             val = EBOOT_BUILD_TAG;
         }
-        else if(strcmp(var, "build-style") == 0)
+        else if(strcmp(argv[1], "build-style") == 0)
         {
             val = "RELEASE";
         }
@@ -485,15 +480,16 @@ static int recovery_command_safe(const char *command, /* to be deprecated slowly
 
         return 0;
     }
-    else if(strncmp(command, "setenv ", 7) == 0)
+    else if(argc >= 1 && strcmp(argv[0], "setenv") == 0)
     {
-        const char *var = command + 7;
-        while(*var == ' ')
+        if(argc != 3)
         {
-            var++;
+            printf("usage: %s <name> <value>\n", argv[0]);
+            return -1;
         }
 
-        if(strncmp(var, "boot-args ", 10) == 0 || strncmp(var, "restore-boot-args ", 18) == 0)
+        if(strncmp(argv[1], "boot-args ", 10) == 0 ||
+           strncmp(argv[1], "restore-boot-args ", 18) == 0)
         {
             struct recovery_context *ctx = opaque;
             if(ctx == NULL || ctx->info == NULL)
@@ -501,19 +497,13 @@ static int recovery_command_safe(const char *command, /* to be deprecated slowly
                 return -1;
             }
 
-            const char *val = strchr(var, ' ');
-            while(val && *val == ' ')
-            {
-                val++;
-            }
-
-            size_t len = val ? strlen(val) : 0;
+            size_t len = strlen(argv[2]);
             if(len >= sizeof(ctx->info->cmdline))
             {
                 return -1;
             }
 
-            if(!val || !boot_args_allowed(val))
+            if(!boot_args_allowed(argv[2]))
             {
                 printf("[%T] unauthorized boot arguments rejected\n");
                 return -1;
@@ -522,39 +512,33 @@ static int recovery_command_safe(const char *command, /* to be deprecated slowly
             memset(ctx->info->cmdline, 0, sizeof(ctx->info->cmdline));
             if(len > 0)
             {
-                memcpy(ctx->info->cmdline, val, len);
+                memcpy(ctx->info->cmdline, argv[2], len);
             }
         }
 
         return 0;
     }
-    else if(strcmp(command, "saveenv") == 0 || strcmp(command, "clearenv") == 0)
+    else if(argc >= 1 && (strcmp(argv[0], "saveenv") == 0 || strcmp(argv[0], "clearenv") == 0))
     {
         return 0;
     }
-    else if(strcmp(command, "reset") == 0 || strcmp(command, "reboot") == 0)
+    else if(argc >= 1 && (strcmp(argv[0], "reset") == 0 || strcmp(argv[0], "reboot") == 0))
     {
         udc_detach();
         reboot(RB_AUTBOOT);
     }
-    else if(strncmp(command, "bgcolor", 7) == 0 && (command[7] == ' ' || command[7] == '\0'))
+    else if(argc >= 1 && strcmp(argv[0], "bgcolor") == 0)
     {
-        const char *args = command + 7;
+        if(argc != 4)
+        {
+            goto bgcolor_usage;
+        }
+
         uint8_t r, g, b;
-        if(!parse_rgb_component(&args, &r) || !parse_rgb_component(&args, &g) || !parse_rgb_component(&args, &b))
+        if(!parse_rgb_component(argv[1], &r) || !parse_rgb_component(argv[2], &g) || !parse_rgb_component(argv[3], &b))
+    bgcolor_usage:
         {
-            printf("usage: bgcolor <red> <green> <blue>\n");
-            return -1;
-        }
-
-        while(*args == ' ')
-        {
-            args++;
-        }
-
-        if(*args != '\0')
-        {
-            printf("usage: bgcolor <red> <green> <blue>\n");
+            printf("usage: %s <red> <green> <blue>\n", argv[0]);
             return -1;
         }
 
@@ -570,7 +554,7 @@ static int recovery_command_safe(const char *command, /* to be deprecated slowly
     struct recovery_context *ctx = opaque;
     if(ctx->factory_mode)
     {
-        return factory_recovery_command(command, upload, size, reply, reply_cap, opaque);
+        return factory_recovery_command(argc, argv, upload, size, reply, reply_cap, opaque);
     }
 
     return -1;
@@ -688,10 +672,10 @@ int recovery_command(const char *command,
     }
 argument_array_over:
 
-    printf("[%T] command='%s', size=%llu, argc=%d\n", command, (unsigned long long)size, argc);
+    verbosef("[%T] command='%s', size=%llu, argc=%d\n", command, (unsigned long long)size, argc);
 
     /* execute commands */
-    int ret = recovery_command_safe(command, argc, argv, upload, size, reply, reply_cap, opaque);
+    int ret = recovery_command_safe(argc, argv, upload, size, reply, reply_cap, opaque);
 
     /* cleanup */
     for(int i = 0; argv[i] != NULL; i++)
