@@ -168,13 +168,31 @@ static int factory_recovery_command(const char *command,
             case PACK('c','p','r','v'):
                 value = mmio_read64(EMEX64_SYSCFG_RCFG_REG_CPRV);
                 break;
+            
+            /* writable configuration */
+            case PACK('l','o','c','k'):
+                value = mmio_read64(EMEX64_SYSCFG_WCFG_REG_LOCK);
+                break;
+            case PACK('s','r','n','m'):
+            {
+                /* alright guys */
+                uint64_t first = mmio_read64(EMEX64_SYSCFG_WCFG_REG_SRNM);
+                uint64_t second = mmio_read64(EMEX64_SYSCFG_WCFG_REG_SRNM + 0x08);
+
+                /* complex one */
+                char out[17] = {0};
+                memcpy(out, &first,  8);
+                memcpy(out + 8, &second, 8);
+
+                printf("[%T] %s\n", out);
+                return 0;
+            }
             default:
                 printf("[%T] unknown syscfg variable\n");
                 return -1;
         }
 
         printf("[%T] 0x%llx\n", value);
-
         return 0;
     }
     else if(strncmp(command, "setsysenv", 9) == 0 && (command[9] == ' ' || command[9] == '\0'))
