@@ -217,14 +217,17 @@ static int factory_recovery_command(const char *command,
     return -1;
 }
 
-int recovery_command(const char *command,
-                     const uint8_t *upload,
-                     size_t size,
-                     char *reply,
-                     size_t reply_cap,
-                     void *opaque)
+static int recovery_command_safe(const char *command, /* to be deprecated slowly */
+                                 int argc,
+                                 char **argv,
+                                 const uint8_t *upload,
+                                 size_t size,
+                                 char *reply,
+                                 size_t reply_cap,
+                                 void *opaque)
 {
-    verbosef("[%T] command='%s', size=%llu\n", command, (unsigned long long)size);
+    (void)argc;
+    (void)argv;
 
     if(strncmp(command, "help", 4) == 0 && (command[4] == ' ' || command[4] == '\0'))
     {
@@ -578,6 +581,126 @@ fail:
     {
         reboot(RB_AUTBOOT);
     }
+}
+
+int recovery_command(const char *command,
+                     const uint8_t *upload,
+                     size_t size,
+                     char *reply,
+                     size_t reply_cap,
+                     void *opaque)
+{
+    /*
+     * we have to build a proper argv array
+     * for simplicity reasons and for
+     * security reasons.
+     */
+    int argc = 0;
+    char **argv = NULL;
+
+    /*
+     * raw, because due to AI usage in the
+     * last weeks caused by Tap1x retarded
+     * ideas, we need to therapy away
+     * the AI retardness out of my head
+     * with more and more complex problems
+     * to solve again.
+     *
+     * getenv build-style
+     */
+    const char *argument_cursor = command;
+    for(;;)
+    {
+        /* assembling the array */
+        if(argv == NULL)
+        {
+            argv = malloc(sizeof(char*));
+            argv[argc] = NULL;
+        }
+        else
+        {
+            argc++; /* reitterating means that we are now in the next slot */
+            char **argv_new = realloc(argv, sizeof(char*) * (size_t)(argc + 1));
+            if(argv_new == NULL)
+            {
+                /* releasing active array */
+                for(int i = 0; argv[i] != NULL; i++)
+                {
+                    free(argv[i]);
+                }
+                free(argv);
+                printf("[%T] out of memory\n");
+                return -1;
+            }
+            argv = argv_new;
+            argv[argc] = NULL;
+        }
+
+        /*
+         * adjust argument_cursor till it points
+         * at the next argument.
+         */
+        for(;;)
+        {
+            if(*argument_cursor == '\0')
+            {
+                goto argument_array_over;
+            }
+
+            if(*argument_cursor != ' ')
+            {
+                break;
+            }
+            argument_cursor++;
+        }
+
+        /* calculating argument bounds */
+        const char *argument_prev = argument_cursor;
+        for(;;)
+        {
+            if(*argument_cursor == '\0')
+            {
+                break;
+            }
+
+            if(*argument_cursor == ' ')
+            {
+                break;
+            }
+            argument_cursor++;
+        }
+
+        /* now the final assembly of the argument */
+        size_t argument_len = (size_t)((uintptr_t)argument_cursor - (uintptr_t)argument_prev);
+        argv[argc] = malloc(argument_len + 1);
+        if(argv[argc] == NULL)
+        {
+            for(int i = 0; argv[i] != NULL; i++)
+            {
+                free(argv[i]);
+            }
+            free(argv);
+            printf("[%T] out of memory\n");
+            return -1;
+        }
+        memcpy(argv[argc], argument_prev, argument_len);
+        argv[argc][argument_len] = '\0';
+    }
+argument_array_over:
+
+    printf("[%T] command='%s', size=%llu, argc=%d\n", command, (unsigned long long)size, argc);
+
+    /* execute commands */
+    int ret = recovery_command_safe(command, argc, argv, upload, size, reply, reply_cap, opaque);
+
+    /* cleanup */
+    for(int i = 0; argv[i] != NULL; i++)
+    {
+        free(argv[i]);
+    }
+    free(argv);
+
+    return ret;
 }
 
 void eboot_recovery_mode_run(struct e64_boot_info *info,
