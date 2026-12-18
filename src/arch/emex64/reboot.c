@@ -35,7 +35,7 @@ int reboot(int code)
         case RB_AUTBOOT:
             for(;;)
             {
-                mmio_write64(EMEX64_PLATFORM_REG_PWR, 2);
+                mmio_write64(EMEX64_PLATFORM_REG_PWR, 1);
             }
         default:
             return -1;
