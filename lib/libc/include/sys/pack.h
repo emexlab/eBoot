@@ -140,4 +140,40 @@ static inline bool has_packed_suffix(uint64_t packed_name,
     return shifted_name == search_for;
 }
 
+static inline int32_t unpack_name(uint64_t packed,
+                                  char *out,
+                                  int32_t out_size)
+{
+    if(out == NULL || out_size <= 0)
+    {
+        return -1;
+    }
+
+    out[0] = '\0';
+
+    if(packed == UINT64_MAX)
+    {
+        return -1;
+    }
+
+    int32_t i = 0;
+    for(; i < 9; i++)
+    {
+        char c = (char)((packed >> (i * 7)) & 0x7F);
+        if(c == '\0')
+        {
+            break;
+        }
+        if(i >= out_size - 1)
+        {
+            out[0] = '\0';
+            return -1;
+        }
+        out[i] = c;
+    }
+
+    out[i] = '\0';
+    return i;
+}
+
 #endif /* __SYS_PACK_H */

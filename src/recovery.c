@@ -176,15 +176,29 @@ static int factory_recovery_command(const char *command,
             case PACK('s','r','n','m'):
             {
                 /* alright guys */
-                uint64_t first = mmio_read64(EMEX64_SYSCFG_WCFG_REG_SRNM);
-                uint64_t second = mmio_read64(EMEX64_SYSCFG_WCFG_REG_SRNM + 0x08);
+                uint64_t parts[2] = {
+                    mmio_read64(EMEX64_SYSCFG_WCFG_REG_SRNM),
+                    mmio_read64(EMEX64_SYSCFG_WCFG_REG_SRNM + 0x08),
+                };
 
-                /* complex one */
-                char out[17] = {0};
-                memcpy(out, &first,  8);
-                memcpy(out + 8, &second, 8);
+                /* unpack, packed strings */
+                char out_a[32];
+                int32_t len = unpack_name(parts[0], out_a, (int32_t)sizeof(out_a));
+                if(len == -1)
+                {
+                    printf("[%T] malformed serial number\n");
+                    return -1;
+                }
 
-                printf("[%T] %s\n", out);
+                char out_b[32];
+                len = unpack_name(parts[1], out_b, (int32_t)sizeof(out_b));
+                if(len == -1)
+                {
+                    printf("[%T] malformed serial number\n");
+                    return -1;
+                }
+
+                printf("[%T] %s%s\n", out_a, out_b);
                 return 0;
             }
             default:
