@@ -27,9 +27,14 @@
 #include <stdbool.h>
 #include <config.h>
 
+typedef struct {
+    bool srtg;
+    bool srnm;
+} udc_serial_configuration_t;
+
 void udc_init(void);
 void udc_detach(void);
-bool udc_dfu_run(uint64_t load_addr, uint64_t max_size, size_t *out_size, bool ommit_srtg);
+bool udc_dfu_run(uint64_t load_addr, uint64_t max_size, size_t *out_size, udc_serial_configuration_t config);
 
 #if !__SecureROM__
 typedef int (*udc_recovery_command_fn)(const char *command, const uint8_t *upload, size_t size, char *reply, size_t reply_cap, void *opaque);

@@ -263,7 +263,7 @@ void eboot_main(struct e64_boot_info *info,
             for(;;)
             {
                 size_t dfu_size = 0;
-                if(!udc_dfu_run((uint64_t)(uintptr_t)dfu_buf, dfu_max, &dfu_size, true))
+                if(!udc_dfu_run((uint64_t)(uintptr_t)dfu_buf, dfu_max, &dfu_size, (udc_serial_configuration_t){ .srtg = false, .srnm = false }))
                 {
                     continue;
                 }
@@ -616,7 +616,7 @@ dfu_mode:
     for(;;)
     {
         size_t dfu_size = 0;
-        if(!udc_dfu_run((uint64_t)(uintptr_t)dfu_buf, dfu_max, &dfu_size, false))
+        if(!udc_dfu_run((uint64_t)(uintptr_t)dfu_buf, dfu_max, &dfu_size, (udc_serial_configuration_t){ .srtg = true, .srnm = false }))
         {
             continue;
         }
