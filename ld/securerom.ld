@@ -65,6 +65,11 @@ SECTIONS
         __bss_start = .;
         *(.bss .bss.*)
         *(COMMON)
+        . = ALIGN(0x2000);
+        __llb_start = .;
+        . += 0x100000;
+        . = ALIGN(0x2000);
+        __llb_end = .;
         . = ALIGN(16);
         __bss_end = .;
     } > SRAM

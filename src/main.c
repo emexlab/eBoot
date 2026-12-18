@@ -417,7 +417,7 @@ static void securerom_boot_into_next_stage(struct img4_image *next_image,
                                            EBootStage stage,
                                            EBootMode mode)
 {
-    uintptr_t exec_start = ((uint64_t)__bss_end + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
+    uintptr_t exec_start = ((uint64_t)__llb_start + EMEX64_PAGE_SIZE - 1) & ~(uint64_t)(EMEX64_PAGE_SIZE - 1);
 
     /* moving image back to load address (forget the img4 container) */
     memmove((void *)exec_start, next_image->data, next_image->size);

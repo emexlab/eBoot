@@ -33,8 +33,11 @@ EBOOT_EXPORT void fw_jump(uint64_t entry, void *boot_header, void *eboot_header)
 
 /* the linker script exposes those */
 extern char __data_start[] __attribute__((visibility("hidden")));
+extern char __data_end[] __attribute__((visibility("hidden")));
 extern char __bss_start[] __attribute__((visibility("hidden")));
 extern char __bss_end[] __attribute__((visibility("hidden")));
+extern char __llb_start[] __attribute__((visibility("hidden")));
+extern char __llb_end[] __attribute__((visibility("hidden")));
 extern char __eboot_end[] __attribute__((visibility("hidden")));
 
 #endif /* EBOOT_FW_H */
