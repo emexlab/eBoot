@@ -224,22 +224,6 @@ int recovery_command(const char *command,
                      size_t reply_cap,
                      void *opaque)
 {
-    /*
-     * incase the SRNM is zeroed this unlocks
-     * factory commands to program system
-     * configuration.
-     */
-    bool factory_mode = false;
-    {
-        uint64_t srnm_a = mmio_read64(EMEX64_SYSCFG_WCFG_REG_SRNM);
-        uint64_t srnm_b = mmio_read64(EMEX64_SYSCFG_WCFG_REG_SRNM + 0x08);
-        if(srnm_a == 0x0 && srnm_b == 0x0)
-        {
-            /* factory mode */
-            factory_mode = true;
-        }
-    }
-
     verbosef("[%T] command='%s', size=%llu\n", command, (unsigned long long)size);
 
     if(strncmp(command, "help", 4) == 0 && (command[4] == ' ' || command[4] == '\0'))
@@ -270,7 +254,7 @@ int recovery_command(const char *command,
             "status      display recovery status\n"
         );
 
-        if(factory_mode)
+        if(ctx->factory_mode)
         {
             printf(
                 "getsysenv   retrieve an syscfg variable\n"
@@ -580,7 +564,8 @@ int recovery_command(const char *command,
         return 0;
     }
 
-    if(factory_mode)
+    struct recovery_context *ctx = opaque;
+    if(ctx->factory_mode)
     {
         return factory_recovery_command(command, upload, size, reply, reply_cap, opaque);
     }
@@ -608,11 +593,28 @@ void eboot_recovery_mode_run(struct e64_boot_info *info,
         return;
     }
 
+    /*
+     * incase the SRNM is zeroed this unlocks
+     * factory commands to program system
+     * configuration.
+     */
+    bool factory_mode = false;
+    {
+        uint64_t srnm_a = mmio_read64(EMEX64_SYSCFG_WCFG_REG_SRNM);
+        uint64_t srnm_b = mmio_read64(EMEX64_SYSCFG_WCFG_REG_SRNM + 0x08);
+        if(srnm_a == 0x0 && srnm_b == 0x0)
+        {
+            /* factory mode */
+            factory_mode = true;
+        }
+    }
+
     struct recovery_context ctx = {
         .info = info,
         .einfo = eboot_info,
         .symtab = symtab,
         .upload_buf = upload_buf,
+        .factory_mode = factory_mode,
     };
 
     verbosef("[%T] upload buffer: %p (capacity=%llu)\n", upload_buf, (unsigned long long)upload_capacity);
