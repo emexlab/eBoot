@@ -179,19 +179,22 @@ static int factory_recovery_command(int argc,
                 int32_t len = unpack_name(parts[0], out_a, (int32_t)sizeof(out_a));
                 if(len == -1)
                 {
-                    printf("[%T] malformed serial number\n");
-                    return -1;
+                    goto fallack_print;
                 }
 
                 char out_b[32];
                 len = unpack_name(parts[1], out_b, (int32_t)sizeof(out_b));
                 if(len == -1)
                 {
-                    printf("[%T] malformed serial number\n");
-                    return -1;
+                    goto fallack_print;
                 }
 
                 printf("[%T] %s%s\n", out_a, out_b);
+                return 0;
+            fallack_print:
+                printf("[%T] malformed serial number\n");
+                printf("[%T] A: 0x%llx\n", parts[0]);
+                printf("[%T] B: 0x%llx\n", parts[1]);
                 return 0;
             }
             default:
@@ -204,9 +207,9 @@ static int factory_recovery_command(int argc,
     }
     if(argc >= 1 && strcmp(argv[0], "setsysenv") == 0)
     {
-        if(argc != 3)
+        if(argc < 2 || argc > 3)
         {
-            printf("usage: %s <name> <value>\n", argv[0]);
+            printf("usage: %s <name> [value]\n", argv[0]);
             return -1;
         }
 
@@ -233,8 +236,34 @@ static int factory_recovery_command(int argc,
                 return -1;
             case PACK('s','r','n','m'):
             {
-                printf("[%T] work in progress\n");
-                return -1;
+                /* let's do it guys! */
+                uint64_t parts[2];
+                memset(parts, 0, sizeof(parts));
+
+                if(argc == 3)
+                {
+                    size_t len = strlen(argv[2]);
+                    if(len > 18)
+                    {
+                        printf("[%T] serial number too long\n");
+                        return -1;
+                    }
+
+                    /* simple logic */
+                    if(len > 9)
+                    {
+                        parts[0] = pack_name_n(argv[2], 9);
+                        parts[1] = pack_name_n(argv[2] + 9, (int32_t)len - 9);
+                    }
+                    else
+                    {
+                        parts[0] = pack_name_n(argv[2], (int32_t)len);
+                    }
+                }
+
+                mmio_write64(EMEX64_SYSCFG_WCFG_REG_SRNM, parts[0]);
+                mmio_write64(EMEX64_SYSCFG_WCFG_REG_SRNM + 0x08, parts[1]);
+                return 0;
             }
             default:
                 printf("[%T] unknown syscfg variable\n");

@@ -61,6 +61,23 @@ static inline uint64_t pack_name(const char *s)
     return s[i] ? UINT64_MAX : v;
 }
 
+static inline uint64_t pack_name_n(const char *s,
+                                   int32_t len)
+{
+    if(s == NULL || len > 9)
+    {
+        return UINT64_MAX;
+    }
+
+    uint64_t v = 0;
+    int32_t i = 0;
+    for(; i < len; i++)
+    {
+        v |= (uint64_t)(s[i] & 0x7F) << (i * 7);
+    }
+    return v;
+}
+
 static inline uint64_t pack_name_until(const char *s,
                                        char delimiter)
 {
