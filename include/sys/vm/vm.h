@@ -31,7 +31,7 @@
 #include <sys/libmk/mk_return.h>
 #include <sys/libmk/boolean.h>
 
-extern vm_map_t kernel_vmmap;
+extern vm_map_t kernel_vm_map;
 
 /* returns the size of a page */
 extern vm_size_t vm_page_size(void);

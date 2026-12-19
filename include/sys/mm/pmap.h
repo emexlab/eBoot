@@ -38,7 +38,7 @@ typedef struct pmap {
 } *pmap_t;
 
 /* microkernel's physical map */
-extern pmap_t mkern_pmap;
+extern pmap_t kernel_pmap;
 
 extern mk_return_t pmap_allocate(pmap_t *pmap, uint16_t asid);
 extern mk_return_t pmap_deallocate(pmap_t pmap);

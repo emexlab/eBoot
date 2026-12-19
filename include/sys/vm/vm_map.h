@@ -24,9 +24,10 @@
 #define __SYS_VM_MAP_H
 
 #include <sys/vm/vm_address.h>
+#include <sys/mm/pmap.h>
 
 typedef struct {
-    vm_address_t ptb;
+    pmap_t pmap;
 } *vm_map_t;
 
 #endif /* __SYS_VM_MAP_H */
