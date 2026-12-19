@@ -161,7 +161,7 @@ mk_return_t pmap_allocate(pmap_t *pmap,
 
     /* next the page table */
     new_pmap->root_table = pmap_allocate_table();
-    if(new_pmap->root_table != MK_SUCCESS)
+    if(new_pmap->root_table != VM_ADDRESS_MIN)
     {
         return MK_FAILURE;
     }
