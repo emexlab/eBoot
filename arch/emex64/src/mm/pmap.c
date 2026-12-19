@@ -384,6 +384,37 @@ mk_return_t pmap_enter(pmap_t pmap,
     return MK_SUCCESS;
 }
 
+void pmap_remove(pmap_t pmap,
+                 vm_address_t address,
+                 vm_size_t size)
+{
+    /* a range lol */
+    vm_address_t end_address = address + size;
+    if(pmap == NULL || pmap->root_table == VM_ADDRESS_MIN || end_address <= address)
+    {
+        return;
+    }
+
+    /* must always be aligned */
+    address = EMEX64_PAGE_ROUND_DOWN(address);
+    if(end_address > EMEX64_VA_MAX)
+    {
+        end_address = EMEX64_VA_MAX;
+    }
+
+    /* now unmapping the range */
+    for(vm_address_t addr = address; addr < end_address; addr += EMEX64_PAGE_SIZE)
+    {
+        vm_address_t pte_address = pmap_walk(pmap, addr, false);
+        if(pte_address != VM_ADDRESS_MIN && (*((uint64_t*)pte_address) & EMEX64_MMU_PT_PRESENT) != 0)
+        {
+            pv_forget(pmap, addr, *((uint64_t*)pte_address));
+            *((uint64_t*)pte_address) = 0;
+            pmap_tlb_flush(pmap, addr);
+        }
+    }
+}
+
 mk_return_t pmap_activate(pmap_t pmap)
 {
     cr_write(EMEX64_CR_CRPTB, (((uint64_t)pmap->asid) << EMEX64_MMU_ASID_SHIFT) | pmap_encode_pfn((uint64_t)pmap->root_table) | EMEX64_MMU_PT_PRESENT);
