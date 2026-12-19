@@ -384,15 +384,15 @@ mk_return_t pmap_enter(pmap_t pmap,
     return MK_SUCCESS;
 }
 
-void pmap_remove(pmap_t pmap,
-                 vm_address_t address,
-                 vm_size_t size)
+mk_return_t pmap_remove(pmap_t pmap,
+                        vm_address_t address,
+                        vm_size_t size)
 {
     /* a range lol */
     vm_address_t end_address = address + size;
     if(pmap == NULL || pmap->root_table == VM_ADDRESS_MIN || end_address <= address)
     {
-        return;
+        return MK_INVALID_ARGUMENT;
     }
 
     /* must always be aligned */
@@ -413,6 +413,62 @@ void pmap_remove(pmap_t pmap,
             pmap_tlb_flush(pmap, addr);
         }
     }
+
+    return MK_SUCCESS;
+}
+
+mk_return_t pmap_protect(pmap_t pmap,
+                         vm_address_t address,
+                         vm_size_t size,
+                         vm_prot_t prot)
+{
+    /* and again the same game */
+    vm_address_t end_address = address + size;
+    if(pmap == NULL || pmap->root_table == VM_ADDRESS_MIN || end_address <= address)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    /* must always be aligned */
+    address = EMEX64_PAGE_ROUND_DOWN(address);
+    if(end_address > EMEX64_VA_MAX)
+    {
+        end_address = EMEX64_VA_MAX;
+    }
+
+    /* apply new page protection boundaries */
+    for(vm_address_t addr = address; addr < end_address; addr += EMEX64_PAGE_SIZE)
+    {
+        vm_address_t pte_address = pmap_walk(pmap, addr, false);
+        if(pte_address != VM_ADDRESS_MIN && (*((uint64_t*)pte_address) & EMEX64_MMU_PT_PRESENT) != 0)
+        {
+            if(prot == VM_PROT_NONE)
+            {
+                pv_forget(pmap, addr, *((uint64_t*)pte_address));
+                *((uint64_t*)pte_address) = 0;
+                pmap_tlb_flush(pmap, addr);
+                continue;
+            }
+
+            /*
+             * when address is within MMIO bounds
+             * we have to append the EMEX64_MMIO_BASE
+             * flag.
+             */
+            bool requires_mmio = false;
+            if(addr >= EMEX64_MMIO_BASE)
+            {
+                requires_mmio = true;
+            }
+
+            pm_flags_t flags = PM_FLAG_WIRED;
+            uint64_t pfn_bits = *((uint64_t*)pte_address) & EMEX64_MMU_PTB_PFN_MASK;
+            *((uint64_t*)pte_address) = pfn_bits | pmap_encode_flags(pmap, prot, flags, requires_mmio) | (*((uint64_t*)pte_address) & PMAP_PTE_USAGE);
+            pmap_tlb_flush(pmap, addr);
+        }
+    }
+
+    return MK_SUCCESS;
 }
 
 mk_return_t pmap_activate(pmap_t pmap)
