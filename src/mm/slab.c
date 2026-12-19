@@ -115,6 +115,40 @@ static void slab_unmap_span(vm_address_t base_address,
     }
 }
 
+static void slab_coalesce(slab_block_t *blk)
+{
+    if(blk->next != NULL && (blk->next->flags & SLAB_FLAG_FREE) != 0)
+    {
+        uint8_t *blk_end = (uint8_t *)blk + sizeof(slab_block_t) + blk->size;
+        if(blk_end == (uint8_t *)blk->next)
+        {
+            slab_block_t *victim = blk->next;
+            blk->size += sizeof(slab_block_t) + victim->size;
+            blk->next = victim->next;
+            if(victim->next != NULL)
+            {
+                victim->next->prev = blk;
+            }
+            victim->magic = 0;
+        }
+    }
+    if(blk->prev != NULL && (blk->prev->flags & SLAB_FLAG_FREE) != 0)
+    {
+        uint8_t *prev_end = (uint8_t *)blk->prev + sizeof(slab_block_t) + blk->prev->size;
+        if(prev_end == (uint8_t *)blk)
+        {
+            slab_block_t *prev = blk->prev;
+            prev->size += sizeof(slab_block_t) + blk->size;
+            prev->next = blk->next;
+            if(blk->next != NULL)
+            {
+                blk->next->prev = prev;
+            }
+            blk->magic = 0;
+        }
+    }
+}
+
 mk_return_t slab_allocate(vm_address_t *address,
                           vm_size_t size)
 {
@@ -156,5 +190,6 @@ mk_return_t slab_bootstrap(void)
     (void)slab_align_up;
     (void)slab_map_span;
     (void)slab_unmap_span;
+    (void)slab_coalesce;
     return MK_NOT_SUPPORTED;
 }
