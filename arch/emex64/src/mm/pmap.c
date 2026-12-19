@@ -278,6 +278,45 @@ mk_return_t pmap_allocate(pmap_t *pmap,
     return MK_SUCCESS;
 }
 
+static mk_return_t pmap_free_level(pmap_t pmap,
+                                   uint64_t *table,
+                                   int level,
+                                   vm_address_t address_base)
+{
+    if(table == NULL)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    for(uint64_t i = 0; i < EMEX64_PT_ENTRIES; i++)
+    {
+        if((table[i] & EMEX64_MMU_PT_PRESENT) == 0)
+        {
+            continue;
+        }
+
+        vm_address_t address = address_base | (i << pmap_level_shifts[level]);
+        if(level < EMEX64_PT_LEVELS - 1)
+        {
+            uint64_t *child = (uint64_t *)pmap_decode_pfn(table[i]);
+            pmap_free_level(pmap, child, level + 1, address);
+        }
+        else
+        {
+            pv_forget(pmap, address, table[i]);
+        }
+    }
+
+    /* you never know... */
+    mk_return_t mkr = pm_deallocate((vm_address_t)table);
+    if(mkr != MK_SUCCESS)
+    {
+        return MK_FAILURE;
+    }
+
+    return MK_SUCCESS;
+}
+
 mk_return_t pmap_deallocate(pmap_t pmap)
 {
     /*
@@ -289,8 +328,14 @@ mk_return_t pmap_deallocate(pmap_t pmap)
         return MK_INVALID_ARGUMENT;
     }
 
+    mk_return_t mkr = pmap_free_level(pmap, (uint64_t*)pmap->root_table, 0, 0);
+    if(mkr != MK_SUCCESS)
+    {
+        return MK_FAILURE;
+    }
+
     /* bye bye pmap */
-    mk_return_t mkr = pm_deallocate((vm_address_t)pmap);
+    mkr = pm_deallocate((vm_address_t)pmap);
     if(mkr != MK_SUCCESS)
     {
         return MK_FAILURE;
@@ -504,22 +549,33 @@ mk_return_t pmap_activate(pmap_t pmap)
 
 mk_return_t pmap_bootstrap(void)
 {
-    /* so I can experiment x3 */
-    (void)pmap_allocate_table;
-    (void)pmap_encode_pfn;
-    (void)pmap_level_shifts;
-    (void)pmap_decode_pfn;
-    (void)pmap_encode_flags;
-    (void)pmap_walk;
-    (void)pv_allocate;
-    (void)pv_usage;
-    (void)pv_release;
-    (void)pv_index;
-    (void)pv_remember;
-    (void)pv_forget;
-    (void)pmap_tlb_flush;
-
     vm_address_t phys_end = EMEX64_PAGE_ROUND_DOWN(mmio_read64(EMEX64_MC_REG_SIZE));
+
+    /* bootstrapping pv */
+    pv_pages = phys_end >> 13;
+    mk_return_t mkr;
+
+    /*
+     * may the gods of computer science not kill me
+     * for those horrible pointer casts.
+     */
+    mkr = pm_allocate((vm_address_t*)&pv_heads, (vm_size_t)pv_pages * sizeof(*pv_heads));
+    if(mkr != MK_SUCCESS)
+    {
+        printf("[%T:PMAP:Bootstrap] failed to bootstrap phys to virt heads\n");
+        return MK_FAILURE;
+    }
+
+    mkr = pm_allocate((vm_address_t*)&pv_usage, (vm_size_t)pv_pages);
+    if(mkr != MK_SUCCESS)
+    {
+        printf("[%T:PMAP:Bootstrap] failed to bootstrap phys to virt usage\n");
+        return MK_FAILURE;
+    }
+
+    /* zero out */
+    memset(pv_heads, 0, pv_pages * sizeof(*pv_heads));
+    memset(pv_usage, 0, pv_pages);
 
     /* new physical map for the kernel */
     kernel_pmap_store.root_table = pmap_allocate_table();
@@ -533,7 +589,6 @@ mk_return_t pmap_bootstrap(void)
     verbosef("[%T:PMAP:Bootstrap] kernel_page_table: 0x%llx\n", kernel_pmap_store.root_table);
 
     /* first the usual address space */
-    mk_return_t mkr;
     for(vm_address_t address = 0; address < phys_end; address += EMEX64_PAGE_SIZE)
     {
         mkr = pmap_enter(kernel_pmap, address, address, VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE, PM_FLAG_WIRED);
