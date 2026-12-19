@@ -116,7 +116,7 @@ mk_return_t pm_bootstrap(void)
 mk_return_t pm_alloc(vm_address_t *address,
                      vm_size_t size)
 {
-    if(size == VM_SIZE_MIN)
+    if(size == VM_SIZE_MIN || address == NULL)
     {
         return MK_INVALID_ARGUMENT;
     }
@@ -236,6 +236,57 @@ mk_return_t pm_free(vm_address_t address)
         {
             break;
         }
+    }
+
+    return MK_SUCCESS;
+}
+
+mk_return_t pm_reserve_range(vm_address_t address,
+                             vm_size_t size)
+{
+    if(size == VM_SIZE_MIN)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    /*
+     * start boundary has to be page aligned
+     * obviously.
+     */
+    vm_address_t page_aligned_address = EMEX64_PAGE_ROUND_DOWN(address);
+    if(page_aligned_address >= pm_space_start)
+    {
+        return MK_INVALID_ADDRESS;
+    }
+
+
+    /* now we need to know if the end fits lol */
+    vm_address_t end_address = address + size;
+    vm_address_t page_aligned_end_address = (end_address < address) ? pm_space_end : EMEX64_PAGE_ROUND_UP(end_address);
+    if(page_aligned_end_address <= pm_space_start)
+    {
+        return MK_INVALID_ADDRESS;
+    }
+
+    /*
+     * having to rearrange both bounds
+     * so they touch only page managed
+     * memory.
+     */
+    if(page_aligned_address < pm_space_start)
+    {
+        page_aligned_address = pm_space_start;
+    }
+    if(page_aligned_end_address > pm_space_end)
+    {
+        page_aligned_end_address = pm_space_end;
+    }
+
+    /* now occupying the memory */
+    for(vm_address_t cursor_address = page_aligned_address; cursor_address < page_aligned_end_address; cursor_address += EMEX64_PAGE_SIZE)
+    {
+        uint64_t page_idx = (cursor_address - pm_space_start) / EMEX64_PAGE_SIZE;
+        pm_set_state(page_idx, PAGE_RESERVED);
     }
 
     return MK_SUCCESS;
