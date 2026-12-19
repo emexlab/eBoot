@@ -96,6 +96,9 @@ _start:
      * return)
      */
     bl eboot_main@plt
+
+    /* guranteeing paging is off */
+    cmov 0x4, 0x0
 poweroff:
     /* telling platform device to turn off */
     stq EMEX64_PLATFORM_REG_PWR, 1  /* default shall be reboot */

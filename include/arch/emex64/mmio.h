@@ -25,6 +25,7 @@
 
 #include <stdint.h>
 #include <stdlib.h>
+#include <arch/emex64/cr.h>
 
 /* base information */
 #define EMEX64_PAGE_SIZE                    0x2000UL
@@ -171,6 +172,7 @@
 #define EMEX64_PCIE_ECAM_SIZE               0x0000000020000000
 #define EMEX64_PCIE_MMIO_BASE               (EMEX64_MMIO_BASE + 0x0000000200000000)
 #define EMEX64_PCIE_MMIO_SIZE               0x0000000100000000
+#define EMEX64_MMIO_END                     (EMEX64_PCIE_MMIO_BASE + EMEX64_PCIE_MMIO_SIZE)
 
 /* input output advanced programmable interrupt controller */
 #define EMEX64_IOAPIC_BASE                  (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 9))
@@ -251,13 +253,20 @@
 /* helper symbols */
 static inline uint64_t mmio_read64(uint64_t addr)
 {
-    return *(volatile uint64_t *)addr;
+    uint64_t main_pt_entry = cr_read(EMEX64_CR_CRPTB);
+    cr_write(EMEX64_CR_CRPTB, 0x0);
+    uint64_t value = *(volatile uint64_t *)addr;
+    cr_write(EMEX64_CR_CRPTB, main_pt_entry);
+    return value;
 }
 
 static inline void mmio_write64(uint64_t addr,
                                 uint64_t value)
 {
+    uint64_t main_pt_entry = cr_read(EMEX64_CR_CRPTB);
+    cr_write(EMEX64_CR_CRPTB, 0x0);
     *(volatile uint64_t *)addr = value;
+    cr_write(EMEX64_CR_CRPTB, main_pt_entry);
 }
 
 #endif /* __ARCH_EMEX64_MMIO_H */

@@ -25,6 +25,8 @@
 
 #include <stdint.h>
 #include <sys/vm/vm_address.h>
+#include <sys/vm/vm_prot.h>
+#include <sys/mm/pm_flags.h>
 #include <sys/mk_return.h>
 
 /* the struct */
@@ -35,6 +37,9 @@ typedef struct pmap {
 
 /* microkernel's physical map */
 extern pmap_t mkern_pmap;
+
+mk_return_t pmap_enter(pmap_t pmap, vm_address_t vaddr, vm_address_t paddr, vm_prot_t prot, pm_flags_t flags);
+mk_return_t pmap_activate(pmap_t pmap);
 
 mk_return_t pmap_bootstrap(void);
 

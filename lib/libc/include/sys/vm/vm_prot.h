@@ -29,15 +29,15 @@
  * the protection type indicates the
  * capability a task has over a page
  */
-typedef uint8_t vm_prot_t;
+typedef uint32_t vm_prot_t;
 
 /* permissions */
+#define VM_PROT_NONE        ((vm_prot_t) 0x00)
 #define VM_PROT_READ        ((vm_prot_t) 0x01)
 #define VM_PROT_WRITE       ((vm_prot_t) 0x02)
 #define VM_PROT_EXECUTE     ((vm_prot_t) 0x04)
 
-/* constants */
-#define VM_PROT_NONE        ((vm_prot_t) 0x00)
+/* common combinations */
 #define VM_PROT_DEFAULT     (VM_PROT_READ | VM_PROT_WRITE)
 #define VM_PROT_ALL         (VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE)
 

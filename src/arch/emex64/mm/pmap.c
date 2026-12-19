@@ -1,0 +1,256 @@
+/*
+ * SPDX-License-Identifier: LicenseRef-EPSL-1.2
+ *
+ * Copyright (C) 2026 emexlab
+ *
+ * This file is part of eBoot.
+ *
+ * Licensed under the emexLabs Public Source License, version 1.2
+ * (EPSL 1.2).
+ *
+ * Private use and modification are permitted under the license.
+ * Redistribution of source or binaries, modified or unmodified,
+ * requires prior written permission from emexLabs.
+ *
+ * External deployment is subject to the source-availability
+ * requirements and other conditions of the license.
+ *
+ * Provided "AS IS", without warranty, to the extent permitted by law.
+ *
+ * See LICENSE for the full license terms.
+ */
+
+#include <stdio.h>
+#include <stdbool.h>
+#include <string.h>
+#include <sys/mm/pmap.h>
+#include <sys/mm/pm.h>
+#include <arch/emex64/mmio.h>
+#include <arch/emex64/cr.h>
+#include <arch/emex64/mmu.h>
+
+#define EMEX64_PT_LEVELS        4
+#define EMEX64_PT_ENTRIES       1024ULL
+#define EMEX64_PT_INDEX_MASK    0x3FFULL
+#define EMEX64_VA_MAX           (1ULL << 53)
+
+/*
+ * yk, this is the kernel physical
+ * map.
+ */
+static struct pmap kernel_pmap_store;
+pmap_t kernel_pmap = &kernel_pmap_store;
+
+static const uint8_t pmap_level_shifts[EMEX64_PT_LEVELS] = { 43, 33, 23, 13 };
+
+/* first serious symbol of this API */
+static vm_address_t pmap_allocate_table(void)
+{
+    /* let's hope it is ready */
+    vm_address_t table_address;
+    mk_return_t mkr = pm_allocate(&table_address, (vm_size_t)EMEX64_PAGE_SIZE);
+    if(mkr != MK_SUCCESS)
+    {
+        return VM_ADDRESS_MIN;
+    }
+    memset((void*)table_address, 0, EMEX64_PAGE_SIZE);
+    return table_address;
+}
+
+/* the "crypto" */
+static inline uint64_t pmap_encode_pfn(vm_address_t paddr)
+{
+    return ((paddr >> 13) << 8) & EMEX64_MMU_PTB_PFN_MASK;
+}
+
+static inline vm_address_t pmap_decode_pfn(uint64_t entry)
+{
+    return ((entry & EMEX64_MMU_PTB_PFN_MASK) >> 8) << 13;
+}
+
+static inline uint64_t pmap_encode_flags(pmap_t pmap,
+                                         vm_prot_t prot,
+                                         pm_flags_t flags)
+{
+    uint64_t pte_flags = EMEX64_MMU_PT_PRESENT;
+
+    if((prot & VM_PROT_READ) != 0)
+    {
+        pte_flags |= EMEX64_MMU_PT_READ;
+    }
+    if((prot & VM_PROT_WRITE) != 0)
+    {
+        pte_flags |= EMEX64_MMU_PT_WRITE;
+    }
+    if((prot & VM_PROT_EXECUTE) != 0)
+    {
+        pte_flags |= EMEX64_MMU_PT_EXEC;
+    }
+    if((flags & PM_FLAG_MMIO) != 0)
+    {
+        pte_flags |= EMEX64_MMU_PT_MMIO;
+    }
+    if(pmap != kernel_pmap)
+    {
+        pte_flags |= EMEX64_MMU_PT_USER;
+    }
+
+    return pte_flags;
+}
+
+static vm_address_t pmap_walk(pmap_t pmap,
+                              vm_address_t vaddr,
+                              bool create)
+{
+    /*
+     * lets walk that puppy =3
+     * does it find it's way to home?
+     * to it's owner?
+     * hmmmm~~
+     */
+    uint64_t *table = (uint64_t*)pmap->root_table;
+
+    /* yk the usual emex64 MMU math */
+    for(int level = 0; level < EMEX64_PT_LEVELS - 1; level++)
+    {
+        uint64_t idx = (vaddr >> pmap_level_shifts[level]) & EMEX64_PT_INDEX_MASK;
+        uint64_t entry = table[idx];
+
+        if((entry & EMEX64_MMU_PT_PRESENT) == 0)
+        {
+            if(!create)
+            {
+                return VM_ADDRESS_MIN;
+            }
+
+            vm_address_t next_table = pmap_allocate_table();
+            if(next_table == VM_ADDRESS_MIN)
+            {
+                return VM_ADDRESS_MIN;
+            }
+
+            entry = pmap_encode_pfn(next_table) | EMEX64_MMU_PT_PRESENT;
+            table[idx] = entry;
+        }
+
+        table = (uint64_t *)pmap_decode_pfn(entry);
+    }
+
+    uint64_t leaf_idx = (vaddr >> pmap_level_shifts[3]) & EMEX64_PT_INDEX_MASK;
+    return (vm_address_t)&table[leaf_idx];
+}
+
+mk_return_t pmap_enter(pmap_t pmap,
+                       vm_address_t vaddr,
+                       vm_address_t paddr,
+                       vm_prot_t prot,
+                       pm_flags_t flags)
+{
+    if(pmap == NULL || pmap->root_table == VM_ADDRESS_MIN || vaddr >= EMEX64_VA_MAX)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    /*
+     * round both boundaries, since you
+     * literally cannot do shit with
+     * unaligned addresses.
+     */
+    vaddr = EMEX64_PAGE_ROUND_DOWN(vaddr);
+    paddr = EMEX64_PAGE_ROUND_DOWN(paddr);
+
+    /*
+     * when PM_FLAG_MMIO is passed it means
+     * that this page will be on the MMIO
+     * base addressed.
+     *
+     * For the future, we need to automatically
+     * do that.
+     */
+    if((flags & PM_FLAG_MMIO) != 0 && paddr >= EMEX64_MMIO_BASE)
+    {
+        paddr -= EMEX64_MMIO_BASE;
+    }
+
+    /*
+     * emex64 has obviously a virtual address
+     * space size limitation.
+     */
+    if(paddr >= EMEX64_VA_MAX)
+    {
+        return MK_INVALID_ADDRESS;
+    }
+
+    /*
+     * address to page table entry
+     * so we can finally populate it
+     * with the new mapping properties.
+     */
+    vm_address_t pte = pmap_walk(pmap, vaddr, true);
+    if(pte == VM_ADDRESS_MIN)
+    {
+        /*
+         * if no pte it means it is
+         * not mapped lol.
+         */
+        return MK_NO_ACCESS;
+    }
+
+    /* now let's populate */
+    *((uint64_t*)pte) = pmap_encode_pfn(paddr) | pmap_encode_flags(pmap, prot, flags);
+
+    return MK_SUCCESS;
+}
+
+mk_return_t pmap_activate(pmap_t pmap)
+{
+    cr_write(EMEX64_CR_CRPTB, (((uint64_t)pmap->asid) << EMEX64_MMU_ASID_SHIFT) | pmap_encode_pfn((uint64_t)pmap->root_table) | EMEX64_MMU_PT_PRESENT);
+    return MK_SUCCESS;
+}
+
+mk_return_t pmap_bootstrap(void)
+{
+    /* so I can experiment x3 */
+    (void)pmap_allocate_table;
+    (void)pmap_encode_pfn;
+    (void)pmap_level_shifts;
+    (void)pmap_decode_pfn;
+    (void)pmap_encode_flags;
+    (void)pmap_walk;
+
+    vm_address_t phys_end = EMEX64_PAGE_ROUND_DOWN(mmio_read64(EMEX64_MC_REG_SIZE));
+
+    /* new physical map for the kernel */
+    kernel_pmap_store.root_table = pmap_allocate_table();
+    if(kernel_pmap_store.root_table == VM_ADDRESS_MIN)
+    {
+        /* whoops, no memory? */
+        printf("[%T:PMAP:Bootstrap] failed to allocate root page table for the kernel\n");
+        return MK_FAILURE;
+    }
+    kernel_pmap_store.asid = 0; /* it is the kernel, kernel owns ASID 0 */
+    verbosef("[%T:PMAP:Bootstrap] kernel_page_table: 0x%llx\n", kernel_pmap_store.root_table);
+
+    /* first the usual address space */
+    mk_return_t mkr;
+    for(vm_address_t address = 0; address < phys_end; address += EMEX64_PAGE_SIZE)
+    {
+        mkr = pmap_enter(kernel_pmap, address, address, VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE, PM_FLAG_WIRED);
+        if(mkr != MK_SUCCESS)
+        {
+            printf("[%T:PMAP:Bootstrap] failed to add physical address space page entry to kernel pmap: %d\n", mkr);
+            return MK_FAILURE;
+        }
+    }
+    verbosef("[%T:PMAP:Bootstrap] mapped physical pages into virtual address space\n", kernel_pmap_store.root_table);
+
+    mkr = pmap_activate(kernel_pmap);
+    if(mkr != MK_SUCCESS)
+    {
+        printf("[%T:PMAP:Bootstrap] failed to activate kernel pmap: %d\n", mkr);
+        return MK_FAILURE;
+    }
+    verbosef("[%T:PMAP:Bootstrap] activated kernel page table\n", kernel_pmap_store.root_table);
+
+    return MK_SUCCESS;
+}
