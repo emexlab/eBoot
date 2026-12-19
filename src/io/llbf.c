@@ -77,7 +77,6 @@ bool llbf_is_available(void)
 static void __llbf_wait_till_ready(void)
 {
     /* maybe we shall wait till it's ready */
-    verbosef("[%T:LLBFIO] waiting till ready\n");
     for(;;)
     {
         uint64_t status = mmio_read64(EMEX64_LLBF_BASE + LLBF_REG_STATUS);
@@ -86,7 +85,6 @@ static void __llbf_wait_till_ready(void)
             break;
         }
     }
-    verbosef("[%T:LLBFIO] is ready\n");
 }
 
 bool llbf_read(void *buffer,
