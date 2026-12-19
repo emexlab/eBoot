@@ -377,7 +377,8 @@ set(SECUREROM_SOURCES
     # memory manager
     src/mm/slab.c
 
-    # obj
+    # libmk
+    src/libmk/mk_return.c
     src/libmk/kobject.c
 
     ${ARCH_SECUREROM_SOURCES}

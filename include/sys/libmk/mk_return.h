@@ -85,4 +85,6 @@ typedef int mk_return_t;
  */
 #define MK_NOT_SUPPORTED        10
 
+extern const char *mk_error_string(mk_return_t mkr);
+
 #endif /* __SYS_MK_RETURN_H */
