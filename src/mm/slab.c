@@ -167,16 +167,6 @@ mk_return_t slab_callocate(vm_address_t *address,
     return MK_NOT_SUPPORTED;
 }
 
-mk_return_t slab_reallocate(vm_address_t *address,
-                            vm_address_t old_address,
-                            vm_size_t new_size)
-{
-    (void)address;
-    (void)old_address;
-    (void)new_size;
-    return MK_NOT_SUPPORTED;
-}
-
 mk_return_t slab_deallocate(vm_address_t address)
 {
     (void)address;
