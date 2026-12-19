@@ -32,7 +32,7 @@ typedef enum: uint8_t {
     kUniversalFSTypeFAT,        /* legacy from eBoot 132.x.x.x.x and below */
     kUniversalFSTypeCount,
     kUniversalFSTypeUnknown,
-} universal_fs_type_t;
+} UniversalFSType;
 
 #define UNIVERSAL_FS_OK                 0
 #define UNIVERSAL_FS_ERR_IO             (-1)
@@ -46,7 +46,7 @@ typedef enum: uint8_t {
 typedef int (*universal_fs_read_fn)(void *context, uint64_t lba, uint32_t count, void *buffer);
 
 struct universal_fs_volume {
-    universal_fs_type_t type;
+    UniversalFSType type;
     union {
         struct fat_volume fat;
         struct ext4_volume ext4;
