@@ -122,8 +122,8 @@ mk_return_t pm_alloc(vm_address_t *address,
     }
 
     uint64_t needed_pages = EMEX64_PAGE_ROUND_UP(size) / EMEX64_PAGE_SIZE;
-    uint64_t run_start = 0;
-    uint64_t run_length = 0;
+    vm_address_t run_start = 0;
+    vm_size_t run_length = 0;
 
     uint64_t start_pfn = (uint64_t)pm_space_start / EMEX64_PAGE_SIZE;
     uint64_t start_idx = pm_random_pfn() - start_pfn;
