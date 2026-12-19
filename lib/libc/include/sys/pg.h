@@ -26,10 +26,16 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <sys/cdefs.h>
+#include <sys/mk_return.h>
 
 /* types */
 typedef uintptr_t vm_address_t;
 typedef uint8_t vm_prot_t;
+
+/* structs */
+typedef struct {
+    vm_address_t ptb;
+} vm_map_t;
 
 /* permissions */
 #define VM_PROT_READ        ((vm_prot_t) 0x01)
@@ -38,10 +44,14 @@ typedef uint8_t vm_prot_t;
 
 /* constants */
 #define VM_PROT_NONE        ((vm_prot_t) 0x00)
-#define VM_PROT_DEFAULT     (VM_PROT_READ|VM_PROT_WRITE)
-#define VM_PROT_ALL         (VM_PROT_READ|VM_PROT_WRITE|VM_PROT_EXECUTE)
+#define VM_PROT_DEFAULT     (VM_PROT_READ | VM_PROT_WRITE)
+#define VM_PROT_ALL         (VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE)
 
 /* ways to get the page size */
 __libc_export size_t vm_page_size(void);
+
+/* managing the existence of a memory map */
+__libc_export mk_return_t vm_map_alloc(vm_map_t *map);
+__libc_export mk_return_t vm_map_dealloc(vm_map_t *map);
 
 #endif /* __SYS_PG_H */
