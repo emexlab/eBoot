@@ -34,6 +34,8 @@
 #define EMEX64_PT_INDEX_MASK    0x3FFULL
 #define EMEX64_VA_MAX           (1ULL << 53)
 
+#define PMAP_PTE_USAGE          (EMEX64_MMU_PT_DIRTY | EMEX64_MMU_PT_ACCESSED)
+
 /*
  * yk, this is the kernel physical
  * map.
@@ -42,6 +44,109 @@ static struct pmap kernel_pmap_store;
 pmap_t kernel_pmap = &kernel_pmap_store;
 
 static const uint8_t pmap_level_shifts[EMEX64_PT_LEVELS] = { 43, 33, 23, 13 };
+
+struct pv_entry {
+    struct pv_entry *next;
+    pmap_t pmap;
+    vm_address_t virtual_address;
+};
+
+static struct pv_entry **pv_heads;
+static uint8_t *pv_usage;
+static uint64_t pv_pages;
+static struct pv_entry *pv_free_list;
+
+static struct pv_entry *pv_allocate(void)
+{
+    if(pv_free_list == NULL)
+    {
+        vm_address_t address;
+        mk_return_t mkr = pm_allocate(&address, EMEX64_PAGE_SIZE);
+        if(mkr != MK_SUCCESS)
+        {
+            return NULL;
+        }
+        struct pv_entry *page = (struct pv_entry *)address;
+        for(uint64_t i = 0; i < EMEX64_PAGE_SIZE / sizeof(struct pv_entry); i++)
+        {
+            page[i].next = pv_free_list;
+            pv_free_list = &page[i];
+        }
+    }
+
+    struct pv_entry *pv = pv_free_list;
+    pv_free_list = pv->next;
+    return pv;
+}
+
+static void pv_release(struct pv_entry *pv)
+{
+    /* TODO: actually release */
+    pv->next = pv_free_list;
+    pv_free_list = pv;
+}
+
+static int64_t pv_index(pmap_t pmap,
+                        uint64_t pte)
+{
+    if(pv_heads == NULL || pmap == kernel_pmap || (pte & EMEX64_MMU_PT_MMIO) != 0)
+    {
+        return -1;
+    }
+    uint64_t idx = (pte & EMEX64_MMU_PTB_PFN_MASK) >> 8;
+    return idx < pv_pages ? (int64_t)idx : -1;
+}
+
+static bool pv_remember(pmap_t pmap,
+                        vm_address_t address,
+                        uint64_t pte)
+{
+    int64_t idx = pv_index(pmap, pte);
+    if(idx < 0)
+    {
+        return true;
+    }
+
+    struct pv_entry *pv = pv_allocate();
+    if(pv == NULL)
+    {
+        return false;
+    }
+    pv->pmap = pmap;
+    pv->virtual_address = address;
+    pv->next = pv_heads[idx];
+    pv_heads[idx] = pv;
+    return true;
+}
+
+static void pv_forget(pmap_t pmap,
+                      vm_address_t address,
+                      uint64_t pte)
+{
+    int64_t idx = pv_index(pmap, pte);
+    if(idx < 0)
+    {
+        return;
+    }
+
+    pv_usage[idx] |= (uint8_t)(pte & PMAP_PTE_USAGE);
+    for(struct pv_entry **link = &pv_heads[idx]; *link != NULL; link = &(*link)->next)
+    {
+        if((*link)->pmap == pmap && (*link)->virtual_address == address)
+        {
+            struct pv_entry *pv = *link;
+            *link = pv->next;
+            pv_release(pv);
+            return;
+        }
+    }
+}
+
+static inline void pmap_tlb_flush(pmap_t pmap,
+                                  vm_address_t address)
+{
+    __asm__ __volatile__("tlbi %0, %1" : : "r"(address), "r"((uint64_t)pmap->asid) : "memory");
+}
 
 /* first serious symbol of this API */
 static vm_address_t pmap_allocate_table(void)
@@ -239,8 +344,8 @@ mk_return_t pmap_enter(pmap_t pmap,
      * so we can finally populate it
      * with the new mapping properties.
      */
-    vm_address_t pte = pmap_walk(pmap, vaddr, true);
-    if(pte == VM_ADDRESS_MIN)
+    vm_address_t pte_address = pmap_walk(pmap, vaddr, true);
+    if(pte_address == VM_ADDRESS_MIN)
     {
         /*
          * if no pte it means it is
@@ -249,8 +354,32 @@ mk_return_t pmap_enter(pmap_t pmap,
         return MK_NO_ACCESS;
     }
 
-    /* now let's populate */
-    *((uint64_t*)pte) = pmap_encode_pfn(paddr) | pmap_encode_flags(pmap, prot, flags, requires_mmio);
+    uint64_t old_pte = *((uint64_t*)pte_address);
+    uint64_t new_pte = pmap_encode_pfn(paddr) | pmap_encode_flags(pmap, prot, flags, requires_mmio);
+    bool present = (old_pte & EMEX64_MMU_PT_PRESENT) != 0;
+    bool same_page = present && ((old_pte ^ new_pte) & (EMEX64_MMU_PTB_PFN_MASK | EMEX64_MMU_PT_MMIO)) == 0;
+
+    if(same_page)
+    {
+        new_pte |= old_pte & PMAP_PTE_USAGE;
+    }
+    else
+    {
+        if(!pv_remember(pmap, vaddr, new_pte))
+        {
+            return -1;
+        }
+        if(present)
+        {
+            pv_forget(pmap, vaddr, old_pte);
+        }
+    }
+
+    *((uint64_t*)pte_address) = new_pte;
+    if(present)
+    {
+        pmap_tlb_flush(pmap, vaddr);
+    }
 
     return MK_SUCCESS;
 }
@@ -270,6 +399,13 @@ mk_return_t pmap_bootstrap(void)
     (void)pmap_decode_pfn;
     (void)pmap_encode_flags;
     (void)pmap_walk;
+    (void)pv_allocate;
+    (void)pv_usage;
+    (void)pv_release;
+    (void)pv_index;
+    (void)pv_remember;
+    (void)pv_forget;
+    (void)pmap_tlb_flush;
 
     vm_address_t phys_end = EMEX64_PAGE_ROUND_DOWN(mmio_read64(EMEX64_MC_REG_SIZE));
 
