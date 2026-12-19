@@ -51,7 +51,6 @@ set(TOOLS_DIR       "${CMAKE_BINARY_DIR}/tools")
 set(ELF_DIR         "${CMAKE_BINARY_DIR}/elf")
 set(BIN_DIR         "${CMAKE_BINARY_DIR}/bin")
 set(IM4P_DIR        "${CMAKE_BINARY_DIR}/im4p")
-set(IMG4_DIR        "${CMAKE_BINARY_DIR}/img4")
 
 file(MAKE_DIRECTORY
     "${GEN_INCLUDE_DIR}/loader"
@@ -59,7 +58,6 @@ file(MAKE_DIRECTORY
     "${ELF_DIR}"
     "${BIN_DIR}"
     "${IM4P_DIR}"
-    "${IMG4_DIR}"
     "${IM4M_DIR}"
 )
 
@@ -429,12 +427,12 @@ target_link_libraries(securerom.elf PRIVATE
     "${EMEX64_RT_LIB}"
 )
 
-set(SECUREROM_IMG "${IMG4_DIR}/securerom.img")
+set(SECUREROM_BIN "${BIN_DIR}/securerom.bin")
 add_custom_command(
-    OUTPUT "${SECUREROM_IMG}"
-    COMMAND "${EMEX64_OBJCOPY}" -O binary "$<TARGET_FILE:securerom.elf>" "${SECUREROM_IMG}"
+    OUTPUT "${SECUREROM_BIN}"
+    COMMAND "${EMEX64_OBJCOPY}" -O binary "$<TARGET_FILE:securerom.elf>" "${SECUREROM_BIN}"
     DEPENDS securerom.elf
-    COMMENT "Creating ${SECUREROM_IMG}"
+    COMMENT "Creating ${SECUREROM_BIN}"
     VERBATIM
 )
 
@@ -580,7 +578,7 @@ img4_stitch(ebec restore)
 
 add_custom_target(firmware ALL
     DEPENDS
-        "${SECUREROM_IMG}"
+        "${SECUREROM_BIN}"
         "${IM4P_DIR}/llb.im4p"
         "${IM4P_DIR}/eboot.im4p"
         "${IM4P_DIR}/ebss.im4p"
