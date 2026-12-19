@@ -25,9 +25,11 @@
 
 #include <stdint.h>
 #include <sys/vm/vm_address.h>
+#include <sys/vm/vm_size.h>
 #include <sys/vm/vm_prot.h>
 #include <sys/mm/pm_flags.h>
 #include <sys/libmk/mk_return.h>
+#include <sys/libmk/boolean.h>
 
 /* the struct */
 typedef struct pmap {
@@ -41,10 +43,18 @@ extern pmap_t mkern_pmap;
 extern mk_return_t pmap_allocate(pmap_t *pmap, uint16_t asid);
 extern mk_return_t pmap_deallocate(pmap_t pmap);
 
-extern mk_return_t pmap_enter(pmap_t pmap, vm_address_t vaddr, vm_address_t paddr, vm_prot_t prot, pm_flags_t flags);
-
 extern mk_return_t pmap_activate(pmap_t pmap);
 
 extern mk_return_t pmap_bootstrap(void);
+
+/* to be added */
+extern mk_return_t pmap_enter(pmap_t pmap, vm_address_t vaddr, vm_address_t paddr, vm_prot_t prot, pm_flags_t flags);
+extern mk_return_t pmap_remove(pmap_t pmap, vm_address_t address, vm_size_t size);
+extern mk_return_t pmap_extract(pmap_t pmap, vm_address_t address, vm_address_t *physical_address);
+extern mk_return_t pmap_page_protect(vm_address_t address, vm_prot_t prot);
+boolean_t pmap_is_modified(vm_address_t address);
+void pmap_clear_modify(vm_address_t address);
+bool pmap_is_referenced(vm_address_t address);
+void pmap_clear_reference(vm_address_t address);
 
 #endif /* __SYS_PMAP_H */
