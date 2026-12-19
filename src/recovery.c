@@ -705,12 +705,8 @@ int recovery_command(const char *command,
         const char *argument_prev = argument_cursor;
         for(;;)
         {
-            if(*argument_cursor == '\0')
-            {
-                break;
-            }
-
-            if(*argument_cursor == ' ')
+            if(*argument_cursor == '\0' ||
+               *argument_cursor == ' ')
             {
                 break;
             }

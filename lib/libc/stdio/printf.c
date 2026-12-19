@@ -32,7 +32,7 @@ __libc_export void __putc_always(int c);
 static bool always_enabled = false;
 static bool verbose_enabled = false;
 
-static const char *__tlabel = NULL;
+static const char *__tlabel = "prestage";
 
 void __putc(int c)
 {

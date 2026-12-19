@@ -99,7 +99,6 @@ void eboot_main(struct e64_boot_info *info,
 
     /* pre register UART as the first sink */
     put_register(uart_sink);
-    put_tlabel_set("prestage");
 
     /* making sure the ApNonce is always generated */
     nvram_generate_nonce();
