@@ -2,32 +2,34 @@ cmake_minimum_required(VERSION 3.22)
 
 option(EBOOT_TOOLS_ONLY "Configure only host tools (img4, logo)" OFF)
 
-# Cross toolchain setup
-set(EMEX64_TOOLCHAIN    "${CMAKE_CURRENT_SOURCE_DIR}/../EmexToolchain" CACHE PATH "Path to EmexToolchain root")
-set(EMEX64_LLVM         "${EMEX64_TOOLCHAIN}/llvm/install/bin")
-set(EMEX64_CC           "${EMEX64_LLVM}/clang")
-set(EMEX64_LD           "${EMEX64_LLVM}/ld.lld")
-set(EMEX64_OBJCOPY      "${EMEX64_LLVM}/llvm-objcopy")
-set(EMEX64_RT_LIB       "${EMEX64_TOOLCHAIN}/llvm/install/lib/emex64/libclang_rt.builtins-softfp.a")
+set(EMEX64_TOOLCHAIN "${CMAKE_CURRENT_SOURCE_DIR}/../EmexToolchain" CACHE PATH "Path to EmexToolchain root")
 
-if(EBOOT_TOOLS_ONLY)
-    project(eBoot C)
-    set(HOST_CC "${CMAKE_C_COMPILER}" CACHE STRING "Host C compiler for build tools")
-else()
+# Cross toolchain setup
+set(EBOOT_ARCH "emex64" CACHE STRING "Target architecture (emex64, ...)")
+set(ARCH_CMAKE "${CMAKE_CURRENT_SOURCE_DIR}/cmake/arch/${EBOOT_ARCH}.cmake")
+
+if(NOT EBOOT_TOOLS_ONLY)
+    if(NOT EXISTS "${ARCH_CMAKE}")
+        message(FATAL_ERROR "Unknown EBOOT_ARCH '${EBOOT_ARCH}' (missing ${ARCH_CMAKE})")
+    endif()
+    include("${ARCH_CMAKE}")
+
     if(NOT CMAKE_TOOLCHAIN_FILE)
         set(CMAKE_SYSTEM_NAME Generic)
-        set(CMAKE_SYSTEM_PROCESSOR emex64)
-        set(CMAKE_C_COMPILER "${EMEX64_CC}")
-        set(CMAKE_ASM_COMPILER "${EMEX64_CC}")
+        set(CMAKE_SYSTEM_PROCESSOR "${ARCH_SYSTEM_PROCESSOR}")
+        set(CMAKE_C_COMPILER "${ARCH_CC}")
+        set(CMAKE_ASM_COMPILER "${ARCH_CC}")
         set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
     endif()
 
-    # eBoot itself
     project(eBoot C ASM)
 
-    set(CMAKE_C_LINK_EXECUTABLE   "${EMEX64_LD} <LINK_FLAGS> <OBJECTS> -o <TARGET> <LINK_LIBRARIES>")
-    set(CMAKE_ASM_LINK_EXECUTABLE "${EMEX64_LD} <LINK_FLAGS> <OBJECTS> -o <TARGET> <LINK_LIBRARIES>")
+    set(CMAKE_C_LINK_EXECUTABLE   "${ARCH_LD} <LINK_FLAGS> <OBJECTS> -o <TARGET> <LINK_LIBRARIES>")
+    set(CMAKE_ASM_LINK_EXECUTABLE "${ARCH_LD} <LINK_FLAGS> <OBJECTS> -o <TARGET> <LINK_LIBRARIES>")
     set(HOST_CC                   "clang" CACHE STRING "Host C compiler for build tools")
+else()
+    project(eBoot C)
+    set(HOST_CC "${CMAKE_C_COMPILER}" CACHE STRING "Host C compiler for build tools")
 endif()
 
 set(BUILD_STYLE "DEVELOPMENT" CACHE STRING "Build style (DEVELOPMENT or RELEASE)")
@@ -51,14 +53,18 @@ set(TOOLS_DIR       "${CMAKE_BINARY_DIR}/tools")
 set(ELF_DIR         "${CMAKE_BINARY_DIR}/elf")
 set(BIN_DIR         "${CMAKE_BINARY_DIR}/bin")
 set(IM4P_DIR        "${CMAKE_BINARY_DIR}/im4p")
+set(IM4M_DIR        "${CMAKE_BINARY_DIR}/im4m")
+set(IMG4_DIR        "${CMAKE_BINARY_DIR}/img4")
 
 file(MAKE_DIRECTORY
     "${GEN_INCLUDE_DIR}/loader"
+    "${GEN_INCLUDE_DIR}/arch"
     "${TOOLS_DIR}"
     "${ELF_DIR}"
     "${BIN_DIR}"
     "${IM4P_DIR}"
     "${IM4M_DIR}"
+    "${IMG4_DIR}"
 )
 
 function(img4_pack_elf NAME TYPE DESCRIPTION)
@@ -75,7 +81,7 @@ function(img4_pack_elf NAME TYPE DESCRIPTION)
 
     add_custom_command(
         OUTPUT "${BIN}"
-        COMMAND "${EMEX64_OBJCOPY}"
+        COMMAND "${ARCH_OBJCOPY}"
                 -O binary
                 "${ELF_INPUT}"
                 "${BIN}"
@@ -138,18 +144,8 @@ function(img4_stitch NAME MANIFEST)
     )
 endfunction()
 
-set(COMMON_INCLUDE_DIRS
-    "${CMAKE_CURRENT_SOURCE_DIR}/include"
-    "${GEN_INCLUDE_DIR}"
-    "${EMEX64_TOOLCHAIN}/EmexToolchain/include/public"
-)
-
 file(GLOB_RECURSE PROJECT_HEADERS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/boot/*.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/fs/*.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/io/*.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/loader/*.h"
 )
 file(GLOB_RECURSE IMG4_TOOL_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tools/img4/*.h")
 file(GLOB_RECURSE LIBIMG4PQ_FILES CONFIGURE_DEPENDS
@@ -159,12 +155,8 @@ file(GLOB_RECURSE LIBIMG4PQ_FILES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/lib/mldsa/mldsa/*.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/lib/mldsa/mldsa/*.h"
 )
-file(GLOB_RECURSE EBOOT_SOURCE_ALL
+file(GLOB_RECURSE EBOOT_SOURCE_ALL CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/boot/*.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/fs/*.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/io/*.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/*.c"
 )
 
 # Host tools
@@ -276,12 +268,26 @@ endif()
 add_custom_target(img4 DEPENDS "${IMG4_TOOL}")
 add_custom_target(host_tools DEPENDS "${IMG4_TOOL}" "${LOGO_TOOL}")
 
+# Generate <arch/*.h>
+foreach(HDR IN ITEMS cpu.h irq.h)
+    file(CONFIGURE
+        OUTPUT "${GEN_INCLUDE_DIR}/arch/${HDR}"
+        CONTENT "#include <arch/${EBOOT_ARCH}/${HDR}>\n"
+    )
+endforeach()
+
+set(COMMON_INCLUDE_DIRS
+    "${GEN_INCLUDE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    ${ARCH_EXTRA_INCLUDES}
+)
+
 # Versioning
 set(VERSION_HEADER "${GEN_INCLUDE_DIR}/build_version.h")
 set(BUILD_COUNTER  "${CMAKE_BINARY_DIR}/.build_counter")
 
 set(FIRMWARE_VERSION_INPUTS
-    src/boot.S
+    "${ARCH_BOOT_ASM}"
     ${EBOOT_SOURCE_ALL}
     ${PROJECT_HEADERS}
     ${LIBIMG4PQ_FILES}
@@ -330,49 +336,18 @@ add_custom_command(
 )
 add_custom_target(generate_ecid DEPENDS "${ECID_FILE}")
 
-# Common compile flags
-set(EMEX64_BASE_CFLAGS
-    --target=emex64-unknown-elf
-    -march=la64-v25
-    -O2
-    -g0
-    -Wall
-    -msoft-float
-    -ffreestanding
-    -nostdlibinc
-    --std=c23
-)
-
-set(EMEX64_PIE_CFLAGS
-    ${EMEX64_BASE_CFLAGS}
-    -fno-jump-tables
-    -fpie
-    -ffunction-sections
-    -fdata-sections
-    -include "${CMAKE_CURRENT_SOURCE_DIR}/include/hidden.h"
-)
-
 add_subdirectory(lib/libc)
 
 set(LIBIMG4PQ_FREESTANDING   ON CACHE BOOL "" FORCE)
 set(LIBIMG4PQ_VERIFY_ONLY    ON CACHE BOOL "" FORCE)
 set(LIBIMG4PQ_LIBC_TARGET    "eBoot::libc" CACHE STRING "" FORCE)
-set(LIBIMG4PQ_EXTRA_INCLUDES "${EMEX64_TOOLCHAIN}/EmexToolchain/include/public" CACHE STRING "" FORCE)
-set(LIBIMG4PQ_EXTRA_CFLAGS
-    --target=emex64-unknown-elf
-    -march=la64-v25
-    -msoft-float
-    -nostdlibinc
-    -fno-jump-tables
-    -fpie
-    CACHE STRING "" FORCE
-)
+set(LIBIMG4PQ_EXTRA_INCLUDES "${ARCH_EXTRA_INCLUDES}" CACHE STRING "" FORCE)
+set(LIBIMG4PQ_EXTRA_CFLAGS   "${ARCH_LIBIMG4PQ_CFLAGS}" CACHE STRING "" FORCE)
 
 add_subdirectory(lib/libimg4pq)
 
 # SecureROM
 set(SECUREROM_SOURCES
-    src/boot.S
     src/banner.c
     src/io/blk.c
     src/io/disk.c
@@ -398,7 +373,7 @@ set(SECUREROM_SOURCES
     src/loader/img4.c
     src/syscfg.c
     src/nonce.c
-    src/arch/emex64/rand.c
+    ${ARCH_SECUREROM_SOURCES}
     "${IMG4_ROOT_HEADER}"
 )
 
@@ -406,31 +381,31 @@ add_executable(securerom.elf ${SECUREROM_SOURCES})
 add_dependencies(securerom.elf version_header)
 set_target_properties(securerom.elf PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
-    LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/ld/securerom.ld"
+    LINK_DEPENDS "${ARCH_SECUREROM_LD}"
 )
 target_include_directories(securerom.elf PRIVATE ${COMMON_INCLUDE_DIRS})
 target_compile_definitions(securerom.elf PRIVATE __SecureROM__ __eBootSource__ ${STYLE_DEFINES})
 target_compile_options(securerom.elf PRIVATE
-    $<$<COMPILE_LANGUAGE:C>:${EMEX64_BASE_CFLAGS}>
+    $<$<COMPILE_LANGUAGE:C>:${ARCH_BASE_CFLAGS}>
     $<$<COMPILE_LANGUAGE:C>:-ffunction-sections>
     $<$<COMPILE_LANGUAGE:C>:-fdata-sections>
-    $<$<COMPILE_LANGUAGE:ASM>:--target=emex64-unknown-elf>
+    $<$<COMPILE_LANGUAGE:ASM>:${ARCH_ASM_FLAGS}>
 )
 target_link_options(securerom.elf PRIVATE
     --gc-sections
     "-Map=${ELF_DIR}/securerom.map"
-    -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/securerom.ld"
+    -T "${ARCH_SECUREROM_LD}"
 )
 target_link_libraries(securerom.elf PRIVATE
     libimg4pq
     eBoot::libc
-    "${EMEX64_RT_LIB}"
+    "${ARCH_RT_LIB}"
 )
 
 set(SECUREROM_BIN "${BIN_DIR}/securerom.bin")
 add_custom_command(
     OUTPUT "${SECUREROM_BIN}"
-    COMMAND "${EMEX64_OBJCOPY}" -O binary "$<TARGET_FILE:securerom.elf>" "${SECUREROM_BIN}"
+    COMMAND "${ARCH_OBJCOPY}" -O binary "$<TARGET_FILE:securerom.elf>" "${SECUREROM_BIN}"
     DEPENDS securerom.elf
     COMMENT "Creating ${SECUREROM_BIN}"
     VERBATIM
@@ -438,7 +413,6 @@ add_custom_command(
 
 # eBoot
 set(COMMON_BOOT_SOURCES
-    src/boot.S
     src/banner.c
     src/boot/header.c
     src/io/blk.c
@@ -473,11 +447,7 @@ set(COMMON_BOOT_SOURCES
     src/recovery.c
     src/ota.c
     src/nonce.c
-    src/arch/emex64/reboot.c
-    src/arch/emex64/rand.c
-    src/arch/emex64/mm/pm.c
-    src/arch/emex64/mm/pmap.c
-    src/arch/emex64/vm/vm.c
+    ${ARCH_BOOT_SOURCES}
     "${IMG4_ROOT_HEADER}"
 )
 
@@ -487,7 +457,7 @@ add_dependencies(eboot.elf version_header)
 
 set_target_properties(eboot.elf PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${ELF_DIR}"
-    LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
+    LINK_DEPENDS "${ARCH_EBOOT_LD}"
 )
 
 target_include_directories(eboot.elf PRIVATE
@@ -500,7 +470,8 @@ target_compile_definitions(eboot.elf PRIVATE
 )
 
 target_compile_options(eboot.elf PRIVATE
-    ${EMEX64_PIE_CFLAGS}
+    $<$<COMPILE_LANGUAGE:C>:${ARCH_PIE_CFLAGS}>
+    $<$<COMPILE_LANGUAGE:ASM>:${ARCH_ASM_FLAGS}>
 )
 
 target_link_options(eboot.elf PRIVATE
@@ -509,17 +480,16 @@ target_link_options(eboot.elf PRIVATE
     --export-dynamic
     --gc-sections
     --build-id=uuid
-    -T "${CMAKE_CURRENT_SOURCE_DIR}/ld/eboot.ld"
+    -T "${ARCH_EBOOT_LD}"
 )
 
 target_link_libraries(eboot.elf PRIVATE
     libimg4pq
     eBoot::libc
-    "${EMEX64_RT_LIB}"
+    "${ARCH_RT_LIB}"
 )
 
 # All boot stages share the same executable payload
-
 foreach(STAGE IN ITEMS llb ebss ebec)
     add_custom_command(
         OUTPUT "${ELF_DIR}/${STAGE}.elf"
@@ -537,7 +507,6 @@ foreach(STAGE IN ITEMS llb ebss ebec)
 endforeach()
 
 # Stage specific IMG4 packaging
-
 img4_pack_elf(eboot ebot "eBoot")
 img4_pack_elf(llb   illb "LLB"  "${ELF_DIR}/llb.elf")
 img4_pack_elf(ebss  ebss "eBSS" "${ELF_DIR}/ebss.elf")
