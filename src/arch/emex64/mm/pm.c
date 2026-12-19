@@ -105,10 +105,10 @@ mk_return_t pm_bootstrap(void)
     uint8_t *bitmap = (uint8_t *)pfmr_region_start;
     memset(bitmap, 0, pfmr_size);
 
-    printf("[%T:PM] page_frame_memory_region: 0x%llx - 0x%llx\n", pfmr_region_start, pfmr_region_end);
-    printf("[%T:PM] page_frame_memory_region.page_count: %llu\n", pfmr_page_count);
-    printf("[%T:PM] page_frame_memory_region: %p - %p\n", pfmr_region_start, pfmr_region_end);
-    printf("[%T:PM] page_manager_allocation_region: %p - %p\n", pm_space_start, pm_space_end);
+    verbosef("[%T:PM] page_frame_memory_region: 0x%llx - 0x%llx\n", pfmr_region_start, pfmr_region_end);
+    verbosef("[%T:PM] page_frame_memory_region.page_count: %llu\n", pfmr_page_count);
+    verbosef("[%T:PM] page_frame_memory_region: %p - %p\n", pfmr_region_start, pfmr_region_end);
+    verbosef("[%T:PM] page_manager_allocation_region: %p - %p\n", pm_space_start, pm_space_end);
 
     return MK_SUCCESS;
 }
@@ -258,7 +258,6 @@ mk_return_t pm_reserve_range(vm_address_t address,
     {
         return MK_INVALID_ADDRESS;
     }
-
 
     /* now we need to know if the end fits lol */
     vm_address_t end_address = address + size;
