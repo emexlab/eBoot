@@ -28,13 +28,13 @@ vm_size_t vm_page_size(void)
     return (vm_size_t)EMEX64_PAGE_SIZE;
 }
 
-mk_return_t vm_map_alloc(vm_map_t *map)
+mk_return_t vm_map_allocate(vm_map_t *map)
 {
     (void)map;
     return MK_NOT_SUPPORTED;
 }
 
-mk_return_t vm_map_dealloc(vm_map_t map)
+mk_return_t vm_map_deallocate(vm_map_t map)
 {
     (void)map;
     return MK_NOT_SUPPORTED;
