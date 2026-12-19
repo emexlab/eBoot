@@ -92,21 +92,24 @@ static void ps2_interrupt_handler(struct fw_frame *frame)
             {
                 kbd_state.right_cmd = !released;
             }
-            continue;
         }
 
         /* check if CMD is held */
         bool cmd_held = kbd_state.left_cmd || kbd_state.right_cmd;
-        if(!released && cmd_held)
+        if(cmd_held)
         {
             if(key == PS2_KEY_D)
             {
-                kbd_state.requested_mode = kEBootModeDFU;
+                kbd_state.requested_mode = released ? kEBootModeNormal : kEBootModeDFU;
             }
             else if(key == PS2_KEY_R)
             {
-                kbd_state.requested_mode = kEBootModeRecovery;
+                kbd_state.requested_mode = released ? kEBootModeNormal : kEBootModeRecovery;
             }
+        }
+        else
+        {
+            kbd_state.requested_mode = kEBootModeNormal;
         }
     }
 }
@@ -153,10 +156,6 @@ EBootMode wait_on_combo(uint64_t sec)
 
     while(!timer_expired)
     {
-        if(kbd_state.requested_mode != kEBootModeNormal)
-        {
-            break;
-        }
         uint64_t now = mmio_read64(EMEX64_TIMER_REG_COUNT);
         if((now - start) >= wait_ticks)
         {
