@@ -31,11 +31,6 @@ static void img4_handoff(struct eboot_info *einfo,
                          const struct img4_image *image,
                          bool keep_install)
 {
-    if(einfo->version < 2)
-    {
-        return;
-    }
-
     einfo->im4m_flags = EBOOT_IM4M_CURRENT | (keep_install ? (einfo->im4m_flags & EBOOT_IM4M_INSTALL) : 0);
     einfo->img4_ecid = img4_this_device.ecid;
     einfo->img4_epoch = img4_this_device.epoch;
