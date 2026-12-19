@@ -27,7 +27,7 @@
 #include <sys/vm/vm_size.h>
 #include <sys/vm/vm_prot.h>
 #include <sys/vm/vm_map.h>
-#include <sys/mk_return.h>
+#include <sys/libmk/mk_return.h>
 
 /* returns the size of a page */
 extern vm_size_t vm_page_size(void);

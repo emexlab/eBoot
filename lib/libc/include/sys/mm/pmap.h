@@ -27,7 +27,7 @@
 #include <sys/vm/vm_address.h>
 #include <sys/vm/vm_prot.h>
 #include <sys/mm/pm_flags.h>
-#include <sys/mk_return.h>
+#include <sys/libmk/mk_return.h>
 
 /* the struct */
 typedef struct pmap {
