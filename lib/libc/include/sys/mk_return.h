@@ -77,4 +77,12 @@ typedef int mk_return_t;
 /* not accessible request was requested */
 #define MK_NO_ACCESS            9
 
+/*
+ * a functionality is not yet implemented
+ * or may be deprecated. this may be or
+ * may not be permanet, it depends on the
+ * API.
+ */
+#define MK_NOT_SUPPORTED        10
+
 #endif /* __SYS_MK_RETURN_H */
