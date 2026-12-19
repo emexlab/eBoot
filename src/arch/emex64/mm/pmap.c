@@ -140,6 +140,37 @@ static vm_address_t pmap_walk(pmap_t pmap,
     return (vm_address_t)&table[leaf_idx];
 }
 
+mk_return_t pmap_allocate(pmap_t *pmap,
+                          uint16_t asid)
+{
+    if(pmap == NULL)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    /* need new physical map lol */
+    vm_address_t pmap_address;
+    mk_return_t mr = pm_allocate(&pmap_address, (vm_size_t)sizeof(struct pmap));
+    if(mr != MK_SUCCESS)
+    {
+        return MK_FAILURE;
+    }
+    pmap_t new_pmap = (pmap_t)pmap_address;
+
+    /* next the page table */
+    new_pmap->root_table = pmap_allocate_table();
+    if(new_pmap->root_table != MK_SUCCESS)
+    {
+        return MK_FAILURE;
+    }
+    new_pmap->asid = asid;
+
+    /* and exporting */
+    *pmap = new_pmap;
+
+    return MK_SUCCESS;
+}
+
 mk_return_t pmap_enter(pmap_t pmap,
                        vm_address_t vaddr,
                        vm_address_t paddr,
