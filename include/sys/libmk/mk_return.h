@@ -24,7 +24,7 @@
 #define __SYS_MK_RETURN_H
 
 #include <stdint.h>
-#include <sys/atomic.h>
+#include <sys/libmk/spinlock.h>
 
 typedef int mk_return_t;
 
