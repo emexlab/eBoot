@@ -26,6 +26,7 @@
 #include <sys/rand.h>
 #include <arch/emex64/mmio.h>
 #include <fw.h>
+#include <sys/libmk/spinlock.h>
 
 /*
  * snatched from old SNU(Shira Not Unix)
@@ -75,8 +76,19 @@ static inline uint64_t pm_random_pfn(void)
     return start_pfn + (rand64(pm_seed) % (end_pfn - start_pfn));
 }
 
+static bool bootstrapped = false;
+spinlock_t lock = SPINLOCK_INIT;
+
 mk_return_t pm_bootstrap(void)
 {
+    spinlock_lock(&lock);
+    if(bootstrapped)
+    {
+        spinlock_unlock(&lock);
+        return MK_NO_SPACE;
+    }
+    bootstrapped = true;
+
     pm_seed = randseed();
 
     verbosef("[%T:PM:Bootstrap] computing offsets and sizes\n");
@@ -110,6 +122,8 @@ mk_return_t pm_bootstrap(void)
     verbosef("[%T:PM:Bootstrap] page_frame_memory_region: 0x%llx - 0x%llx\n", pfmr_region_start, pfmr_region_end);
     verbosef("[%T:PM:Bootstrap] page_manager_allocation_region: 0x%llx - 0x%llx\n", pm_space_start, pm_space_end);
 
+    spinlock_unlock(&lock);
+
     return MK_SUCCESS;
 }
 
@@ -128,6 +142,7 @@ mk_return_t pm_allocate(vm_address_t *address,
     uint64_t start_pfn = (uint64_t)pm_space_start / EMEX64_PAGE_SIZE;
     uint64_t start_idx = pm_random_pfn() - start_pfn;
 
+    spinlock_lock(&lock);
     for(uint64_t i = start_idx; i < total_alloc_pages; i++)
     {
         if(pm_get_state(i) == PAGE_FREE)
@@ -145,6 +160,7 @@ mk_return_t pm_allocate(vm_address_t *address,
                 {
                     pm_set_state(run_start + j, PAGE_CONT);
                 }
+                spinlock_unlock(&lock);
                 *address = (vm_address_t)((uint64_t)pm_space_start + (run_start * EMEX64_PAGE_SIZE));
                 return MK_SUCCESS;
             }
@@ -181,6 +197,7 @@ mk_return_t pm_allocate(vm_address_t *address,
                     {
                         pm_set_state(run_start + j, PAGE_CONT);
                     }
+                    spinlock_unlock(&lock);
                     *address = (vm_address_t)((uint64_t)pm_space_start + (run_start * EMEX64_PAGE_SIZE));
                     return MK_SUCCESS;
                 }
@@ -191,6 +208,7 @@ mk_return_t pm_allocate(vm_address_t *address,
             }
         }
     }
+    spinlock_unlock(&lock);
 
     /* out of memory =< */
     return MK_RESOURCE_SHORTAGE;
@@ -214,8 +232,10 @@ mk_return_t pm_deallocate(vm_address_t address)
 
     /* checking if physical page is allocated  */
     uint64_t page_idx = (address - pm_space_start) / EMEX64_PAGE_SIZE;
+    spinlock_lock(&lock);
     if(pm_get_state(page_idx) != PAGE_HEAD)
     {
+        spinlock_unlock(&lock);
         return MK_INVALID_ADDRESS;
     }
 
@@ -237,6 +257,7 @@ mk_return_t pm_deallocate(vm_address_t address)
             break;
         }
     }
+    spinlock_unlock(&lock);
 
     return MK_SUCCESS;
 }
@@ -281,12 +302,14 @@ mk_return_t pm_reserve_range(vm_address_t address,
         page_aligned_end_address = pm_space_end;
     }
 
+    spinlock_lock(&lock);
     /* now occupying the memory */
     for(vm_address_t cursor_address = page_aligned_address; cursor_address < page_aligned_end_address; cursor_address += EMEX64_PAGE_SIZE)
     {
         uint64_t page_idx = (cursor_address - pm_space_start) / EMEX64_PAGE_SIZE;
         pm_set_state(page_idx, PAGE_RESERVED);
     }
+    spinlock_unlock(&lock);
 
     return MK_SUCCESS;
 }

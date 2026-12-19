@@ -38,13 +38,15 @@ typedef struct {
     uint32_t owner;
 } spinlock_t;
 
-static inline void spin_init(spinlock_t *lock)
+#define SPINLOCK_INIT   { 0, 0 }
+
+static inline void spinlock_init(spinlock_t *lock)
 {
     cpu_atomic_store_rlx_u32(&lock->next, 0);
     cpu_atomic_store_rlx_u32(&lock->owner, 0);
 }
 
-static inline bool spin_trylock(spinlock_t *lock)
+static inline bool spinlock_trylock(spinlock_t *lock)
 {
     uint32_t owner = cpu_atomic_load_acq_u32(&lock->owner);
     uint32_t next = cpu_atomic_load_rlx_u32(&lock->next);
@@ -56,7 +58,7 @@ static inline bool spin_trylock(spinlock_t *lock)
     return cpu_atomic_cas_acq_u32(&lock->next, &expected, owner + 1);
 }
 
-static inline void spin_lock(spinlock_t *lock)
+static inline void spinlock_lock(spinlock_t *lock)
 {
     uint32_t ticket = cpu_atomic_fetch_add_rlx_u32(&lock->next, 1);
     while(cpu_atomic_load_acq_u32(&lock->owner) != ticket)
@@ -65,13 +67,13 @@ static inline void spin_lock(spinlock_t *lock)
     }
 }
 
-static inline void spin_unlock(spinlock_t *lock)
+static inline void spinlock_unlock(spinlock_t *lock)
 {
     uint32_t next_owner = cpu_atomic_load_rlx_u32(&lock->owner) + 1;
     cpu_atomic_store_rel_u32(&lock->owner, next_owner);
 }
 
-static inline bool spin_is_locked(const spinlock_t *lock)
+static inline bool spinlock_is_locked(const spinlock_t *lock)
 {
     uint32_t owner = cpu_atomic_load_rlx_u32(&lock->owner);
     uint32_t next = cpu_atomic_load_rlx_u32(&lock->next);
