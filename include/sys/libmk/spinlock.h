@@ -23,6 +23,19 @@
 #ifndef __SYS_SPINLOCK_H
 #define __SYS_SPINLOCK_H
 
-/* to be continued... */
+#include <stdint.h>
+
+typedef struct {
+    uint32_t next;
+    uint32_t owner;
+} spinlock_t;
+
+void spin_init(spinlock_t *lock);
+bool spin_trylock(spinlock_t *lock);
+void spin_lock(spinlock_t *lock);
+void spin_unlock(spinlock_t *lock);
+bool spin_is_locked(const spinlock_t *lock);
+irq_state_t spin_lock_irqsave(spinlock_t *lock);
+void spin_unlock_irqrestore(spinlock_t *lock, irq_state_t state);
 
 #endif /* __SYS_SPINLOCK_H */
