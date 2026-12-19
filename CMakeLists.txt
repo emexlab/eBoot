@@ -435,7 +435,7 @@ add_custom_command(
     VERBATIM
 )
 
-# LowLevelBootloader (LLB)
+# eBoot
 set(COMMON_BOOT_SOURCES
     src/boot.S
     src/banner.c
@@ -474,6 +474,7 @@ set(COMMON_BOOT_SOURCES
     src/nonce.c
     src/arch/emex64/reboot.c
     src/arch/emex64/vm.c
+    src/arch/emex64/rand.c
     "${IMG4_ROOT_HEADER}"
 )
 
