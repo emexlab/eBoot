@@ -142,6 +142,12 @@ static void pv_forget(pmap_t pmap,
     }
 }
 
+static int64_t pv_page(vm_address_t physical_address)
+{
+    uint64_t idx = physical_address >> 13;
+    return (pv_heads != NULL && idx < pv_pages) ? (int64_t)idx : -1;
+}
+
 static inline void pmap_tlb_flush(pmap_t pmap,
                                   vm_address_t address)
 {
@@ -510,6 +516,51 @@ mk_return_t pmap_protect(pmap_t pmap,
             uint64_t pfn_bits = *((uint64_t*)pte_address) & EMEX64_MMU_PTB_PFN_MASK;
             *((uint64_t*)pte_address) = pfn_bits | pmap_encode_flags(pmap, prot, flags, requires_mmio) | (*((uint64_t*)pte_address) & PMAP_PTE_USAGE);
             pmap_tlb_flush(pmap, addr);
+        }
+    }
+
+    return MK_SUCCESS;
+}
+
+mk_return_t pmap_physical_protect(vm_address_t physical_address,
+                                  vm_prot_t prot)
+{
+    int64_t idx = pv_page(physical_address);
+    if(idx < 0 || (prot & VM_PROT_WRITE) != 0)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    if(prot == VM_PROT_NONE)
+    {
+        while(pv_heads[idx] != NULL)
+        {
+            struct pv_entry *pv = pv_heads[idx];
+            vm_address_t pte_address = pmap_walk(pv->pmap, pv->virtual_address, false);
+            if(pte_address != VM_ADDRESS_MIN && (*((uint64_t*)pte_address) & EMEX64_MMU_PT_PRESENT) != 0)
+            {
+                pv_usage[idx] |= (uint8_t)(*((uint64_t*)pte_address) & PMAP_PTE_USAGE);
+                *((uint64_t*)pte_address) = 0;
+                pmap_tlb_flush(pv->pmap, pv->virtual_address);
+            }
+            pv_heads[idx] = pv->next;
+            pv_release(pv);
+        }
+        return MK_SUCCESS;
+    }
+
+    uint64_t drop = EMEX64_MMU_PT_WRITE;
+    if((prot & VM_PROT_EXECUTE) == 0)
+    {
+        drop |= EMEX64_MMU_PT_EXEC;
+    }
+    for(struct pv_entry *pv = pv_heads[idx]; pv != NULL; pv = pv->next)
+    {
+        vm_address_t pte_address = pmap_walk(pv->pmap, pv->virtual_address, false);
+        if(pte_address != VM_ADDRESS_MIN && (*((uint64_t*)pte_address) & drop) != 0)
+        {
+            *((uint64_t*)pte_address) &= ~drop;
+            pmap_tlb_flush(pv->pmap, pv->virtual_address);
         }
     }
 
