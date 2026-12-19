@@ -39,6 +39,7 @@ typedef struct pmap {
 extern pmap_t mkern_pmap;
 
 mk_return_t pmap_allocate(pmap_t *pmap, uint16_t asid);
+mk_return_t pmap_deallocate(pmap_t pmap);
 
 mk_return_t pmap_enter(pmap_t pmap, vm_address_t vaddr, vm_address_t paddr, vm_prot_t prot, pm_flags_t flags);
 

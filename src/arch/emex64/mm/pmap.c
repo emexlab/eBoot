@@ -171,6 +171,27 @@ mk_return_t pmap_allocate(pmap_t *pmap,
     return MK_SUCCESS;
 }
 
+mk_return_t pmap_deallocate(pmap_t pmap)
+{
+    /*
+     * if you ever call it on the kernel
+     * pmap you must be suicidal OWO.
+     */
+    if(pmap == NULL || pmap == kernel_pmap)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    /* bye bye pmap */
+    mk_return_t mkr = pm_deallocate((vm_address_t)pmap);
+    if(mkr != MK_SUCCESS)
+    {
+        return MK_FAILURE;
+    }
+
+    return MK_SUCCESS;
+}
+
 mk_return_t pmap_enter(pmap_t pmap,
                        vm_address_t vaddr,
                        vm_address_t paddr,
