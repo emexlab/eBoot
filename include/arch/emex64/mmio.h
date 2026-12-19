@@ -28,6 +28,10 @@
 
 /* base information */
 #define EMEX64_PAGE_SIZE                    0x2000UL
+#define EMEX64_PAGE_MASK                    (EMEX64_PAGE_SIZE - 1)
+#define EMEX64_PAGE_ROUND_DOWN(x)           ((x) & ~((EMEX64_PAGE_SIZE) - 1))
+#define EMEX64_PAGE_ROUND_UP(x)             (((x) + (EMEX64_PAGE_SIZE) - 1) & ~((EMEX64_PAGE_SIZE) - 1))
+#define EMEX64_IS_ALIGNED_64(addr)          (((addr) & 0x7) == 0)
 
 /* exists before DRAM */
 #define EMEX64_SRAM_BASE                    0x00040000UL

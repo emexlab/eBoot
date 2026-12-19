@@ -474,8 +474,9 @@ set(COMMON_BOOT_SOURCES
     src/ota.c
     src/nonce.c
     src/arch/emex64/reboot.c
-    src/arch/emex64/vm.c
     src/arch/emex64/rand.c
+    src/arch/emex64/mm/pm.c
+    src/arch/emex64/vm/vm.c
     "${IMG4_ROOT_HEADER}"
 )
 
