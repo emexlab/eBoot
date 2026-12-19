@@ -324,7 +324,7 @@ static int recovery_command_safe(int argc,
     }
     else if(argc >= 1 && strcmp(argv[0], "boot-args") == 0)
     {
-        if(argc != 2)
+        if(argc < 2)
         {
             printf("usage: %s <arguments>\n", argv[0]);
             return -1;
@@ -336,21 +336,28 @@ static int recovery_command_safe(int argc,
             return -1;
         }
 
-        if(!boot_args_allowed(argv[1]))
+        /* have to join all args */
+        char newcmdline[sizeof(ctx->info->cmdline)];
+        memset(newcmdline, 0, sizeof(newcmdline));
+        size_t pos = 0;
+        for(int i = 1; i < argc; i++)
+        {
+            pos += (size_t)snprintf(newcmdline + pos, sizeof(newcmdline) - pos, pos == 0 ? "%s" : " %s", argv[i]);
+            if(pos == sizeof(newcmdline))
+            {
+                printf("[%T] boot arguments too long\n");
+                return -1;
+            }
+        }
+
+        if(!boot_args_allowed(newcmdline))
         {
             printf("[%T] unauthorized boot arguments rejected\n");
             return -1;
         }
 
-        size_t args_len = strlen(argv[1]);
-        if(args_len >= sizeof(ctx->info->cmdline))
-        {
-            printf("[%T] boot arguments too long\n");
-            return -1;
-        }
-
         memset(ctx->info->cmdline, 0, sizeof(ctx->info->cmdline));
-        memcpy(ctx->info->cmdline, argv[1], args_len);
+        memcpy(ctx->info->cmdline, newcmdline, sizeof(ctx->info->cmdline));
 
         verbosef("[%T] boot-args: '%s'\n", ctx->info->cmdline);
 
