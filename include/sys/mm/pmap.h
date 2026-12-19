@@ -50,14 +50,12 @@ extern mk_return_t pmap_physical_protect(vm_address_t physical_address, vm_prot_
 extern mk_return_t pmap_extract(pmap_t pmap, vm_address_t address, vm_address_t *physical_address);
 
 extern boolean_t pmap_is_modified(vm_address_t address);
+extern void pmap_clear_modify(vm_address_t address);
+extern bool pmap_is_referenced(vm_address_t address);
+extern void pmap_clear_reference(vm_address_t address);
 
 extern mk_return_t pmap_activate(pmap_t pmap);
 
 extern mk_return_t pmap_bootstrap(void);
-
-/* to be added */
-void pmap_clear_modify(vm_address_t address);
-bool pmap_is_referenced(vm_address_t address);
-void pmap_clear_reference(vm_address_t address);
 
 #endif /* __SYS_PMAP_H */

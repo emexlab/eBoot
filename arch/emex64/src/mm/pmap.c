@@ -598,6 +598,69 @@ mk_return_t pmap_activate(pmap_t pmap)
     return MK_SUCCESS;
 }
 
+static bool pv_test(vm_address_t physical_address,
+                    uint64_t bit)
+{
+    int64_t idx = pv_page(physical_address);
+    if(idx < 0)
+    {
+        return false;
+    }
+    if((pv_usage[idx] & bit) != 0)
+    {
+        return true;
+    }
+    for(struct pv_entry *pv = pv_heads[idx]; pv != NULL; pv = pv->next)
+    {
+        vm_address_t pte_address = pmap_walk(pv->pmap, pv->virtual_address, false);
+        if(pte_address == VM_ADDRESS_MIN && (*((uint64_t*)pte_address) & bit) != 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void pv_clear(vm_address_t physical_address,
+                     uint64_t bit)
+{
+    int64_t idx = pv_page(physical_address);
+    if(idx < 0)
+    {
+        return;
+    }
+    pv_usage[idx] &= (uint8_t)~bit;
+    for(struct pv_entry *pv = pv_heads[idx]; pv != NULL; pv = pv->next)
+    {
+        vm_address_t pte_address = pmap_walk(pv->pmap, pv->virtual_address, false);
+        if(pte_address == VM_ADDRESS_MIN && (*((uint64_t*)pte_address) & bit) != 0)
+        {
+            *((uint64_t*)pte_address) &= ~bit;
+            pmap_tlb_flush(pv->pmap, pv->virtual_address);
+        }
+    }
+}
+
+boolean_t pmap_is_modified(vm_address_t physical_address)
+{
+    return pv_test(physical_address, EMEX64_MMU_PT_DIRTY);
+}
+
+void pmap_clear_modify(vm_address_t physical_address)
+{
+    pv_clear(physical_address, EMEX64_MMU_PT_DIRTY);
+}
+
+boolean_t pmap_is_referenced(vm_address_t physical_address)
+{
+    return pv_test(physical_address, EMEX64_MMU_PT_ACCESSED);
+}
+
+void pmap_clear_reference(vm_address_t physical_address)
+{
+    pv_clear(physical_address, EMEX64_MMU_PT_ACCESSED);
+}
+
 mk_return_t pmap_bootstrap(void)
 {
     vm_address_t phys_end = EMEX64_PAGE_ROUND_DOWN(mmio_read64(EMEX64_MC_REG_SIZE));

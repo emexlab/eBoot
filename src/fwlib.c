@@ -64,6 +64,13 @@ void fw_jump(uint64_t entry,
     register uint64_t r1 __asm__("r1") = (uint64_t)eboot_header;
 
     /*
+     * since each stage could be a fricking
+     * micro kernel we need to neutralize
+     * authority.
+     */
+    __asm__ __volatile__("cmov 0x4, 0x0" : : : "memory");
+
+    /*
      * for safety reasons this has to stay assembly
      * since this is handoff into a other img4
      * payload basically, which is a separate file
