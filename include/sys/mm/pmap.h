@@ -46,13 +46,13 @@ extern mk_return_t pmap_deallocate(pmap_t pmap);
 extern mk_return_t pmap_enter(pmap_t pmap, vm_address_t vaddr, vm_address_t paddr, vm_prot_t prot, pm_flags_t flags);
 extern mk_return_t pmap_remove(pmap_t pmap, vm_address_t address, vm_size_t size);
 extern mk_return_t pmap_protect(pmap_t pmap, vm_address_t address, vm_size_t size, vm_prot_t prot);
+extern mk_return_t pmap_extract(pmap_t pmap, vm_address_t address, vm_address_t *physical_address);
 
 extern mk_return_t pmap_activate(pmap_t pmap);
 
 extern mk_return_t pmap_bootstrap(void);
 
 /* to be added */
-extern mk_return_t pmap_extract(pmap_t pmap, vm_address_t address, vm_address_t *physical_address);
 boolean_t pmap_is_modified(vm_address_t address);
 void pmap_clear_modify(vm_address_t address);
 bool pmap_is_referenced(vm_address_t address);

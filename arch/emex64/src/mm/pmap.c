@@ -471,6 +471,31 @@ mk_return_t pmap_protect(pmap_t pmap,
     return MK_SUCCESS;
 }
 
+mk_return_t pmap_extract(pmap_t pmap,
+                         vm_address_t address,
+                         vm_address_t *physical_address)
+{
+    if(pmap == NULL || pmap->root_table == VM_ADDRESS_MIN || physical_address == NULL || address >= EMEX64_VA_MAX)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    vm_address_t pte_address = pmap_walk(pmap, address, false);
+    if(pte_address == VM_ADDRESS_MIN || (*((uint64_t*)pte_address) & EMEX64_MMU_PT_PRESENT) == 0)
+    {
+        return false;
+    }
+
+    vm_address_t phys_base = pmap_decode_pfn(*((uint64_t*)pte_address));
+    if((*((uint64_t*)pte_address) & EMEX64_MMU_PT_MMIO) != 0)
+    {
+        phys_base += EMEX64_MMIO_BASE;
+    }
+
+    *physical_address = phys_base + (address & EMEX64_PAGE_MASK);
+    return true;
+}
+
 mk_return_t pmap_activate(pmap_t pmap)
 {
     cr_write(EMEX64_CR_CRPTB, (((uint64_t)pmap->asid) << EMEX64_MMU_ASID_SHIFT) | pmap_encode_pfn((uint64_t)pmap->root_table) | EMEX64_MMU_PT_PRESENT);
