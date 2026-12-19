@@ -140,7 +140,12 @@ mk_return_t kobject_retain(kobject_t *ko)
 
 void kobject_invalidate(kobject_t *ko)
 {
-    (void)ko;
+    /*
+     * TODO: we need events...
+     *
+     * kobject_event_trigger(ko, kObjEventInvalidate, 0);
+     */
+    cpu_atomic_store_rel_u32(&(ko->state), kObjStateInvalid);
 }
 
 void kobject_release(kobject_t *ko)
