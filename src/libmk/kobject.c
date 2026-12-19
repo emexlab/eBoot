@@ -151,7 +151,7 @@ void kobject_invalidate(kobject_t *ko)
 void kobject_release(kobject_t *ko)
 {
     /* releasing and trying to get the old reference count */
-    uint32_t old = cpu_atomic_fetch_sub_acq_u32(&ko->refcount, 1);
+    uint32_t old = cpu_atomic_fetch_sub_acq_rel_u32(&ko->refcount, 1);
     if(old == 1)
     {
         /*
