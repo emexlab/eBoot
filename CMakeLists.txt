@@ -6,7 +6,7 @@ set(EMEX64_TOOLCHAIN "${CMAKE_CURRENT_SOURCE_DIR}/../EmexToolchain" CACHE PATH "
 
 # Cross toolchain setup
 set(EBOOT_ARCH "emex64" CACHE STRING "Target architecture (emex64, ...)")
-set(ARCH_CMAKE "${CMAKE_CURRENT_SOURCE_DIR}/cmake/arch/${EBOOT_ARCH}.cmake")
+set(ARCH_CMAKE "${CMAKE_CURRENT_SOURCE_DIR}/arch/${EBOOT_ARCH}/${EBOOT_ARCH}.cmake")
 
 if(NOT EBOOT_TOOLS_ONLY)
     if(NOT EXISTS "${ARCH_CMAKE}")

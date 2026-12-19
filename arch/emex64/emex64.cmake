@@ -1,5 +1,5 @@
 # cmake/arch/emex64.cmake
-set(EMEX64_TOOLCHAIN "${CMAKE_CURRENT_SOURCE_DIR}/../EmexToolchain" CACHE PATH "Path to EmexToolchain root")
+set(EMEX64_TOOLCHAIN "${CMAKE_CURRENT_LIST_DIR}/../EmexToolchain" CACHE PATH "Path to EmexToolchain root")
 set(EMEX64_LLVM      "${EMEX64_TOOLCHAIN}/llvm/install/bin")
 
 set(ARCH_SYSTEM_PROCESSOR "emex64")
@@ -46,21 +46,21 @@ set(ARCH_LIBIMG4PQ_CFLAGS
     -fpie
 )
 
-set(ARCH_SECUREROM_LD "${CMAKE_CURRENT_SOURCE_DIR}/src/arch/emex64/ld/securerom.ld")
-set(ARCH_EBOOT_LD     "${CMAKE_CURRENT_SOURCE_DIR}/src/arch/emex64/ld/eboot.ld")
+set(ARCH_SECUREROM_LD "${CMAKE_CURRENT_LIST_DIR}/ld/securerom.ld")
+set(ARCH_EBOOT_LD     "${CMAKE_CURRENT_LIST_DIR}/ld/eboot.ld")
 
-set(ARCH_BOOT_ASM "src/arch/emex64/boot.S")
+set(ARCH_BOOT_ASM     "${CMAKE_CURRENT_LIST_DIR}/src/boot.S")
 
 set(ARCH_SECUREROM_SOURCES
     "${ARCH_BOOT_ASM}"
-    src/arch/emex64/rand.c
+    "${CMAKE_CURRENT_LIST_DIR}/src/rand.c"
 )
 
 set(ARCH_BOOT_SOURCES
     "${ARCH_BOOT_ASM}"
-    src/arch/emex64/reboot.c
-    src/arch/emex64/rand.c
-    src/arch/emex64/mm/pm.c
-    src/arch/emex64/mm/pmap.c
-    src/arch/emex64/vm/vm.c
+    "${CMAKE_CURRENT_LIST_DIR}/src/rand.c"
+    "${CMAKE_CURRENT_LIST_DIR}/src/reboot.c"
+    "${CMAKE_CURRENT_LIST_DIR}/src/mm/pm.c"
+    "${CMAKE_CURRENT_LIST_DIR}/src/mm/pmap.c"
+    "${CMAKE_CURRENT_LIST_DIR}/src/vm/vm.c"
 )
