@@ -29,11 +29,11 @@
 #include <sys/vm/vm_size.h>
 #include <sys/libmk/mk_return.h>
 
-mk_return_t kobject_alloc(kobject_t **ko, kobject_main_event_handler_t handler);
+extern mk_return_t kobject_alloc(kobject_t **ko, kobject_main_event_handler_t handler);
 
-mk_return_t kobject_copy(kobject_t **ko_copy, kobject_t *ko);
-mk_return_t *kobject_snapshot(kobject_snapshot_t **kos, kobject_t *ko, ObjSnapFlavour flavour);
-vm_size_t kobject_size(kobject_main_event_handler_t handler);
-bool kobject_snapshot_into_mem(void *mem, kobject_t *ko, ObjSnapFlavour flavour);
+extern mk_return_t kobject_copy(kobject_t **ko_copy, kobject_t *ko);
+extern mk_return_t *kobject_snapshot(kobject_snapshot_t **kos, kobject_t *ko, ObjSnapFlavour flavour);
+extern vm_size_t kobject_size(kobject_main_event_handler_t handler);
+extern bool kobject_snapshot_into_mem(void *mem, kobject_t *ko, ObjSnapFlavour flavour);
 
 #endif /* __SYS_OBJ_ALLOC_H */
