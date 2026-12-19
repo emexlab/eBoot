@@ -33,7 +33,6 @@
 typedef uint32_t pm_flags_t;
 
 /* flags */
-#define PM_FLAG_MMIO    (pm_flags_t)0x1U
-#define PM_FLAG_WIRED   (pm_flags_t)0x2U
+#define PM_FLAG_WIRED   (pm_flags_t)0x1U
 
 #endif /* __SYS_PM_FLAGS_H */

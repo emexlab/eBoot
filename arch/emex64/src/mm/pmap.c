@@ -70,8 +70,10 @@ static inline vm_address_t pmap_decode_pfn(uint64_t entry)
 
 static inline uint64_t pmap_encode_flags(pmap_t pmap,
                                          vm_prot_t prot,
-                                         pm_flags_t flags)
+                                         pm_flags_t flags,
+                                         bool mmio)
 {
+    (void)flags;
     uint64_t pte_flags = EMEX64_MMU_PT_PRESENT;
 
     if((prot & VM_PROT_READ) != 0)
@@ -86,7 +88,7 @@ static inline uint64_t pmap_encode_flags(pmap_t pmap,
     {
         pte_flags |= EMEX64_MMU_PT_EXEC;
     }
-    if((flags & PM_FLAG_MMIO) != 0)
+    if(mmio)
     {
         pte_flags |= EMEX64_MMU_PT_MMIO;
     }
@@ -212,16 +214,15 @@ mk_return_t pmap_enter(pmap_t pmap,
     paddr = EMEX64_PAGE_ROUND_DOWN(paddr);
 
     /*
-     * when PM_FLAG_MMIO is passed it means
-     * that this page will be on the MMIO
-     * base addressed.
-     *
-     * For the future, we need to automatically
-     * do that.
+     * when address is within MMIO bounds
+     * we have to append the EMEX64_MMIO_BASE
+     * flag.
      */
-    if((flags & PM_FLAG_MMIO) != 0 && paddr >= EMEX64_MMIO_BASE)
+    bool requires_mmio = false;
+    if(paddr >= EMEX64_MMIO_BASE)
     {
         paddr -= EMEX64_MMIO_BASE;
+        requires_mmio = true;
     }
 
     /*
@@ -249,7 +250,7 @@ mk_return_t pmap_enter(pmap_t pmap,
     }
 
     /* now let's populate */
-    *((uint64_t*)pte) = pmap_encode_pfn(paddr) | pmap_encode_flags(pmap, prot, flags);
+    *((uint64_t*)pte) = pmap_encode_pfn(paddr) | pmap_encode_flags(pmap, prot, flags, requires_mmio);
 
     return MK_SUCCESS;
 }
