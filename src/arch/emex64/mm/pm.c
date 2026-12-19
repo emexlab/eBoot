@@ -116,7 +116,7 @@ mk_return_t pm_bootstrap(void)
 mk_return_t pm_alloc(vm_address_t *address,
                      vm_size_t size)
 {
-    if(size == 0)
+    if(size == VM_SIZE_MIN)
     {
         return MK_INVALID_ARGUMENT;
     }
@@ -194,4 +194,49 @@ mk_return_t pm_alloc(vm_address_t *address,
 
     /* out of memory =< */
     return MK_RESOURCE_SHORTAGE;
+}
+
+mk_return_t pm_free(vm_address_t address)
+{
+    if(address == VM_ADDRESS_MIN)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    /*
+     * checking weither the address is valid
+     * in the slightest.
+     */
+    if(address < pm_space_start || address >= pm_space_end || ((address - pm_space_start) % EMEX64_PAGE_SIZE) != 0)
+    {
+        return MK_INVALID_ADDRESS;
+    }
+
+    /* checking if physical page is allocated  */
+    uint64_t page_idx = (address - pm_space_start) / EMEX64_PAGE_SIZE;
+    if(pm_get_state(page_idx) != PAGE_HEAD)
+    {
+        return MK_INVALID_ADDRESS;
+    }
+
+    /* releasing page */
+    pm_set_state(page_idx, PAGE_FREE);
+
+    /*
+     * allocating physical pages which got allocated
+     * in the same allocation.
+     */
+    for(uint64_t i = page_idx + 1; i < total_alloc_pages; i++)
+    {
+        if(pm_get_state(i) == PAGE_CONT)
+        {
+            pm_set_state(i, PAGE_FREE);
+        }
+        else
+        {
+            break;
+        }
+    }
+
+    return MK_SUCCESS;
 }
