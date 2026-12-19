@@ -79,7 +79,7 @@ mk_return_t pm_bootstrap(void)
 {
     pm_seed = randseed();
 
-    verbosef("[%T:PM] computing offsets and sizes\n");
+    verbosef("[%T:PM:Bootstrap] computing offsets and sizes\n");
 
     /* calculating page management space bounds */
     pm_space_start = (vm_address_t)EMEX64_PAGE_ROUND_UP((uint64_t)__eboot_end);
@@ -89,8 +89,8 @@ mk_return_t pm_bootstrap(void)
     /* calculating page management region properties */
     uint64_t pmr_size = ((uint64_t)pm_space_end - (uint64_t)pm_space_start);
     uint64_t pmr_page_count = pmr_size / EMEX64_PAGE_SIZE;
-    verbosef("[%T:PM] page_managed_region:  0x%llx - 0x%llx\n",  pm_space_start, pm_space_end);
-    verbosef("[%T:PM] page_managed_region.page_count: %llu\n", pmr_page_count);
+    verbosef("[%T:PM:Bootstrap] page_managed_region:  0x%llx - 0x%llx\n",  pm_space_start, pm_space_end);
+    verbosef("[%T:PM:Bootstrap] page_managed_region.page_count: %llu\n", pmr_page_count);
 
     /* computing size needed for mark page */
     uint64_t pfmr_size = EMEX64_PAGE_ROUND_UP((pmr_page_count + 3) / 4);
@@ -105,16 +105,16 @@ mk_return_t pm_bootstrap(void)
     uint8_t *bitmap = (uint8_t *)pfmr_region_start;
     memset(bitmap, 0, pfmr_size);
 
-    verbosef("[%T:PM] page_frame_memory_region.size: %llu bytes\n", pfmr_region_end - pfmr_region_start);
-    verbosef("[%T:PM] page_frame_memory_region.page_count: %llu\n", pfmr_page_count);
-    verbosef("[%T:PM] page_frame_memory_region: 0x%llx - 0x%llx\n", pfmr_region_start, pfmr_region_end);
-    verbosef("[%T:PM] page_manager_allocation_region: 0x%llx - 0x%llx\n", pm_space_start, pm_space_end);
+    verbosef("[%T:PM:Bootstrap] page_frame_memory_region.size: %llu bytes\n", pfmr_region_end - pfmr_region_start);
+    verbosef("[%T:PM:Bootstrap] page_frame_memory_region.page_count: %llu\n", pfmr_page_count);
+    verbosef("[%T:PM:Bootstrap] page_frame_memory_region: 0x%llx - 0x%llx\n", pfmr_region_start, pfmr_region_end);
+    verbosef("[%T:PM:Bootstrap] page_manager_allocation_region: 0x%llx - 0x%llx\n", pm_space_start, pm_space_end);
 
     return MK_SUCCESS;
 }
 
-mk_return_t pm_alloc(vm_address_t *address,
-                     vm_size_t size)
+mk_return_t pm_allocate(vm_address_t *address,
+                        vm_size_t size)
 {
     if(size == VM_SIZE_MIN || address == NULL)
     {
@@ -196,7 +196,7 @@ mk_return_t pm_alloc(vm_address_t *address,
     return MK_RESOURCE_SHORTAGE;
 }
 
-mk_return_t pm_free(vm_address_t address)
+mk_return_t pm_deallocate(vm_address_t address)
 {
     if(address == VM_ADDRESS_MIN)
     {

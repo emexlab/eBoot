@@ -33,8 +33,8 @@
 mk_return_t pm_bootstrap(void);
 
 /* yk, to allocate and release */
-mk_return_t pm_alloc(vm_address_t *address, vm_size_t size);
-mk_return_t pm_free(vm_address_t address);
+mk_return_t pm_allocate(vm_address_t *address, vm_size_t size);
+mk_return_t pm_deallocate(vm_address_t address);
 mk_return_t pm_reserve_range(vm_address_t address, vm_size_t size);
 
 #endif /* __SYS_PM_H */
