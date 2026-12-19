@@ -10,6 +10,7 @@ set(ARCH_RT_LIB           "${EMEX64_TOOLCHAIN}/llvm/install/lib/emex64/libclang_
 
 set(ARCH_EXTRA_INCLUDES
     "${EMEX64_TOOLCHAIN}/EmexToolchain/include/public"
+    "${CMAKE_CURRENT_LIST_DIR}/include"
 )
 
 set(ARCH_BASE_CFLAGS

@@ -24,18 +24,9 @@
 #define __SYS_SPINLOCK_H
 
 #include <stdint.h>
-
-typedef struct {
-    uint32_t next;
-    uint32_t owner;
-} spinlock_t;
-
-void spin_init(spinlock_t *lock);
-bool spin_trylock(spinlock_t *lock);
-void spin_lock(spinlock_t *lock);
-void spin_unlock(spinlock_t *lock);
-bool spin_is_locked(const spinlock_t *lock);
-irq_state_t spin_lock_irqsave(spinlock_t *lock);
-void spin_unlock_irqrestore(spinlock_t *lock, irq_state_t state);
+#include <stdbool.h>
+#include <sys/atomic.h>
+#include <arch/cpu.h>
+#include <arch/irq.h>
 
 #endif /* __SYS_SPINLOCK_H */
