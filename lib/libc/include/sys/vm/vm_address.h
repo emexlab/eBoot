@@ -20,10 +20,16 @@
  * See LICENSE for the full license terms.
  */
 
-#include <sys/pg.h>
-#include <arch/emex64/mmio.h>
+#ifndef __SYS_VM_ADDRESS_H
+#define __SYS_VM_ADDRESS_H
 
-size_t vm_page_size(void)
-{
-    return (size_t)EMEX64_PAGE_SIZE;
-}
+#include <stdint.h>
+
+/* addresses are addresses xD */
+typedef uintptr_t vm_address_t;
+
+/* constants */
+#define VM_ADDRESS_MIN  ((vm_address_t)(0x0))
+#define VM_ADDRESS_MAX  ((vm_address_t)(UINT64_MAX))
+
+#endif /* __SYS_VM_ADDRESS_H */

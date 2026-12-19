@@ -20,22 +20,16 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef __SYS_PG_H
-#define __SYS_PG_H
+#ifndef __SYS_VM_PROT_H
+#define __SYS_VM_PROT_H
 
-#include <stddef.h>
 #include <stdint.h>
-#include <sys/cdefs.h>
-#include <sys/mk_return.h>
 
-/* types */
-typedef uintptr_t vm_address_t;
+/*
+ * the protection type indicates the
+ * capability a task has over a page
+ */
 typedef uint8_t vm_prot_t;
-
-/* structs */
-typedef struct {
-    vm_address_t ptb;
-} vm_map_t;
 
 /* permissions */
 #define VM_PROT_READ        ((vm_prot_t) 0x01)
@@ -47,11 +41,4 @@ typedef struct {
 #define VM_PROT_DEFAULT     (VM_PROT_READ | VM_PROT_WRITE)
 #define VM_PROT_ALL         (VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE)
 
-/* ways to get the page size */
-__libc_export size_t vm_page_size(void);
-
-/* managing the existence of a memory map */
-__libc_export mk_return_t vm_map_alloc(vm_map_t *map);
-__libc_export mk_return_t vm_map_dealloc(vm_map_t *map);
-
-#endif /* __SYS_PG_H */
+#endif /* __SYS_VM_PROT_H */
