@@ -24,6 +24,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
+#include <sys/rand.h>
 
 #define HEAP_ALIGN 16UL
 #define ALIGN_UP(x, a) (((x) + ((a) - 1UL)) & ~((a) - 1UL))
@@ -38,12 +39,7 @@ typedef struct heap_block {
 static heap_block_t *heap_head = NULL;
 static bool malloc_is_initialized_state = false;
 
-static inline uint64_t heap_random(void)
-{
-    uint64_t value;
-    __asm__ __volatile__("rdrnd %0" : "=r"(value));
-    return value;
-}
+static uint8_t heap_random_seed = 0;
 
 static uint64_t heap_random_below(uint64_t limit)
 {
@@ -57,7 +53,7 @@ static uint64_t heap_random_below(uint64_t limit)
 
     do
     {
-        value = heap_random();
+        value = rand64(heap_random_seed);
     } while(value < threshold);
 
     return value % limit;
@@ -105,6 +101,8 @@ void malloc_init(uintptr_t start,
         /* bruh */
         __builtin_trap();
     }
+
+    heap_random_seed = randseed();
 
     uintptr_t end = (uintptr_t)(start + size) & ~(HEAP_ALIGN - 1UL);
 
