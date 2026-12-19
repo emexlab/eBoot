@@ -88,7 +88,7 @@ static mk_return_t slab_map_span(vm_address_t base_address,
                 vm_address_t rollback_physical_address = 0;
                 if(pmap_extract(kernel_pmap, rollback_address, &rollback_physical_address) == MK_SUCCESS)
                 {
-                    pmap_remove(kernel_pmap, rollback_address, rollback_address + page_size);
+                    pmap_remove(kernel_pmap, rollback_address, page_size);
                     pm_deallocate(rollback_physical_address);
                 }
             }
@@ -97,6 +97,22 @@ static mk_return_t slab_map_span(vm_address_t base_address,
     }
 
     return true;
+}
+
+static void slab_unmap_span(vm_address_t base_address,
+                            vm_size_t page_count)
+{
+    vm_size_t page_size = vm_page_size();
+    for(vm_size_t i = 0; i < page_count; i++)
+    {
+        vm_address_t address = base_address + (i * page_size);
+        vm_address_t physical_address;
+        if(pmap_extract(kernel_pmap, address, &physical_address) == MK_SUCCESS)
+        {
+            pmap_remove(kernel_pmap, address, page_size);
+            pm_deallocate(physical_address);
+        }
+    }
 }
 
 mk_return_t slab_allocate(vm_address_t *address,
@@ -139,5 +155,6 @@ mk_return_t slab_bootstrap(void)
     (void)slab_head;
     (void)slab_align_up;
     (void)slab_map_span;
+    (void)slab_unmap_span;
     return MK_NOT_SUPPORTED;
 }
