@@ -39,24 +39,9 @@ SECTIONS
         KEEP(*(.note.gnu.build-id))
         HIDDEN(__build_id_end = .);
     }
-    .dynsym : ALIGN(8) {
-        HIDDEN(__dynsym_start = .);
-        *(.dynsym)
-        HIDDEN(__dynsym_end = .);
-    }
-    .dynstr : {
-        HIDDEN(__dynstr_start = .);
-        *(.dynstr)
-        HIDDEN(__dynstr_end = .);
-    }
     .data : ALIGN(16) {
         *(.data .data.*)
         *(.data.rel.ro .data.rel.ro.*)
-    }
-    .got : ALIGN(8) {
-        HIDDEN(__got_start = .);
-        *(.got .got.plt)
-        HIDDEN(__got_end = .);
     }
     .rela.dyn : ALIGN(8) {
         HIDDEN(__rela_dyn_start = .);
@@ -87,5 +72,7 @@ SECTIONS
         *(.note .note.*)
         *(.comment)
         *(.eh_frame .eh_frame_hdr)
+        *(.dynsym .dynstr)
+        *(.got)
     }
 }
