@@ -23,6 +23,7 @@
 #ifndef __SYS_PG_H
 #define __SYS_PG_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include <sys/cdefs.h>
 
