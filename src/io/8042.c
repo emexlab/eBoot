@@ -162,7 +162,6 @@ EBootMode wait_on_combo(uint64_t sec)
         {
             break;
         }
-        __asm__ volatile ("hlt");
     }
 
     mmio_write64(EMEX64_TIMER_REG_CTRL, EMEX64_TIMER_CTRL_ENABLE);
