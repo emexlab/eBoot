@@ -375,7 +375,7 @@ set(SECUREROM_SOURCES
     src/nonce.c
 
     # obj
-    src/obj/alloc.c
+    src/libmk/kobject.c
 
     ${ARCH_SECUREROM_SOURCES}
     "${IMG4_ROOT_HEADER}"

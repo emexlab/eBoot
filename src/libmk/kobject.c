@@ -22,7 +22,7 @@
 
 /* reference: https://github.com/emexlab/Nyxian/blob/main/Nyxian/LindChain/ProcEnvironment/Surface/libkern/obj/alloc.c */
 
-#include <sys/obj/alloc.h>
+#include <sys/libmk/kobject.h>
 #include <sys/mm/pm.h>
 
 static inline bool __kobject_init(kobject_main_event_handler_t handler,
