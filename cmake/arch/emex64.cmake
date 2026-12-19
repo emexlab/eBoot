@@ -46,8 +46,8 @@ set(ARCH_LIBIMG4PQ_CFLAGS
     -fpie
 )
 
-set(ARCH_SECUREROM_LD "${CMAKE_CURRENT_SOURCE_DIR}/ld/emex64/securerom.ld")
-set(ARCH_EBOOT_LD     "${CMAKE_CURRENT_SOURCE_DIR}/ld/emex64/eboot.ld")
+set(ARCH_SECUREROM_LD "${CMAKE_CURRENT_SOURCE_DIR}/src/arch/emex64/ld/securerom.ld")
+set(ARCH_EBOOT_LD     "${CMAKE_CURRENT_SOURCE_DIR}/src/arch/emex64/ld/eboot.ld")
 
 set(ARCH_BOOT_ASM "src/arch/emex64/boot.S")
 
