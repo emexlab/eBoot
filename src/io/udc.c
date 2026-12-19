@@ -254,30 +254,25 @@ static void format_serial_string(char *buf,
         const char *serial_number = syscfg_get_srnm();
         if(serial_number != NULL)
         {
-            /*
-             * the other low level primitives shall
-             * be outdated for snprintf anyways.
-             */
             size_t remaining = 121 - pos;
             snprintf(buf + pos, remaining, " SRNM:[%s]", serial_number);
         }
     }
 }
 
-static void format_nonce_string(char *buf)
+static void format_nonce_string(char *buf,
+                                size_t len)
 {
-    static const char hex[] = "0123456789ABCDEF";
+    /* reading nonce */
     uint8_t nonce[EMEX64_NVRAM_NONCE_BYTES];
-
     nvram_read_nonce(nonce);
 
-    memcpy(buf, "NONC:", 5);
+    size_t pos = 0;
+    pos += (size_t)snprintf(buf, len, "NONC:");
 
-    size_t pos = 5;
     for(int i = 0; i < EMEX64_NVRAM_NONCE_BYTES; i++)
     {
-        buf[pos++] = hex[nonce[i] >> 4];
-        buf[pos++] = hex[nonce[i] & 0xF];
+        pos += (size_t)snprintf(buf + pos, len - pos, "%2x", nonce[i]);
     }
 
     buf[pos] = '\0';
@@ -325,7 +320,7 @@ static void handle_get_descriptor(uint16_t wValue,
             else if(desc_idx == 1)
             {
                 char nonce[5 + EMEX64_NVRAM_NONCE_BYTES * 2 + 1];
-                format_nonce_string(nonce);
+                format_nonce_string(nonce, sizeof(nonce));
                 uint16_t len = build_utf16_string(str_desc, nonce);
                 ep0_send(str_desc, len, wLength);
             }
