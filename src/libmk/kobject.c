@@ -23,7 +23,9 @@
 /* reference: https://github.com/emexlab/Nyxian/blob/main/Nyxian/LindChain/ProcEnvironment/Surface/libkern/obj/alloc.c */
 
 #include <sys/libmk/kobject.h>
+#include <sys/libmk/kpanic.h>
 #include <sys/mm/pm.h>
+#include <sys/atomic.h>
 
 static inline bool __kobject_init(kobject_main_event_handler_t handler,
                                   ObjBaseType base_type,
@@ -98,4 +100,50 @@ mk_return_t kobject_alloc(kobject_t **ko,
     *ko = ko_new;
 
     return MK_SUCCESS;
+}
+
+/* reference: https://github.com/emexlab/Nyxian/blob/main/Nyxian/LindChain/ProcEnvironment/Surface/libkern/obj/reference.c */
+mk_return_t kobject_retain(kobject_t *ko)
+{
+    if(!ko->memory_is_owned)
+    {
+        kpanic("object with type %d was attempted to retain while unowned", ko->base_type);
+    }
+
+    /* performing retain if valid */
+    for(;;)
+    {
+        /* retaining object */
+        uint32_t current = cpu_atomic_load_rlx_u32(&ko->refcount);
+        do
+        {
+            if(current == 0 || current == UINT32_MAX || cpu_atomic_load_acq_u32(&ko->state) == kObjStateInvalid)
+            {
+                return MK_FAILURE;
+            }
+        } while(!cpu_atomic_cas_acq_u32(&ko->refcount, &current, current + 1));
+
+
+        /* performing another check */
+        if(cpu_atomic_load_acq_u32(&ko->state) == kObjStateInvalid)
+        {
+            /* rollback using release logic */
+            kobject_release(ko);
+            return MK_FAILURE;
+        }
+            
+        return MK_SUCCESS;
+    }
+
+    return MK_FAILURE;
+}
+
+void kobject_invalidate(kobject_t *ko)
+{
+    (void)ko;
+}
+
+void kobject_release(kobject_t *ko)
+{
+    (void)ko;
 }

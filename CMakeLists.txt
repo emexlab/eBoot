@@ -379,6 +379,7 @@ set(SECUREROM_SOURCES
 
     # libmk
     src/libmk/mk_return.c
+    src/libmk/kpanic.c
     src/libmk/kobject.c
 
     ${ARCH_SECUREROM_SOURCES}

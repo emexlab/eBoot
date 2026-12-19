@@ -52,7 +52,7 @@ typedef enum: uint32_t {
 } ObjEvent;
 
 /* enumeration of microkernel object states */
-typedef enum: uint8_t {
+typedef enum: uint32_t {
     kObjStateNormal = 0,                            /* object is in normal state */
     kObjStateInvalid                                /* object is invalidated and cannot be retained, only released, its used to mark a object as meaningless */
 } ObjState;
@@ -94,7 +94,7 @@ struct kobject {
      * it hits zero it will release
      * automatically.
      */
-    int refcount;
+    uint32_t refcount;
     
     /*
      * the object state value marks a
@@ -127,5 +127,10 @@ extern mk_return_t kobject_copy(kobject_t **ko_copy, kobject_t *ko);
 extern mk_return_t *kobject_snapshot(kobject_snapshot_t **kos, kobject_t *ko, ObjSnapFlavour flavour);
 extern vm_size_t kobject_size(kobject_main_event_handler_t handler);
 extern bool kobject_snapshot_into_mem(void *mem, kobject_t *ko, ObjSnapFlavour flavour);
+
+/* reference: https://github.com/emexlab/Nyxian/blob/main/Nyxian/LindChain/ProcEnvironment/Surface/libkern/obj/reference.h */
+mk_return_t kobject_retain(kobject_t *ko);
+void kobject_invalidate(kobject_t *ko);
+void kobject_release(kobject_t *ko);
 
 #endif /* __SYS_OBJ_KOBJECT_H */
