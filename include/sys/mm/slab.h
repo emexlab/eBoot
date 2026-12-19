@@ -27,10 +27,10 @@
 #include <sys/vm/vm_size.h>
 #include <sys/libmk/mk_return.h>
 
-mk_return_t slab_allocate(vm_address_t *address, vm_size_t size);
-mk_return_t slab_callocate(vm_address_t *address, vm_size_t count, vm_size_t size);
-mk_return_t slab_reallocate(vm_address_t *address, vm_address_t old_address, vm_size_t new_size);
-mk_return_t slab_deallocate(vm_address_t address);
+extern mk_return_t slab_allocate(vm_address_t *address, vm_size_t size);
+extern mk_return_t slab_callocate(vm_address_t *address, vm_size_t count, vm_size_t size);
+extern mk_return_t slab_reallocate(vm_address_t *address, vm_address_t old_address, vm_size_t new_size);
+extern mk_return_t slab_deallocate(vm_address_t address);
 
 extern mk_return_t slab_bootstrap(void);
 

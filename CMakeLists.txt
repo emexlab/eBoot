@@ -374,6 +374,9 @@ set(SECUREROM_SOURCES
     src/syscfg.c
     src/nonce.c
 
+    # memory manager
+    src/mm/slab.c
+
     # obj
     src/libmk/kobject.c
 
