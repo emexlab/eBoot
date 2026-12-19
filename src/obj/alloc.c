@@ -1,0 +1,101 @@
+/*
+ * SPDX-License-Identifier: LicenseRef-EPSL-1.2
+ *
+ * Copyright (C) 2026 emexlab
+ *
+ * This file is part of eBoot.
+ *
+ * Licensed under the emexLabs Public Source License, version 1.2
+ * (EPSL 1.2).
+ *
+ * Private use and modification are permitted under the license.
+ * Redistribution of source or binaries, modified or unmodified,
+ * requires prior written permission from emexLabs.
+ *
+ * External deployment is subject to the source-availability
+ * requirements and other conditions of the license.
+ *
+ * Provided "AS IS", without warranty, to the extent permitted by law.
+ *
+ * See LICENSE for the full license terms.
+ */
+
+/* reference: https://github.com/emexlab/Nyxian/blob/main/Nyxian/LindChain/ProcEnvironment/Surface/libkern/obj/alloc.c */
+
+#include <sys/obj/alloc.h>
+#include <sys/mm/pm.h>
+
+static inline bool __kobject_init(kobject_main_event_handler_t handler,
+                                  ObjBaseType base_type,
+                                  kobject_t *ko)
+{
+    /* setting up kobject for usage */
+    ko->refcount = 1;                           /* starting as retained for the caller, cuz the caller gets one reference */
+    ko->base_type = base_type;
+    ko->state = kObjStateNormal;
+    ko->main_handler = handler;
+
+    /* only normal objects get those locks */
+    if(base_type != kObjSnapshotType)
+    {
+        /* safely initializing both locks */
+        spinlock_init(&ko->lock);
+        spinlock_init(&ko->event_lock);
+    }
+
+    return true;
+}
+
+static inline kobject_t *__kobject_alloc(kobject_main_event_handler_t handler,
+                                         ObjBaseType base_type)
+{
+    /* get object size first */
+    size_t size = (size_t)handler(NULL, kObjEventInit, 0);
+
+    /* allocating brand new kernel object */
+    vm_address_t ko_address;
+    mk_return_t mkr = pm_allocate(&ko_address, (vm_size_t)size);
+    if(mkr != MK_SUCCESS)
+    {
+        return NULL;
+    }
+
+    kobject_t *ko = (kobject_t*)ko_address;
+    if(!__kobject_init(handler, base_type, ko))
+    {
+        pm_deallocate(ko_address);
+        return NULL;
+    }
+
+    /* allocated by my runtime ^^ */
+    ko->memory_is_owned = true;
+
+    return ko;
+}
+
+mk_return_t kobject_alloc(kobject_t **ko,
+                          kobject_main_event_handler_t handler)
+{
+    if(handler == NULL || ko == NULL)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    kobject_t *ko_new = __kobject_alloc(handler, kObjObjectType);
+    if(ko_new == NULL)
+    {
+        return MK_FAILURE;
+    }
+
+    /* checking init handler and executing if nonnull */
+    if(ko_new->main_handler(&ko_new, kObjEventInit, 0) != 0)
+    {
+        pm_deallocate((vm_address_t)ko_new);
+        return MK_FAILURE;
+    }
+
+    /* exporting da object */
+    *ko = ko_new;
+
+    return MK_SUCCESS;
+}

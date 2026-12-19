@@ -34,7 +34,7 @@ mk_return_t vm_map_alloc(vm_map_t *map)
     return MK_NOT_SUPPORTED;
 }
 
-mk_return_t vm_map_dealloc(vm_map_t *map)
+mk_return_t vm_map_dealloc(vm_map_t map)
 {
     (void)map;
     return MK_NOT_SUPPORTED;

@@ -27,13 +27,19 @@
 #include <sys/vm/vm_size.h>
 #include <sys/vm/vm_prot.h>
 #include <sys/vm/vm_map.h>
+#include <sys/vm/vm_flags.h>
 #include <sys/libmk/mk_return.h>
+
+extern vm_map_t kernel_vmmap;
 
 /* returns the size of a page */
 extern vm_size_t vm_page_size(void);
 
 /* create and manage page tables */
 extern mk_return_t vm_map_alloc(vm_map_t *map);
-extern mk_return_t vm_map_dealloc(vm_map_t *map);
+extern mk_return_t vm_map_dealloc(vm_map_t map);
+
+/* top level VM allocation API */
+extern mk_return_t vm_allocate(vm_map_t map, vm_address_t *address, vm_size_t size, vm_flags_t flags);
 
 #endif /* __SYS_VM_H */

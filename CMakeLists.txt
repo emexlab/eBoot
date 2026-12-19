@@ -373,6 +373,10 @@ set(SECUREROM_SOURCES
     src/loader/img4.c
     src/syscfg.c
     src/nonce.c
+
+    # obj
+    src/obj/alloc.c
+
     ${ARCH_SECUREROM_SOURCES}
     "${IMG4_ROOT_HEADER}"
 )

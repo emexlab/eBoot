@@ -27,6 +27,6 @@
 
 typedef struct {
     vm_address_t ptb;
-} vm_map_t;
+} *vm_map_t;
 
 #endif /* __SYS_VM_MAP_H */
