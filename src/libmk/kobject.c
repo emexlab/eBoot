@@ -150,5 +150,43 @@ void kobject_invalidate(kobject_t *ko)
 
 void kobject_release(kobject_t *ko)
 {
-    (void)ko;
+    /* releasing and trying to get the old reference count */
+    uint32_t old = cpu_atomic_fetch_sub_acq_u32(&ko->refcount, 1);
+    if(old == 1)
+    {
+        /*
+         * TODO: we need events...
+         *
+         * kobject_event_trigger(ko, kObjEventDeinit, 0);
+         */
+
+        /* some object's need special handling */
+        switch(ko->base_type)
+        {
+            case kObjObjectType:
+                break;
+            case kObjSnapshotType:
+                if(ko->orig != NULL)
+                {
+                    kobject_release(ko->orig);
+                }
+                break;
+            default:
+                kpanic("unknown object %d type got deinitilized", ko->base_type);
+                break;
+        }
+
+        if(ko->memory_is_owned)
+        {
+            pm_deallocate((vm_address_t)ko);
+        }
+    }
+    else if(old <= 0)
+    {
+        /*
+         * happens on reference underflow, by design a
+         * panic cuz this never happens legitimately
+         */
+        kpanic("reference underflow on kobject @ %p with main event handler @ %p", ko, ko->main_handler);
+    }
 }
