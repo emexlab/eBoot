@@ -304,7 +304,7 @@ static void __gui_palette_set(int entry,
      * rgb ^= 0xFFFFFF;
      */
     rgb ^= 0x000000;
-    *(volatile uint64_t *)(gui.gpu + GPU_PALETTE + (uint64_t)entry * 8) = rgb;
+    mmio_write64(gui.gpu + GPU_PALETTE + (uint64_t)entry * 8, rgb);
 }
 
 const char *gui_draw_logo(const uint8_t *data,
