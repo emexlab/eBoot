@@ -32,8 +32,8 @@ typedef mk_return_t (*mk_bootstrap_fn_t)(void);
 static mk_bootstrap_fn_t strap[] = {
     /* physical memory primitives */
     pm_bootstrap,
-    pmap_bootstrap,
     slab_bootstrap,
+    pmap_bootstrap,
 };
 
 typedef struct {

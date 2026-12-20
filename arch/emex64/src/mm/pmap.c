@@ -40,8 +40,7 @@
  * yk, this is the kernel physical
  * map.
  */
-static struct pmap kernel_pmap_store;
-pmap_t kernel_pmap = &kernel_pmap_store;
+pmap_t kernel_pmap = NULL;
 
 static const uint8_t pmap_level_shifts[EMEX64_PT_LEVELS] = { 43, 33, 23, 13 };
 
@@ -253,37 +252,6 @@ static vm_address_t pmap_walk(pmap_t pmap,
     return (vm_address_t)&table[leaf_idx];
 }
 
-mk_return_t pmap_allocate(pmap_t *pmap,
-                          uint16_t asid)
-{
-    if(pmap == NULL)
-    {
-        return MK_INVALID_ARGUMENT;
-    }
-
-    /* need new physical map lol */
-    vm_address_t pmap_address;
-    mk_return_t mr = pm_allocate(&pmap_address, (vm_size_t)sizeof(struct pmap));
-    if(mr != MK_SUCCESS)
-    {
-        return MK_FAILURE;
-    }
-    pmap_t new_pmap = (pmap_t)pmap_address;
-
-    /* next the page table */
-    new_pmap->root_table = pmap_allocate_table();
-    if(new_pmap->root_table != VM_ADDRESS_MIN)
-    {
-        return MK_FAILURE;
-    }
-    new_pmap->asid = asid;
-
-    /* and exporting */
-    *pmap = new_pmap;
-
-    return MK_SUCCESS;
-}
-
 static mk_return_t pmap_free_level(pmap_t pmap,
                                    uint64_t *table,
                                    int level,
@@ -323,29 +291,86 @@ static mk_return_t pmap_free_level(pmap_t pmap,
     return MK_SUCCESS;
 }
 
-mk_return_t pmap_deallocate(pmap_t pmap)
+static mk_return_t mk_pmap_main_handler(kobject_t **karr,
+                                        ObjEvent event,
+                                        uint64_t value)
 {
-    /*
-     * if you ever call it on the kernel
-     * pmap you must be suicidal OWO.
-     */
-    if(pmap == NULL || pmap == kernel_pmap)
+    (void)value;
+
+    /* handle size request */
+    if(karr == NULL)
+    {
+        return (mk_return_t)sizeof(struct pmap);
+    }
+
+    /* get our dumb kobj =3 */
+    pmap_t pmap = (pmap_t)karr[0];
+
+    switch(event)
+    {
+        case kObjEventInit:
+            verbosef("[%T:MKPMAP:Init] initializing pmap @ %p\n", pmap);
+
+            pmap->root_table = pmap_allocate_table();   /* need a new physical map lol */
+            if(pmap->root_table == VM_ADDRESS_MIN)
+            {
+                verbosef("[%T:MKPMAP:Init] failed to allocate root page table for pmap @ %p\n", pmap);
+                return MK_FAILURE;
+            }
+            verbosef("[%T:MKPMAP:Init] allocated root page table @ 0x%llx for pmap @ %p\n", pmap->root_table, pmap);
+
+            return MK_SUCCESS;
+        case kObjEventCopy:
+        case kObjEventSnapshot:
+            return MK_NOT_SUPPORTED;
+        case kObjEventDeinit:
+        {
+            verbosef("[%T:MKPMAP:Deinit] deinitializing pmap @ %p\n", pmap);
+
+            /*
+             * if you ever call it on the kernel
+             * pmap you must be suicidal OWO.
+             */
+            if(pmap == NULL || pmap == kernel_pmap)
+            {
+                return MK_INVALID_ARGUMENT;
+            }
+
+            mk_return_t mkr = pmap_free_level(pmap, (uint64_t*)pmap->root_table, 0, 0);
+            if(mkr != MK_SUCCESS)
+            {
+                return MK_FAILURE;
+            }
+
+            [[fallthrough]];
+        }
+        case kObjEventInvalidate:
+        case kObjEventUnregister:
+        case kObjEventNone:
+        default:
+            return MK_SUCCESS;
+    }
+}
+
+mk_return_t pmap_allocate(pmap_t *pmap,
+                          uint16_t asid)
+{
+    if(pmap == NULL)
     {
         return MK_INVALID_ARGUMENT;
     }
 
-    mk_return_t mkr = pmap_free_level(pmap, (uint64_t*)pmap->root_table, 0, 0);
-    if(mkr != MK_SUCCESS)
+    /* allocate the kobject */
+    pmap_t new_pmap;
+    mk_return_t mr = kobject_alloc((kobject_t**)&new_pmap, mk_pmap_main_handler);
+    if(mr != MK_SUCCESS)
     {
         return MK_FAILURE;
     }
+    new_pmap->asid = asid;
 
-    /* bye bye pmap */
-    mkr = pm_deallocate((vm_address_t)pmap);
-    if(mkr != MK_SUCCESS)
-    {
-        return MK_FAILURE;
-    }
+    /* and exporting */
+    *pmap = new_pmap;
 
     return MK_SUCCESS;
 }
@@ -692,15 +717,14 @@ mk_return_t pmap_bootstrap(void)
     memset(pv_usage, 0, pv_pages);
 
     /* new physical map for the kernel */
-    kernel_pmap_store.root_table = pmap_allocate_table();
-    if(kernel_pmap_store.root_table == VM_ADDRESS_MIN)
+    mkr = pmap_allocate(&kernel_pmap, 0);
+    if(mkr != MK_SUCCESS)
     {
         /* whoops, no memory? */
-        printf("[%T:PMAP:Bootstrap] failed to allocate root page table for the kernel\n");
+        printf("[%T:PMAP:Bootstrap] failed to allocate pmap for kernel: %s\n", mk_error_string(mkr));
         return MK_FAILURE;
     }
-    kernel_pmap_store.asid = 0; /* it is the kernel, kernel owns ASID 0 */
-    verbosef("[%T:PMAP:Bootstrap] kernel_page_table: 0x%llx\n", kernel_pmap_store.root_table);
+    verbosef("[%T:PMAP:Bootstrap] kernel_page_table: 0x%llx\n", kernel_pmap->root_table);
 
     /* first the usual address space */
     for(vm_address_t address = 0; address < phys_end; address += EMEX64_PAGE_SIZE)
@@ -708,19 +732,19 @@ mk_return_t pmap_bootstrap(void)
         mkr = pmap_enter(kernel_pmap, address, address, VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE, PM_FLAG_WIRED);
         if(mkr != MK_SUCCESS)
         {
-            printf("[%T:PMAP:Bootstrap] failed to add physical address space page entry to kernel pmap: %d\n", mkr);
+            printf("[%T:PMAP:Bootstrap] failed to add physical address space page entry to kernel pmap: %s\n", mk_error_string(mkr));
             return MK_FAILURE;
         }
     }
-    verbosef("[%T:PMAP:Bootstrap] mapped physical pages into virtual address space\n", kernel_pmap_store.root_table);
+    verbosef("[%T:PMAP:Bootstrap] mapped physical pages into virtual address space\n");
 
     mkr = pmap_activate(kernel_pmap);
     if(mkr != MK_SUCCESS)
     {
-        printf("[%T:PMAP:Bootstrap] failed to activate kernel pmap: %d\n", mkr);
+        printf("[%T:PMAP:Bootstrap] failed to activate kernel pmap: %s\n", mk_error_string(mkr));
         return MK_FAILURE;
     }
-    verbosef("[%T:PMAP:Bootstrap] activated kernel page table\n", kernel_pmap_store.root_table);
+    verbosef("[%T:PMAP:Bootstrap] activated kernel page table\n");
 
     return MK_SUCCESS;
 }

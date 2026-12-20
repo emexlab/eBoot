@@ -29,10 +29,12 @@
 #include <sys/vm/vm_prot.h>
 #include <sys/mm/pm_flags.h>
 #include <sys/libmk/mk_return.h>
+#include <sys/libmk/kobject.h>
 #include <sys/libmk/boolean.h>
 
 /* the struct */
 typedef struct pmap {
+    kobject_t header;
     vm_address_t root_table;
     uint16_t asid;
 } *pmap_t;
@@ -41,7 +43,6 @@ typedef struct pmap {
 extern pmap_t kernel_pmap;
 
 extern mk_return_t pmap_allocate(pmap_t *pmap, uint16_t asid);
-extern mk_return_t pmap_deallocate(pmap_t pmap);
 
 extern mk_return_t pmap_enter(pmap_t pmap, vm_address_t address, vm_address_t physical_address, vm_prot_t protection, pm_flags_t flags);
 extern mk_return_t pmap_remove(pmap_t pmap, vm_address_t address, vm_size_t size);
