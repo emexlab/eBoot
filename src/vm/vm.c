@@ -25,7 +25,12 @@
 
 mk_return_t vm_map_allocate(vm_map_t *map)
 {
-    (void)map;
+    if(map == NULL)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    /* WIP */
     return MK_NOT_SUPPORTED;
 }
 
@@ -34,10 +39,18 @@ mk_return_t vm_allocate(vm_map_t map,
                         vm_size_t size,
                         vm_flags_t flags)
 {
-    (void)map;
-    (void)address;
-    (void)size;
-    (void)flags;
+    if(map == NULL || address == NULL || size == VM_SIZE_MIN)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    if(flags == 0)
+    {
+        /* by default we pick those */
+        flags = VM_FLAGS_ANYWHERE;
+    }
+
+    /* WIP */
     return MK_NOT_SUPPORTED;
 }
 
@@ -45,9 +58,14 @@ mk_return_t vm_deallocate(vm_map_t map,
                           vm_address_t address,
                           vm_size_t size)
 {
-    (void)map;
+    if(map == NULL || size == VM_SIZE_MIN)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
     (void)address;
-    (void)size;
+
+    /* WIP */
     return MK_NOT_SUPPORTED;
 }
 
@@ -57,11 +75,16 @@ mk_return_t vm_protect(vm_map_t map,
                        boolean_t set_maximum,
                        vm_prot_t new_protection)
 {
-    (void)map;
+    if(map == NULL || size == VM_SIZE_MIN)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
     (void)address;
-    (void)size;
     (void)set_maximum;
     (void)new_protection;
+
+    /* WIP */
     return MK_NOT_SUPPORTED;
 }
 

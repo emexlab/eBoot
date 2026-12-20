@@ -29,16 +29,17 @@
 #include <sys/mm/pmap.h>
 
 typedef struct vm_map_entry {
-    vm_offset_t start;              /* start of entry */
-    vm_offset_t end;                /* end of entry */
-    vm_prot_t prot;                 /* protection of entry */
+    vm_offset_t start_offset;       /* start of entry */
+    vm_offset_t end_offset;         /* end of entry */
+    vm_prot_t current_protection;   /* protection of entry */
+    vm_prot_t max_protection;       /* maximum protection of entry */
     struct vm_map_entry *next;      /* next entry in list */
 } *vm_map_entry_t;
 
 typedef struct vm_map {
     pmap_t pmap;                    /* hardware page tables */
-    vm_offset_t min_addr;           /* lowest valid virtual address */
-    vm_offset_t max_addr;           /* highest valid virtual address */
+    vm_offset_t minimum_address;    /* lowest valid virtual address */
+    vm_offset_t maximum_address;    /* highest valid virtual address */
     struct vm_map_entry *entries;   /* sorted list of entries */
 } *vm_map_t;
 
