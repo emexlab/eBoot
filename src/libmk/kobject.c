@@ -90,7 +90,7 @@ mk_return_t kobject_alloc(kobject_t **ko,
     }
 
     /* checking init handler and executing if nonnull */
-    if(ko_new->main_handler(&ko_new, kObjEventInit, 0) != 0)
+    if(ko_new->main_handler(&ko_new, kObjEventInit, 0) != MK_SUCCESS)
     {
         pm_deallocate((vm_address_t)ko_new);
         return MK_FAILURE;
@@ -131,6 +131,70 @@ mk_return_t kobject_copy(kobject_t **ko_copy,
     return MK_SUCCESS;
 }
 
+mk_return_t kobject_snapshot(kobject_snapshot_t **kos,
+                             kobject_t *ko,
+                             ObjSnapFlavour flavour)
+{
+    if(kos == NULL || ko == NULL || flavour > kObjSnapFlavourConsumeReference)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    mk_return_t mkr;
+
+    /*
+     * need a reference for the original
+     * backing object.
+     */
+    if(kobject_retain(ko) != MK_SUCCESS)
+    {
+        mkr = MK_NO_ACCESS;
+        goto out_release;
+    }
+
+    spinlock_lock(&ko->lock);
+
+    kobject_t *ko_snap = __kobject_alloc(ko->main_handler, kObjSnapshotType);
+    if(ko_snap == NULL)
+    {
+        mkr = MK_FAILURE;
+        goto out_unlock;
+    }
+
+    /* set orig pointer if applicable */
+    if(flavour == kObjSnapFlavourReferenced ||
+       flavour == kObjSnapFlavourConsumeReference)
+    {
+        ko_snap->orig = ko;
+    }
+
+    /* preparing stack array */
+    kobject_t *koarr[2] = { ko_snap, ko };
+    if(ko_snap->main_handler(koarr, kObjEventSnapshot, 0) != MK_SUCCESS)
+    {
+        pm_deallocate((vm_address_t)ko_snap);
+        mkr = MK_FAILURE;
+    }
+    else
+    {
+        *kos = ko_snap;
+        mkr = MK_SUCCESS;
+    }
+
+out_unlock:
+    spinlock_unlock(&ko->lock);
+out_release:
+
+    /* release object if applicable */
+    if(flavour == kObjSnapFlavourStatic ||
+       flavour == kObjSnapFlavourConsumeReference)
+    {
+        kobject_release(ko);
+    }
+
+    return mkr;
+}
+
 /* reference: https://github.com/emexlab/Nyxian/blob/main/Nyxian/LindChain/ProcEnvironment/Surface/libkern/obj/reference.c */
 mk_return_t kobject_retain(kobject_t *ko)
 {
@@ -151,7 +215,6 @@ mk_return_t kobject_retain(kobject_t *ko)
                 return MK_FAILURE;
             }
         } while(!cpu_atomic_cas_acq_u32(&ko->refcount, &current, current + 1));
-
 
         /* performing another check */
         if(cpu_atomic_load_acq_u32(&ko->state) == kObjStateInvalid)
