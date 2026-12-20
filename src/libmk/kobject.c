@@ -315,6 +315,8 @@ void kobject_release(kobject_t *ko)
          *
          * kobject_event_trigger(ko, kObjEventDeinit, 0);
          */
+        kobject_t *koarr[2] = { (kobject_t*)ko, NULL };
+        ko->main_handler(koarr, kObjEventDeinit, 0);
 
         /* some object's need special handling */
         switch(ko->base_type)
