@@ -29,7 +29,11 @@
 static uint32_t vm_asid_counter = 1;    /* 0 is reserved to the kernel */
 static inline uint16_t vm_asid_counter_gib(void)
 {
-    return (uint16_t)cpu_atomic_fetch_add_rlx_u32(&vm_asid_counter, 1);
+    uint16_t asid;
+    do {
+        asid = (uint16_t)cpu_atomic_fetch_add_rlx_u32(&vm_asid_counter, 1);
+    } while(asid == 0);
+    return asid;
 }
 
 static mk_return_t mk_vm_map_main_handler(kobject_t **karr,
