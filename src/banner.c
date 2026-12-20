@@ -26,10 +26,16 @@
 #include <build_version.h>
 #include <syscfg.h>
 
-#ifdef EBOOT_FIREBLOOM
-#define FIREBLOOM_BANNER_STR    ":: 🔥🌸\tMicrokernel %s for %s, Copyright 2026, emexLabs\n"
+#if EBOOT_MK_EXPERIMENTAL
+#define EBOOT_KERNEL_FLAVOUR_STR "Microkernel"
 #else
-#define FIREBLOOM_BANNER_STR    "::\tMicrokernel %s for %s, Copyright 2026, emexLabs\n"
+#define EBOOT_KERNEL_FLAVOUR_STR "SAS Kernel"
+#endif /* EBOOT_MK_EXPERIMENTAL */
+
+#ifdef EBOOT_FIREBLOOM
+#define FIREBLOOM_BANNER_STR    ":: 🔥🌸\t" EBOOT_KERNEL_FLAVOUR_STR " %s for %s, Copyright 2026, emexLabs\n"
+#else
+#define FIREBLOOM_BANNER_STR    "::\t" EBOOT_KERNEL_FLAVOUR_STR " %s for %s, Copyright 2026, emexLabs\n"
 #endif /* EBOOT_FIREBLOOM */
 
 #if __SecureROM__
