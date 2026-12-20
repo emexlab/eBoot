@@ -60,9 +60,7 @@
 #include <ota.h>
 #include <nonce.h>
 
-#include <sys/mm/pm.h>
-#include <sys/mm/pmap.h>
-#include <sys/vm/vm.h>
+#include <sys/libmk/bootstrap.h>
 
 /* entry points */
 const char *tlabel_table[kEBootStageCount] = {
@@ -73,47 +71,6 @@ const char *tlabel_table[kEBootStageCount] = {
 };
 
 #if !__SecureROM__
-
-typedef mk_return_t (*mk_bootstrap_fn_t)(void);
-
-static mk_bootstrap_fn_t strap[] = {
-    /* physical memory primitives */
-    pm_bootstrap,
-    pmap_bootstrap,
-};
-
-static mk_return_t mk_bootstrap(void)
-{
-    /* bootstrap items */
-    mk_return_t mkr;
-    for(int i = 0; i < (int)(sizeof(strap) / sizeof(mk_bootstrap_fn_t)); i++)
-    {
-        mkr = strap[i]();
-        if(mkr != MK_SUCCESS)
-        {
-            return MK_FAILURE;
-        }
-    }
-
-    vm_address_t kaddr;
-    mkr = pm_allocate(&kaddr, vm_page_size());
-    if(mkr != MK_SUCCESS)
-    {
-        return MK_FAILURE;
-    }
-
-    verbosef("[%T:Bootstrap] allocated 0x%llx\n", kaddr);
-
-    mkr = pm_allocate(&kaddr, vm_page_size());
-    if(mkr != MK_SUCCESS)
-    {
-        return MK_FAILURE;
-    }
-
-    verbosef("[%T:Bootstrap] allocated 0x%llx\n", kaddr);
-
-    return MK_SUCCESS;
-}
 
 static void __eboot_malloc_init(struct e64_boot_info *info)
 {

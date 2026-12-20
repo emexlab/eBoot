@@ -374,15 +374,6 @@ set(SECUREROM_SOURCES
     src/syscfg.c
     src/nonce.c
 
-    # memory manager
-    src/mm/slab.c
-
-    # libmk
-    src/libmk/mk_return.c
-    src/libmk/kpanic.c
-    src/libmk/kobject.c
-    src/libmk/bootstrap.c
-
     ${ARCH_SECUREROM_SOURCES}
     "${IMG4_ROOT_HEADER}"
 )
@@ -457,6 +448,16 @@ set(COMMON_BOOT_SOURCES
     src/recovery.c
     src/ota.c
     src/nonce.c
+
+    # memory manager
+    src/mm/slab.c
+
+    # libmk
+    src/libmk/mk_return.c
+    src/libmk/kpanic.c
+    src/libmk/kobject.c
+    src/libmk/bootstrap.c
+
     ${ARCH_BOOT_SOURCES}
     "${IMG4_ROOT_HEADER}"
 )
