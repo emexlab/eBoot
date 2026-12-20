@@ -60,7 +60,9 @@
 #include <ota.h>
 #include <nonce.h>
 
+#if EBOOT_MK_EXPERIMENTAL
 #include <sys/libmk/bootstrap.h>
+#endif /* EBOOT_MK_EXPERIMENTAL */
 
 /* entry points */
 const char *tlabel_table[kEBootStageCount] = {
@@ -147,8 +149,10 @@ void eboot_main(struct e64_boot_info *info,
 
     banner_output(eboot_info->stage);
 
+#if EBOOT_MK_EXPERIMENTAL
     mk_return_t mkr = mk_bootstrap();
     verbosef("[%T] mk_bootstrap: %d\n", mkr);
+#endif /* EBOOT_MK_EXPERIMENTAL */
 
     __eboot_malloc_init(info);
 

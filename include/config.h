@@ -31,4 +31,12 @@
 #define __eBootSource__ 0
 #endif /* __eBootSource__ */
 
+/*
+ * enables the experimental
+ * micro kernel feature.
+ */
+#ifndef EBOOT_MK_EXPERIMENTAL
+#define EBOOT_MK_EXPERIMENTAL 0
+#endif /* EBOOT_MK_EXPERIMENTAL */
+
 #endif /* EBOOT_CONFIG_H */
