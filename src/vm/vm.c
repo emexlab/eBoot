@@ -67,5 +67,18 @@ mk_return_t vm_protect(vm_map_t map,
 
 mk_return_t vm_bootstrap(void)
 {
+    /*
+     * we need the kernel pmap first
+     * to bootstrap kernel_vm_map.
+     */
+    if(kernel_pmap == NULL)
+    {
+        /*
+         * yeah, you tried to bootstrap vm
+         * before pmap.
+         */
+        return MK_POLICY;
+    }
+
     return MK_SUCCESS;
 }
