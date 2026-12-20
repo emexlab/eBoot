@@ -52,11 +52,11 @@ static inline kobject_t *__kobject_alloc(kobject_main_event_handler_t handler,
                                          ObjBaseType base_type)
 {
     /* get object size first */
-    size_t size = (size_t)handler(NULL, kObjEventInit, 0);
+    vm_size_t size = (vm_size_t)handler(NULL, kObjEventInit, 0);
 
     /* allocating brand new kernel object */
     vm_address_t ko_address;
-    mk_return_t mkr = pm_allocate(&ko_address, (vm_size_t)size);
+    mk_return_t mkr = pm_allocate(&ko_address, size);
     if(mkr != MK_SUCCESS)
     {
         return NULL;
@@ -193,6 +193,18 @@ out_release:
     }
 
     return mkr;
+}
+
+mk_return_t kobject_size(kobject_main_event_handler_t handler,
+                         vm_size_t *size)
+{
+    if(handler == NULL || size == NULL)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    *size = (vm_size_t)handler(NULL, kObjEventInit, 0);
+    return MK_SUCCESS;
 }
 
 /* reference: https://github.com/emexlab/Nyxian/blob/main/Nyxian/LindChain/ProcEnvironment/Surface/libkern/obj/reference.c */
