@@ -26,6 +26,7 @@
 #include <string.h>
 #include <kcboot.h>
 #include <io/udc.h>
+#include <debug.h>
 
 static void img4_handoff(struct eboot_info *einfo,
                          const struct img4_image *image,
@@ -75,9 +76,9 @@ void kernelcache_boot(const struct img4_image *kernel_img4,
         return;
     }
 
-    verbosef("[%T] kernel base: 0x%llx\n", (unsigned long long)kernel_elf.base);
-    verbosef("[%T] kernel entry: 0x%llx\n", (unsigned long long)kernel_elf.entry);
-    verbosef("[%T] kernel span: 0x%llx\n", (unsigned long long)kernel_elf.span);
+    debugf("[%T] kernel base: 0x%llx\n", (unsigned long long)kernel_elf.base);
+    debugf("[%T] kernel entry: 0x%llx\n", (unsigned long long)kernel_elf.entry);
+    debugf("[%T] kernel span: 0x%llx\n", (unsigned long long)kernel_elf.span);
 
     elf_symtab_add_image(symtab, &kernel_elf);
 
