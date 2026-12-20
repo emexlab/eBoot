@@ -381,6 +381,7 @@ set(SECUREROM_SOURCES
     src/libmk/mk_return.c
     src/libmk/kpanic.c
     src/libmk/kobject.c
+    src/libmk/bootstrap.c
 
     ${ARCH_SECUREROM_SOURCES}
     "${IMG4_ROOT_HEADER}"
