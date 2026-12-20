@@ -38,6 +38,12 @@
 #define FIREBLOOM_BANNER_STR    "::\t" EBOOT_KERNEL_FLAVOUR_STR " %s for %s, Copyright 2026, emexLabs\n"
 #endif /* EBOOT_FIREBLOOM */
 
+#if EBOOT_BUILD_STYLE_DEVELOPMENT
+#define EBOOT_BUILD_STYLE_STR   "DEVELOPMENT"
+#else
+#define EBOOT_BUILD_STYLE_STR   "RELEASE"
+#endif /* EBOOT_BUILD_STYLE_DEVELOPMENT */
+
 #if __SecureROM__
 #define BANNER_FMT \
     "SecureROM for emex64si, Copyright 2026, emexLabs\n" \
@@ -55,7 +61,7 @@
     "::\n" \
     "::\tUUID: %s\n" \
     "::\n" \
-    "::\tBUILD_STYLE: RELEASE\n" \
+    "::\tBUILD_STYLE: " EBOOT_BUILD_STYLE_STR "\n" \
     "::\n" \
     "=======================================\n"
 

@@ -37,3 +37,12 @@
 #ifndef EBOOT_MK_EXPERIMENTAL
 #define EBOOT_MK_EXPERIMENTAL 0
 #endif /* EBOOT_MK_EXPERIMENTAL */
+
+/*
+ * enables development only features
+ * like syscfg changes and development
+ * builds are more verbose.
+ */
+#ifndef EBOOT_BUILD_STYLE_DEVELOPMENT
+#define EBOOT_BUILD_STYLE_DEVELOPMENT 0
+#endif /* EBOOT_BUILD_STYLE_DEVELOPMENT */
