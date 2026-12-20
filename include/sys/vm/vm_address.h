@@ -30,6 +30,6 @@ typedef uintptr_t vm_address_t;
 
 /* constants */
 #define VM_ADDRESS_MIN  ((vm_address_t)(0x0))
-#define VM_ADDRESS_MAX  ((vm_address_t)(UINT64_MAX))
+#define VM_ADDRESS_MAX  ((vm_address_t)(UINTPTR_MAX))
 
 #endif /* __SYS_VM_ADDRESS_H */
