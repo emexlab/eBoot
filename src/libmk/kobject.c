@@ -22,6 +22,7 @@
 
 /* reference: https://github.com/emexlab/Nyxian/blob/main/Nyxian/LindChain/ProcEnvironment/Surface/libkern/obj/alloc.c */
 
+#include <string.h>
 #include <sys/libmk/kobject.h>
 #include <sys/libmk/kpanic.h>
 #include <sys/mm/pm.h>
@@ -195,16 +196,67 @@ out_release:
     return mkr;
 }
 
-mk_return_t kobject_size(kobject_main_event_handler_t handler,
+mk_return_t kobject_size(kobject_t *ko,
                          vm_size_t *size)
 {
-    if(handler == NULL || size == NULL)
+    if(ko == NULL || size == NULL)
     {
         return MK_INVALID_ARGUMENT;
     }
 
-    *size = (vm_size_t)handler(NULL, kObjEventInit, 0);
+    *size = (vm_size_t)ko->main_handler(NULL, kObjEventInit, 0);
     return MK_SUCCESS;
+}
+
+mk_return_t kobject_snapshot_to_address(vm_address_t address,
+                                        kobject_t *ko,
+                                        ObjSnapFlavour flavour)
+{
+    if(address == VM_ADDRESS_MIN || ko == NULL || flavour > kObjSnapFlavourConsumeReference)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    mk_return_t mkr;
+    if(kobject_retain(ko) != MK_SUCCESS)
+    {
+        mkr = MK_NO_ACCESS;
+        goto out_release;
+    }
+
+    spinlock_lock(&ko->lock);
+
+    /* zero out buffer (like calloc) */
+    memset((void*)address, 0, (vm_size_t)ko->main_handler(NULL, kObjEventInit, 0));
+    if(!__kobject_init(ko->main_handler, kObjSnapshotType, (kobject_t*)address))
+    {
+        /* didnt initialize :c */
+        mkr = MK_FAILURE;
+        goto out_unlock;
+    }
+
+    /* set orig pointer if applicable */
+    if(flavour == kObjSnapFlavourReferenced ||
+       flavour == kObjSnapFlavourConsumeReference)
+    {
+        ((kobject_t*)address)->orig = ko;
+    }
+
+    /* preparing stack array */
+    kobject_t *koarr[2] = { (kobject_t*)address, ko };
+    mkr = ((kobject_t*)address)->main_handler(koarr, kObjEventSnapshot, 0);
+
+out_unlock:
+    spinlock_unlock(&ko->lock);
+out_release:
+    /* release object if applicable */
+    if(flavour == kObjSnapFlavourStatic ||
+       flavour == kObjSnapFlavourConsumeReference)
+    {
+        kobject_release(ko);
+    }
+    
+    return mkr;
 }
 
 /* reference: https://github.com/emexlab/Nyxian/blob/main/Nyxian/LindChain/ProcEnvironment/Surface/libkern/obj/reference.c */
