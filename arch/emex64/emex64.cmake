@@ -61,7 +61,12 @@ set(ARCH_BOOT_SOURCES
     "${ARCH_BOOT_ASM}"
     "${CMAKE_CURRENT_LIST_DIR}/src/rand.c"
     "${CMAKE_CURRENT_LIST_DIR}/src/reboot.c"
-    "${CMAKE_CURRENT_LIST_DIR}/src/mm/pm.c"
-    "${CMAKE_CURRENT_LIST_DIR}/src/mm/pmap.c"
-    "${CMAKE_CURRENT_LIST_DIR}/src/vm/vm.c"
 )
+
+if(EBOOT_MK_EXPERIMENTAL)
+    list(APPEND ARCH_BOOT_SOURCES
+        "${CMAKE_CURRENT_LIST_DIR}/src/mm/pm.c"
+        "${CMAKE_CURRENT_LIST_DIR}/src/mm/pmap.c"
+        "${CMAKE_CURRENT_LIST_DIR}/src/vm/vm.c"
+    )
+endif()

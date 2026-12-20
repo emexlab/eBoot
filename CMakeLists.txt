@@ -450,21 +450,25 @@ set(COMMON_BOOT_SOURCES
     src/ota.c
     src/nonce.c
 
-    # memory manager
-    src/mm/slab.c
-
-    # virtual memory
-    src/vm/vm.c
-
-    # libmk
-    src/libmk/mk_return.c
-    src/libmk/kpanic.c
-    src/libmk/kobject.c
-    src/libmk/bootstrap.c
-
     ${ARCH_BOOT_SOURCES}
     "${IMG4_ROOT_HEADER}"
 )
+
+if(EBOOT_MK_EXPERIMENTAL)
+    list(APPEND COMMON_BOOT_SOURCES
+        # memory manager
+        src/mm/slab.c
+
+        # virtual memory
+        src/vm/vm.c
+
+        # libmk
+        src/libmk/mk_return.c
+        src/libmk/kpanic.c
+        src/libmk/kobject.c
+        src/libmk/bootstrap.c
+    )
+endif()
 
 # Unified eBoot (LLB, eBSS, eBoot, eBEC)
 add_executable(eboot.elf ${COMMON_BOOT_SOURCES})
