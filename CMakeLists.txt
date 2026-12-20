@@ -449,24 +449,23 @@ set(COMMON_BOOT_SOURCES
     src/recovery.c
     src/ota.c
     src/nonce.c
-
     ${ARCH_BOOT_SOURCES}
     "${IMG4_ROOT_HEADER}"
 )
 
 if(EBOOT_MK_EXPERIMENTAL)
     list(APPEND COMMON_BOOT_SOURCES
+        # main microkernel stuff
+        src/mk/mk_return.c
+        src/mk/kpanic.c
+        src/mk/kobject.c
+        src/mk/bootstrap.c
+
         # memory manager
-        src/mm/slab.c
+        src/mk/mm/slab.c
 
         # virtual memory
-        src/vm/vm.c
-
-        # libmk
-        src/libmk/mk_return.c
-        src/libmk/kpanic.c
-        src/libmk/kobject.c
-        src/libmk/bootstrap.c
+        src/mk/vm/vm.c
     )
 endif()
 

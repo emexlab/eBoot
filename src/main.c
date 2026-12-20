@@ -61,7 +61,7 @@
 #include <nonce.h>
 
 #if EBOOT_MK_EXPERIMENTAL
-#include <sys/libmk/bootstrap.h>
+#include <mk/bootstrap.h>
 #endif /* EBOOT_MK_EXPERIMENTAL */
 
 /* entry points */

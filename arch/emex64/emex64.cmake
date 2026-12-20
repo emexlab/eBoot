@@ -54,19 +54,19 @@ set(ARCH_BOOT_ASM     "${CMAKE_CURRENT_LIST_DIR}/src/boot.S")
 
 set(ARCH_SECUREROM_SOURCES
     "${ARCH_BOOT_ASM}"
-    "${CMAKE_CURRENT_LIST_DIR}/src/rand.c"
+    "${CMAKE_CURRENT_LIST_DIR}/src/libc/rand.c"
 )
 
 set(ARCH_BOOT_SOURCES
     "${ARCH_BOOT_ASM}"
-    "${CMAKE_CURRENT_LIST_DIR}/src/rand.c"
-    "${CMAKE_CURRENT_LIST_DIR}/src/reboot.c"
+    "${CMAKE_CURRENT_LIST_DIR}/src/libc/rand.c"
+    "${CMAKE_CURRENT_LIST_DIR}/src/libc/reboot.c"
 )
 
 if(EBOOT_MK_EXPERIMENTAL)
     list(APPEND ARCH_BOOT_SOURCES
-        "${CMAKE_CURRENT_LIST_DIR}/src/mm/pm.c"
-        "${CMAKE_CURRENT_LIST_DIR}/src/mm/pmap.c"
-        "${CMAKE_CURRENT_LIST_DIR}/src/vm/vm.c"
+        "${CMAKE_CURRENT_LIST_DIR}/src/mk/mm/pm.c"
+        "${CMAKE_CURRENT_LIST_DIR}/src/mk/mm/pmap.c"
+        "${CMAKE_CURRENT_LIST_DIR}/src/mk/vm/vm.c"
     )
 endif()
