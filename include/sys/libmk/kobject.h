@@ -71,7 +71,7 @@ typedef struct kobject kobject_snapshot_t;
 /* microkernel object event type */
 typedef struct kevent kobject_event_t;
 
-typedef int64_t (*kobject_main_event_handler_t)(kobject_t**, ObjEvent, uint64_t);
+typedef mk_return_t (*kobject_main_event_handler_t)(kobject_t**, ObjEvent, uint64_t);
 typedef bool (*kobject_event_handler_t)(ObjEvent, uint64_t, kobject_event_t*);
 
 struct kevent {
@@ -122,8 +122,8 @@ struct kobject {
 };
 
 extern mk_return_t kobject_alloc(kobject_t **ko, kobject_main_event_handler_t handler);
-
 extern mk_return_t kobject_copy(kobject_t **ko_copy, kobject_t *ko);
+
 extern mk_return_t *kobject_snapshot(kobject_snapshot_t **kos, kobject_t *ko, ObjSnapFlavour flavour);
 extern vm_size_t kobject_size(kobject_main_event_handler_t handler);
 extern bool kobject_snapshot_into_mem(void *mem, kobject_t *ko, ObjSnapFlavour flavour);

@@ -102,6 +102,35 @@ mk_return_t kobject_alloc(kobject_t **ko,
     return MK_SUCCESS;
 }
 
+mk_return_t kobject_copy(kobject_t **ko_copy,
+                         kobject_t *ko)
+{
+    if(ko_copy == NULL || ko == NULL)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    spinlock_lock(&ko->lock);
+
+    kobject_t *ko_new = __kobject_alloc(ko->main_handler, kObjObjectType);
+    if(ko_new == NULL)
+    {
+        spinlock_unlock(&ko->lock);
+        return MK_FAILURE;
+    }
+
+    /* checking init handler and executing if nonnull */
+    kobject_t *koarr[2] = { ko_new, ko };
+    if(ko_new->main_handler(koarr, kObjEventCopy, 0) != MK_SUCCESS)
+    {
+        pm_deallocate((vm_address_t)ko_new);
+        return MK_FAILURE;
+    }
+    *ko_copy = (kobject_t*)ko_new;
+
+    return MK_SUCCESS;
+}
+
 /* reference: https://github.com/emexlab/Nyxian/blob/main/Nyxian/LindChain/ProcEnvironment/Surface/libkern/obj/reference.c */
 mk_return_t kobject_retain(kobject_t *ko)
 {

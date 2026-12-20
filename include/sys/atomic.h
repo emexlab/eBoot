@@ -71,12 +71,16 @@
 #define cpu_atomic_fetch_sub_acq_u32(p, v)     __atomic_fetch_sub((p), (v), __ATOMIC_ACQUIRE)
 #endif /* cpu_atomic_fetch_sub_acq_u32 */
 
+#ifndef cpu_atomic_fetch_sub_acq_rel_u32
+#define cpu_atomic_fetch_sub_acq_rel_u32(p, v) __atomic_fetch_sub((p), (v), __ATOMIC_ACQ_REL)
+#endif /* cpu_atomic_fetch_sub_acq_rel_u32 */
+
 #ifndef cpu_atomic_fence_acq
 #define cpu_atomic_fence_acq()                  __atomic_thread_fence(__ATOMIC_ACQUIRE)
 #endif /* cpu_atomic_fence_acq */
 
 #ifndef cpu_atomic_cas_acq_u32
-#define cpu_atomic_cas_acq_u32(p, exp, des)    __atomic_compare_exchange_n((p), (exp), (des), false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)
+#define cpu_atomic_cas_acq_u32(p, exp, des)     __atomic_compare_exchange_n((p), (exp), (des), false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)
 #endif /* cpu_atomic_cas_acq_u32 */
 
 #endif /* __SYS_ATOMIC_H */
