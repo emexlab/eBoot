@@ -65,7 +65,7 @@ static mk_return_t mk_dummy_main_handler(kobject_t **karr,
             return MK_NOT_SUPPORTED;
 
         case kObjEventDeinit:
-            verbosef("[%T:MKDummy:Init] deinitializing dummy @ %p\n", dummy);
+            verbosef("[%T:MKDummy:Deinit] deinitializing dummy @ %p\n", dummy);
             [[fallthrough]];
         case kObjEventInvalidate:
         case kObjEventUnregister:
