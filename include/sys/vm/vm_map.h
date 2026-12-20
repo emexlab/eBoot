@@ -38,8 +38,8 @@ typedef struct vm_map_entry {
 
 typedef struct vm_map {
     pmap_t pmap;                    /* hardware page tables */
-    vm_offset_t minimum_address;    /* lowest valid virtual address */
-    vm_offset_t maximum_address;    /* highest valid virtual address */
+    vm_address_t minimum_address;   /* lowest valid virtual address */
+    vm_address_t maximum_address;   /* highest valid virtual address */
     struct vm_map_entry *entries;   /* sorted list of entries */
 } *vm_map_t;
 

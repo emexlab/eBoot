@@ -23,9 +23,17 @@
 #include <sys/vm/vm.h>
 #include <sys/rand.h>
 
-mk_return_t vm_map_allocate(vm_map_t *map)
+mk_return_t vm_map_allocate(vm_map_t *map,
+                            vm_address_t minimum_address,
+                            vm_address_t maximum_address)
 {
     if(map == NULL)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    /* bounds check so logic makes sense x3 */
+    if(maximum_address < minimum_address)
     {
         return MK_INVALID_ARGUMENT;
     }

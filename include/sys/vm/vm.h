@@ -37,7 +37,7 @@ extern vm_map_t kernel_vm_map;
 extern vm_size_t vm_page_size(void);
 
 /* create and manage page tables */
-extern mk_return_t vm_map_allocate(vm_map_t *map);
+extern mk_return_t vm_map_allocate(vm_map_t *map, vm_address_t minimum_address, vm_address_t maximum_address);
 
 /* top level VM API */
 extern mk_return_t vm_allocate(vm_map_t map, vm_address_t *address, vm_size_t size, vm_flags_t flags);
