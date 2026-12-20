@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef __STRING_H
-#define __STRING_H
+#pragma once
 
 #include <stddef.h>
 #include <sys/cdefs.h>
@@ -51,5 +50,3 @@ static inline int memset_s(void *s,
     __asm__ __volatile__("" : : "r"(s) : "memory");
     return 0;
 }
-
-#endif /* __STRING_H */

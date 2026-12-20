@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_KCBOOT_H
-#define EBOOT_KCBOOT_H
+#pragma once
 
 #include <fw.h>
 #include <stdint.h>
@@ -32,5 +31,3 @@
 #include <libimg4pq/img4.h>
 
 void kernelcache_boot(const struct img4_image *kernel_img4, elf_symtab_t *symtab, struct e64_boot_info *info, struct eboot_info *eboot_info, uintptr_t ramdisk_base, size_t ramdisk_size, bool keep_install, bool detach_udc);
-
-#endif /* EBOOT_KCBOOT_H */

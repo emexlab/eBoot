@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_SYSCFG_H
-#define EBOOT_SYSCFG_H
+#pragma once
 
 #include <stdint.h>
 
@@ -50,5 +49,3 @@ void syscfg_lock(void);
 const char *syscfg_get_srnm(void);
 
 const char *syscfg_get_chipset_str(void);
-
-#endif /* EBOOT_SYSCFG_H */

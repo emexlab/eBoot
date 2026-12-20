@@ -20,13 +20,10 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_LOADER_IMG4_H
-#define EBOOT_LOADER_IMG4_H
+#pragma once
 
 #include <libimg4pq/img4.h>
 #include <boot/header.h>
 
 bool img4_bootstrap(struct eboot_info *eboot_info);
 size_t img4_der_size(const uint8_t *buf, size_t max_len);
-
-#endif /* EBOOT_LOADER_IMG4_H */

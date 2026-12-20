@@ -20,12 +20,9 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef __SYS_REBOOT_H
-#define __SYS_REBOOT_H
+#pragma once
 
 #define RB_POWER_OFF    0x4321fedc
 #define RB_AUTBOOT      0x01234567
 
 int reboot(int code);
-
-#endif /* __SYS_REBOOT_H */

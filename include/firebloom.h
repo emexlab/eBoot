@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_FIREBLOOM_H
-#define EBOOT_FIREBLOOM_H
+#pragma once
 
 #include <stddef.h>
 #include <stdint.h>
@@ -74,5 +73,3 @@ typedef uint64_t __attribute__((__may_alias__)) fb_alias64_t;
 #define FB_MMIO_WRITE16(base, byte_off, val)    (*(volatile fb_alias16_t *)((volatile uint8_t *)(base) + (size_t)(byte_off)) = (uint16_t)(val))
 #define FB_MMIO_WRITE32(base, byte_off, val)    (*(volatile fb_alias32_t *)((volatile uint8_t *)(base) + (size_t)(byte_off)) = (uint32_t)(val))
 #define FB_MMIO_WRITE64(base, byte_off, val)    (*(volatile fb_alias64_t *)((volatile uint8_t *)(base) + (size_t)(byte_off)) = (uint64_t)(val))
-
-#endif /* EBOOT_FIREBLOOM_H */

@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef __STDLIB_H
-#define __STDLIB_H
+#pragma once
 
 #include <stddef.h>
 #include <stdint.h>
@@ -39,5 +38,3 @@ __libc_export void *realloc(void *ptr, size_t size);
 __libc_export void free(void *ptr);
 __libc_export void *memalign(size_t alignment, size_t size);
 __libc_export size_t malloc_max_aligned(size_t alignment);
-
-#endif /* __STDLIB_H */

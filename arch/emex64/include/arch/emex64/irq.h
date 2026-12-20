@@ -20,7 +20,4 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef __ARCH_IRQ_H
-#define __ARCH_IRQ_H
-
-#endif /* __ARCH_IRQ_H */
+#pragma once

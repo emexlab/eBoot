@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef IMG4_ADMIN_IDENTITY_H
-#define IMG4_ADMIN_IDENTITY_H
+#pragma once
 
 #include <openssl/evp.h>
 #include <openssl/pem.h>
@@ -277,5 +276,3 @@ static int admin_verify_pin(const char *dir,
     pin[52] = 0;
     return admin_fixed(dir, "server.pin", pin, 52) || admin_fixed(dir, "server.sig", sig, sizeof(sig)) || (n = admin_pin_message(aud, pin, msg)) < 0 || admin_root_verify(dir, admin_transport_ctx, sizeof(admin_transport_ctx)-1, msg, (size_t)n, sig);
 }
-
-#endif /* IMG4_ADMIN_IDENTITY_H */

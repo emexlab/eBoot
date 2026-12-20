@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef IMG4_CATALOG_H
-#define IMG4_CATALOG_H
+#pragma once
 
 #include <sqlite3.h>
 #include <openssl/evp.h>
@@ -802,5 +801,3 @@ static int cat_asset(const char *root,
     sqlite3_close(db);
     return fd;
 }
-
-#endif /* IMG4_CATALOG_H */

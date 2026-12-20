@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef __STDIO_H
-#define __STDIO_H
+#pragma once
 
 #include <stddef.h>
 #include <stdarg.h>
@@ -56,5 +55,3 @@ __libc_export int put_register(struct put_sink sink);
 __libc_export void put_unregister(int idx);
 __libc_export void verbose_set(bool enabled);
 __libc_export bool verbose_get(void);
-
-#endif /* __STDIO_H */

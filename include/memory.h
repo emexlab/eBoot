@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_DRAM_H
-#define EBOOT_DRAM_H
+#pragma once
 
 #include <stdbool.h>
 #include <boot/header.h>
@@ -30,5 +29,3 @@
 int dram_init(uint64_t *base_out, uint64_t *size_out, uint64_t *eye_out);
 
 bool memory_bootstrap(void);
-
-#endif /* EBOOT_DRAM_H */

@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef __ARCH_EMEX64_MMU_H
-#define __ARCH_EMEX64_MMU_H
+#pragma once
 
 /* MMU permission bits */
 #define EMEX64_MMU_PT_PRESENT       0b00000001
@@ -38,5 +37,3 @@
 
 #define EMEX64_MMU_ASID_SHIFT       48
 #define EMEX64_MMU_PTB_PFN_MASK     0x0000FFFFFFFFFF00ULL
-
-#endif /* __ARCH_EMEX64_MMU_H */

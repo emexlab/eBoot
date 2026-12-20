@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef IMG4_EPSW_H
-#define IMG4_EPSW_H
+#pragma once
 
 #include <limits.h>
 #include <inttypes.h>
@@ -440,5 +439,3 @@ cleanup:
 
     return result;
 }
-
-#endif /* IMG4_EPSW_H */

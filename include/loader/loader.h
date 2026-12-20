@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_LOADER_LOADER_H
-#define EBOOT_LOADER_LOADER_H
+#pragma once
 
 #include <fw.h>
 #include <libimg4pq/img4.h>
@@ -33,5 +32,3 @@ bool loader_open_volume(struct disk *disk, uint64_t partition_lba, struct univer
 
 int loader_load_img4(struct universal_fs_volume *boot_volume, const char *path, const char *type, struct img4_image *image, bool verify_digest);
 void loader_unload_img4(struct img4_image *image);
-
-#endif /* EBOOT_LOADER_LOADER_H */

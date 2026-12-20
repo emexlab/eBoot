@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_EXC_H
-#define EBOOT_EXC_H
+#pragma once
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -32,5 +31,3 @@ void exception_handler(struct fw_frame *frame);
 [[noreturn]] void panic(const char *why) __attribute__((noreturn));
 
 bool exception_phys_addr_is_readable(uintptr_t addr);
-
-#endif /* EBOOT_EXC_H */

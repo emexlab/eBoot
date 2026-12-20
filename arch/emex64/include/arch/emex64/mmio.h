@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef __ARCH_EMEX64_MMIO_H
-#define __ARCH_EMEX64_MMIO_H
+#pragma once
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -268,5 +267,3 @@ static inline void mmio_write64(uint64_t addr,
     *(volatile uint64_t *)addr = value;
     cr_write(EMEX64_CR_CRPTB, main_pt_entry);
 }
-
-#endif /* __ARCH_EMEX64_MMIO_H */

@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef __SYS_RAND_H
-#define __SYS_RAND_H
+#pragma once
 
 #include <stdint.h>
 
@@ -31,5 +30,3 @@ extern uint8_t rand8(uint8_t seed);
 extern uint16_t rand16(uint8_t seed);
 extern uint32_t rand32(uint8_t seed);
 extern uint64_t rand64(uint8_t seed);
-
-#endif /* __SYS_RAND_H */

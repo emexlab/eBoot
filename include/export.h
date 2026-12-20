@@ -20,9 +20,6 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_EXPORT_H
-#define EBOOT_EXPORT_H
+#pragma once
 
 #define EBOOT_EXPORT __attribute__((visibility("default")))
-
-#endif /* EBOOT_EXPORT_H */

@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_INTERRUPT_H
-#define EBOOT_INTERRUPT_H
+#pragma once
 
 #include <stdint.h>
 
@@ -49,5 +48,3 @@ void interrupt_unregister_all(void);
 
 void exception_handler(struct fw_frame *frame);
 void kbd_handler(struct fw_frame *frame);
-
-#endif /* EBOOT_INTERRUPT_H */

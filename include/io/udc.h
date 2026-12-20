@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_IO_UDC_H
-#define EBOOT_IO_UDC_H
+#pragma once
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -57,5 +56,3 @@ static struct {
 
 bool udc_recovery_run(uint64_t load_addr, uint64_t max_size, udc_recovery_command_fn command, void *opaque);
 #endif /* !__SecureROM__ */
-
-#endif /* EBOOT_IO_UDC_H */

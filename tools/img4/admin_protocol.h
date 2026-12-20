@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef IMG4_ADMIN_PROTOCOL_H
-#define IMG4_ADMIN_PROTOCOL_H
+#pragma once
 
 #include <json-c/json.h>
 
@@ -285,5 +284,3 @@ static int admin_consume(struct admin_state *state,
 
     return 1;
 }
-
-#endif /* IMG4_ADMIN_PROTOCOL_H */

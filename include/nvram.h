@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_NVRAM_H
-#define EBOOT_NVRAM_H
+#pragma once
 
 #include <stddef.h>
 #include <stdint.h>
@@ -45,5 +44,3 @@ EBOOT_EXPORT void nvram_read_nonce(uint8_t nonce[EMEX64_NVRAM_NONCE_BYTES]);
 EBOOT_EXPORT void nvram_read_boot_nonce(uint8_t nonce[EMEX64_NVRAM_NONCE_BYTES]);
 EBOOT_EXPORT int nvram_generate_nonce(void);
 #endif /* __eBootSource__ */
-
-#endif /* EBOOT_NVRAM_H */

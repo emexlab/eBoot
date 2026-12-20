@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_IO_USB_H
-#define EBOOT_IO_USB_H
+#pragma once
 
 #include <fw.h>
 #include <io/pcie.h>
@@ -113,5 +112,3 @@ int usb_control(struct usb_device *dev, uint8_t type, uint8_t request, uint16_t 
 int usb_bulk(struct usb_device *dev, uint8_t ep, int in, void *data, uint64_t length, uint64_t *actual);
 int usb_clear_halt(struct usb_device *dev, uint8_t ep_address);
 const char *usb_strerror(int err);
-
-#endif /* EBOOT_IO_USB_H */

@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_IO_LLBF_H
-#define EBOOT_IO_LLBF_H
+#pragma once
 
 #include <stddef.h>
 #include <stdint.h>
@@ -33,5 +32,3 @@ bool llbf_is_available(void);
 bool llbf_read(void *buffer, size_t size);
 bool llbf_is_locked(void);
 bool llbf_lock(void);
-
-#endif /* EBOOT_IO_LLBF_H */

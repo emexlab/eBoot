@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef __SYS_PACK_H
-#define __SYS_PACK_H
+#pragma once
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -192,5 +191,3 @@ static inline int32_t unpack_name(uint64_t packed,
     out[i] = '\0';
     return i;
 }
-
-#endif /* __SYS_PACK_H */

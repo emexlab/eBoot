@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_FS_FAT_H
-#define EBOOT_FS_FAT_H
+#pragma once
 
 #include <stddef.h>
 #include <stdint.h>
@@ -57,5 +56,3 @@ int fat_mount(struct fat_volume *volume, fat_read_fn read, void *context);
 int fat_mount_at(struct fat_volume *volume, fat_read_fn read, void *context, uint64_t start);
 int fat_size(struct fat_volume *volume, const char *path, uint64_t *size);
 int fat_load(struct fat_volume *volume, const char *path, void **buffer, uint64_t *size);
-
-#endif /* EBOOT_FS_FAT_H */

@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_GUI_H
-#define EBOOT_GUI_H
+#pragma once
 
 #include <stdio.h>
 #include <stdint.h>
@@ -72,5 +71,3 @@ const char *gui_draw_logo(const uint8_t *data, size_t size);
 void gui_putc(int c);
 
 bool gui_set_bgcolor(uint8_t r, uint8_t g, uint8_t b);
-
-#endif /* EBOOT_GUI_H */

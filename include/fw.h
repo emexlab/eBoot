@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_FW_H
-#define EBOOT_FW_H
+#pragma once
 
 #include <stdint.h>
 #include <export.h>
@@ -42,5 +41,3 @@ extern char __llb_start[] __attribute__((visibility("hidden")));
 extern char __llb_end[] __attribute__((visibility("hidden")));
 #endif /* __SecureROM__ */
 extern char __eboot_end[] __attribute__((visibility("hidden")));
-
-#endif /* EBOOT_FW_H */

@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef IMG4_ADMIN_SERVER_H
-#define IMG4_ADMIN_SERVER_H
+#pragma once
 
 #include <strings.h>
 
@@ -515,5 +514,3 @@ static enum MHD_Result admin_http(struct tss_server *s,
 
     return r->challenge ? admin_challenge_reply(s->admin, c, r) : admin_execute(s, c, r);
 }
-
-#endif /* IMG4_ADMIN_SERVER_H */

@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef __ARCH_EMEX64_CR_H
-#define __ARCH_EMEX64_CR_H
+#pragma once
 
 #include <stdint.h>
 
@@ -55,5 +54,3 @@ do                                                                              
     uint64_t __v = (uint64_t)(val);                                             \
     __asm__ __volatile__("cmov %0, %1" : : "i"(cr), "r"(__v) : "memory");       \
 } while(0)
-
-#endif /* __ARCH_EMEX64_CR_H */

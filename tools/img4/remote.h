@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef IMG4_REMOTE_H
-#define IMG4_REMOTE_H
+#pragma once
 
 #include <curl/curl.h>
 
@@ -402,5 +401,3 @@ done:
 
     return rc;
 }
-
-#endif /* IMG4_REMOTE_H */

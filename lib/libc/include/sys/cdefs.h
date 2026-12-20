@@ -20,9 +20,6 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef __SYS_CDEFS_H
-#define __SYS_CDEFS_H
+#pragma once
 
 #define __libc_export __attribute__((visibility("default")))
-
-#endif /* __SYS_CDEFS_H */

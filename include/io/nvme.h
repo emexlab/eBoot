@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_IO_NVME_H
-#define EBOOT_IO_NVME_H
+#pragma once
 
 #include <fw.h>
 #include <io/pcie.h>
@@ -69,5 +68,3 @@ int nvme_init(void);
 int nvme_open(uint64_t cfg, uint32_t nsid, uint64_t *sectors);
 int nvme_read(uint64_t cfg, uint32_t nsid, uint64_t lba, uint64_t count, void *buffer);
 const char *nvme_strerror(int err);
-
-#endif /* EBOOT_IO_NVME_H */

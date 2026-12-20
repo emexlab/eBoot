@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_BOOT_HEADER_H
-#define EBOOT_BOOT_HEADER_H
+#pragma once
 
 #include <stdint.h>
 #include <EmexToolchain/Boot/e64boot.h>
@@ -80,5 +79,3 @@ struct eboot_info {
 };
 
 void eboot_header_compatibility_apply(struct e64_boot_info *binfo, struct eboot_info **info);
-
-#endif /* EBOOT_BOOT_HEADER_H */

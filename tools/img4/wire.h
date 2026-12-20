@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef IMG4_WIRE_H
-#define IMG4_WIRE_H
+#pragma once
 
 #include <json-c/json.h>
 #include <time.h>
@@ -519,5 +518,3 @@ static int wire_asset(const char *root,
     json_object_put(rows);
     return fd;
 }
-
-#endif /* IMG4_WIRE_H */

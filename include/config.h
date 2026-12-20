@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_CONFIG_H
-#define EBOOT_CONFIG_H
+#pragma once
 
 #ifndef __SecureROM__
 #define __SecureROM__ 0
@@ -38,5 +37,3 @@
 #ifndef EBOOT_MK_EXPERIMENTAL
 #define EBOOT_MK_EXPERIMENTAL 0
 #endif /* EBOOT_MK_EXPERIMENTAL */
-
-#endif /* EBOOT_CONFIG_H */

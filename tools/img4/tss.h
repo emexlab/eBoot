@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef IMG4_TSS_H
-#define IMG4_TSS_H
+#pragma once
 
 #include <microhttpd.h>
 #include <plist/plist.h>
@@ -1136,5 +1135,3 @@ static int tss_serve(const char *keys,
 {
     return tss_serve_ex(keys, database, port, unified, "127.0.0.1", NULL, NULL, NULL);
 }
-
-#endif /* IMG4_TSS_H */

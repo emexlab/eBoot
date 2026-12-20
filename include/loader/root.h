@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_LOADER_ROOT_H
-#define EBOOT_LOADER_ROOT_H
+#pragma once
 
 #include <libimg4pq/img4.h>
 #include <config.h>
@@ -30,5 +29,3 @@
 #if __eBootSource__
 EBOOT_EXPORT extern struct img4_root img4_root_master;
 #endif /* __eBootSource__ */
-
-#endif /* EBOOT_LOADER_ROOT_H */

@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_IO_UART_H
-#define EBOOT_IO_UART_H
+#pragma once
 
 #include <stdio.h>
 
@@ -29,5 +28,3 @@ extern struct put_sink uart_sink;
 
 void uart_putc(const int c);
 char uart_getc(void);
-
-#endif /* EBOOT_IO_UART_H */

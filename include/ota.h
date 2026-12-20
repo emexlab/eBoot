@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_OTA_H
-#define EBOOT_OTA_H
+#pragma once
 
 #include <fw.h>
 #include <io/disk.h>
@@ -32,5 +31,3 @@
 
 bool ota_open_data_volume(struct disk *disk, struct e64_boot_info *info, struct universal_fs_volume *volume);
 bool ota_load_images(struct universal_fs_volume *volume, struct e64_boot_info *info, struct eboot_info *einfo, struct img4_image *kernelcache);
-
-#endif /* EBOOT_OTA_H */

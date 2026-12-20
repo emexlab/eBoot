@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_LOADER_IMAGE_H
-#define EBOOT_LOADER_IMAGE_H
+#pragma once
 
 /* typical types of img4 payloads */
 #define EBOOT_LOADER_IMAGE_LLB_PATH             "/llb.img4"
@@ -44,5 +43,3 @@
 
 /* universal img4 payloads */
 #define EBOOT_LOADER_IMAGE_BOOTMANIFEST_TYPE    "bman"
-
-#endif /* EBOOT_LOADER_IMAGE_H */

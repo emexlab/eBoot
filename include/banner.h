@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_BANNER_H
-#define EBOOT_BANNER_H
+#pragma once
 
 #include <boot/header.h>
 #include <config.h>
@@ -32,5 +31,3 @@ void banner_output(void);
 const char *banner_get_str(EBootStage stage);
 void banner_output(EBootStage stage);
 #endif /* __SecureROM__ */
-
-#endif /* EBOOT_BANNER_H */

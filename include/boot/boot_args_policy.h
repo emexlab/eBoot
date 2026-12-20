@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_BOOT_ARGS_POLICY_H
-#define EBOOT_BOOT_ARGS_POLICY_H
+#pragma once
 
 static const char *const allowed_boot_args[] = {
     "-v",
@@ -37,5 +36,3 @@ static const char *const allowed_boot_args[] = {
     "loglevel=7",
     NULL
 };
-
-#endif /* EBOOT_BOOT_ARGS_POLICY_H */

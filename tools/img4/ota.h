@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef IMG4_OTA_H
-#define IMG4_OTA_H
+#pragma once
 
 #include "epsw.h"
 
@@ -359,5 +358,3 @@ cleanup:
     plist_free(metadata);
     return result;
 }
-
-#endif /* IMG4_OTA_H */

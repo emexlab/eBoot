@@ -20,13 +20,10 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_IO_8042_H
-#define EBOOT_IO_8042_H
+#pragma once
 
 #include <stdint.h>
 #include <interrupt.h>
 #include <boot/header.h>
 
 EBootMode wait_on_combo(uint64_t sec);
-
-#endif /* EBOOT_IO_8042_H */

@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_NONCE_H
-#define EBOOT_NONCE_H
+#pragma once
 
 #include <stdint.h>
 
@@ -31,5 +30,3 @@ typedef enum: uint8_t {
 } EBootNonceKind;
 
 void eboot_switch_nonce(EBootNonceKind nonceKind);
-
-#endif /* EBOOT_NONCE_H */

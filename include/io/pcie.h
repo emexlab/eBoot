@@ -20,8 +20,7 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef EBOOT_IO_PCIE_H
-#define EBOOT_IO_PCIE_H
+#pragma once
 
 #include <fw.h>
 #include <boot/header.h>
@@ -80,5 +79,3 @@ static inline void pcie_bar_write(struct pcie_dev *d,
 {
     mmio_write64(d->bar[bar] + reg, value);
 }
-
-#endif /* EBOOT_IO_PCIE_H */

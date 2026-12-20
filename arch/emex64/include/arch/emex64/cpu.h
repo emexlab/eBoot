@@ -20,12 +20,9 @@
  * See LICENSE for the full license terms.
  */
 
-#ifndef __ARCH_CPU_H
-#define __ARCH_CPU_H
+#pragma once
 
 static inline void cpu_relax(void)
 {
     __asm__ __volatile__("pause" : : : "memory");
 }
-
-#endif /* __ARCH_CPU_H */
