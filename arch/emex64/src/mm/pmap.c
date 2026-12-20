@@ -303,7 +303,7 @@ static mk_return_t mk_pmap_main_handler(kobject_t **karr,
         return (mk_return_t)sizeof(struct pmap);
     }
 
-    /* get our dumb kobj =3 */
+    /* get our pmap kobj =3 */
     pmap_t pmap = (pmap_t)karr[0];
 
     switch(event)

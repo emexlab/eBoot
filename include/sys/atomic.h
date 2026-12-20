@@ -59,6 +59,10 @@
 #define cpu_atomic_fetch_add_acq_u32(p, v)     __atomic_fetch_add((p), (v), __ATOMIC_ACQUIRE)
 #endif /* cpu_atomic_fetch_add_acq_u32 */
 
+#ifndef cpu_atomic_fetch_add_acq_rel_u32
+#define cpu_atomic_fetch_add_acq_rel_u32(p, v)     __atomic_fetch_add((p), (v), __ATOMIC_ACQ_REL)
+#endif /* cpu_atomic_fetch_add_acq_rel_u32 */
+
 #ifndef cpu_atomic_fetch_sub_rlx_u32
 #define cpu_atomic_fetch_sub_rlx_u32(p, v)     __atomic_fetch_sub((p), (v), __ATOMIC_RELAXED)
 #endif /* cpu_atomic_fetch_sub_rlx_u32 */

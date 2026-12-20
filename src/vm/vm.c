@@ -20,8 +20,61 @@
  * See LICENSE for the full license terms.
  */
 
+#include <stdio.h>
 #include <sys/vm/vm.h>
 #include <sys/rand.h>
+#include <sys/atomic.h>
+#include <sys/libmk/spinlock.h>
+
+static uint32_t vm_asid_counter = 1;    /* 0 is reserved to the kernel */
+static inline uint16_t vm_asid_counter_gib(void)
+{
+    return (uint16_t)cpu_atomic_fetch_add_rlx_u32(&vm_asid_counter, 1);
+}
+
+static mk_return_t mk_vm_map_main_handler(kobject_t **karr,
+                                          ObjEvent event,
+                                          uint64_t value)
+{
+    (void)value;
+
+    /* handle size request */
+    if(karr == NULL)
+    {
+        return (mk_return_t)sizeof(vm_map_t);
+    }
+
+    /* get our vm_map kobj =3 */
+    vm_map_t map = (vm_map_t)karr[0];
+
+    switch(event)
+    {
+        case kObjEventInit:
+        {
+            verbosef("[%T:MKVMMap:Init] initializing vm_map @ %p\n", map);
+            mk_return_t mkr = pmap_allocate(&map->pmap, vm_asid_counter_gib());
+            if(mkr != MK_SUCCESS)
+            {
+                verbosef("[%T:MKVMMap:Init] failed to allocate pmap for vm_map @ %p\n", map);
+                return MK_FAILURE;
+            }
+            verbosef("[%T:MKVMMap:Init] allocate pmap @ %p for vm_map @ %p\n", map->pmap, map);
+            return MK_SUCCESS;
+        }
+        case kObjEventCopy:
+        case kObjEventSnapshot:
+            return MK_NOT_SUPPORTED;
+        case kObjEventDeinit:
+            kobject_release((kobject_t*)map->pmap);
+            verbosef("[%T:MKVMMap:Deinit] deinitializing vm_map @ %p\n", map);
+            [[fallthrough]];
+        case kObjEventInvalidate:
+        case kObjEventUnregister:
+        case kObjEventNone:
+        default:
+            return MK_SUCCESS;
+    }
+}
 
 mk_return_t vm_map_allocate(vm_map_t *map,
                             vm_address_t minimum_address,
@@ -37,6 +90,14 @@ mk_return_t vm_map_allocate(vm_map_t *map,
     {
         return MK_INVALID_ARGUMENT;
     }
+
+    vm_map_t new_map;
+    mk_return_t mkr = kobject_alloc((kobject_t**)&new_map, mk_vm_map_main_handler);
+    if(mkr != MK_SUCCESS)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+    *map = new_map;
 
     /* WIP */
     return MK_NOT_SUPPORTED;

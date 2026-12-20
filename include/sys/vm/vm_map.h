@@ -27,6 +27,8 @@
 #include <sys/vm/vm_offset.h>
 #include <sys/vm/vm_size.h>
 #include <sys/mm/pmap.h>
+#include <sys/libmk/spinlock.h>
+#include <sys/libmk/kobject.h>
 
 typedef struct vm_map_entry {
     vm_offset_t start_offset;       /* start of entry */
@@ -37,6 +39,7 @@ typedef struct vm_map_entry {
 } *vm_map_entry_t;
 
 typedef struct vm_map {
+    kobject_t header;               /* the header of the kobject */
     pmap_t pmap;                    /* hardware page tables */
     vm_address_t minimum_address;   /* lowest valid virtual address */
     vm_address_t maximum_address;   /* highest valid virtual address */
