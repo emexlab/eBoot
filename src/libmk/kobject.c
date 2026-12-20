@@ -25,7 +25,7 @@
 #include <string.h>
 #include <sys/libmk/kobject.h>
 #include <sys/libmk/kpanic.h>
-#include <sys/mm/pm.h>
+#include <sys/mm/slab.h>
 #include <sys/atomic.h>
 
 static inline bool __kobject_init(kobject_main_event_handler_t handler,
@@ -57,7 +57,7 @@ static inline kobject_t *__kobject_alloc(kobject_main_event_handler_t handler,
 
     /* allocating brand new kernel object */
     vm_address_t ko_address;
-    mk_return_t mkr = pm_allocate(&ko_address, size);
+    mk_return_t mkr = slab_allocate(&ko_address, size);
     if(mkr != MK_SUCCESS)
     {
         return NULL;
@@ -66,7 +66,7 @@ static inline kobject_t *__kobject_alloc(kobject_main_event_handler_t handler,
     kobject_t *ko = (kobject_t*)ko_address;
     if(!__kobject_init(handler, base_type, ko))
     {
-        pm_deallocate(ko_address);
+        slab_deallocate(ko_address);
         return NULL;
     }
 
@@ -93,7 +93,7 @@ mk_return_t kobject_alloc(kobject_t **ko,
     /* checking init handler and executing if nonnull */
     if(ko_new->main_handler(&ko_new, kObjEventInit, 0) != MK_SUCCESS)
     {
-        pm_deallocate((vm_address_t)ko_new);
+        slab_deallocate((vm_address_t)ko_new);
         return MK_FAILURE;
     }
 
@@ -124,7 +124,7 @@ mk_return_t kobject_copy(kobject_t **ko_copy,
     kobject_t *koarr[2] = { ko_new, ko };
     if(ko_new->main_handler(koarr, kObjEventCopy, 0) != MK_SUCCESS)
     {
-        pm_deallocate((vm_address_t)ko_new);
+        slab_deallocate((vm_address_t)ko_new);
         return MK_FAILURE;
     }
     *ko_copy = (kobject_t*)ko_new;
@@ -173,7 +173,7 @@ mk_return_t kobject_snapshot(kobject_snapshot_t **kos,
     kobject_t *koarr[2] = { ko_snap, ko };
     if(ko_snap->main_handler(koarr, kObjEventSnapshot, 0) != MK_SUCCESS)
     {
-        pm_deallocate((vm_address_t)ko_snap);
+        slab_deallocate((vm_address_t)ko_snap);
         mkr = MK_FAILURE;
     }
     else
@@ -334,7 +334,7 @@ void kobject_release(kobject_t *ko)
 
         if(ko->memory_is_owned)
         {
-            pm_deallocate((vm_address_t)ko);
+            slab_deallocate((vm_address_t)ko);
         }
     }
     else if(old <= 0)
