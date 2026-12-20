@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 option(EBOOT_TOOLS_ONLY "Configure only host tools (img4, logo)" OFF)
+option(EBOOT_MK_EXPERIMENTAL "Enable's experimental micro kernel feature" OFF)
 
 set(EMEX64_TOOLCHAIN "${CMAKE_CURRENT_SOURCE_DIR}/../EmexToolchain" CACHE PATH "Path to EmexToolchain root")
 
@@ -480,6 +481,7 @@ target_include_directories(eboot.elf PRIVATE
 
 target_compile_definitions(eboot.elf PRIVATE
     __eBootSource__
+    "EBOOT_MK_EXPERIMENTAL=$<BOOL:${EBOOT_MK_EXPERIMENTAL}>"
     ${STYLE_DEFINES}
 )
 
