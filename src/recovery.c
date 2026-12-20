@@ -33,6 +33,7 @@
 #include <gui.h>
 #include <sys/reboot.h>
 #include <sys/pack.h>
+#include <config.h>
 
 static bool boot_args_allowed(const char *args)
 {
@@ -103,6 +104,8 @@ static bool parse_rgb_component(const char *arg,
     *out = (uint8_t)value;
     return true;
 }
+
+#if EBOOT_BUILD_STYLE_DEVELOPMENT
 
 static int factory_recovery_command(int argc,
                                     char **argv,
@@ -276,6 +279,8 @@ static int factory_recovery_command(int argc,
     return -1;
 }
 
+#endif /* EBOOT_BUILD_STYLE_DEVELOPMENT */
+
 static int recovery_command_safe(int argc,
                                  char **argv,
                                  const uint8_t *upload,
@@ -310,15 +315,11 @@ static int recovery_command_safe(int argc,
             "saveenv     save environment to NVRAM\n"
             "reboot      reboot the device\n"
             "status      display recovery status\n"
+        #if EBOOT_BUILD_STYLE_DEVELOPMENT
+            "getsysenv   retrieve an syscfg variable\n"
+            "setsysenv   set an syscfg variable\n"
+        #endif /* EBOOT_BUILD_STYLE_DEVELOPMENT */
         );
-
-        if(ctx->factory_mode)
-        {
-            printf(
-                "getsysenv   retrieve an syscfg variable\n"
-                "setsysenv   set an syscfg variable\n"
-            );
-        }
 
         return 0;
     }
@@ -621,11 +622,10 @@ static int recovery_command_safe(int argc,
         return 0;
     }
 
+    #if EBOOT_BUILD_STYLE_DEVELOPMENT
     struct recovery_context *ctx = opaque;
-    if(ctx->factory_mode)
-    {
-        return factory_recovery_command(argc, argv, upload, size, reply, reply_cap, opaque);
-    }
+    factory_recovery_command(argc, argv, upload, size, reply, reply_cap, opaque);
+    #endif /* EBOOT_BUILD_STYLE_DEVELOPMENT */
 
     return -1;
 
@@ -766,28 +766,11 @@ void eboot_recovery_mode_run(struct e64_boot_info *info,
         return;
     }
 
-    /*
-     * incase the SRNM is zeroed this unlocks
-     * factory commands to program system
-     * configuration.
-     */
-    bool factory_mode = false;
-    {
-        uint64_t srnm_a = mmio_read64(EMEX64_SYSCFG_WCFG_REG_SRNM);
-        uint64_t srnm_b = mmio_read64(EMEX64_SYSCFG_WCFG_REG_SRNM + 0x08);
-        if(srnm_a == 0x0 && srnm_b == 0x0)
-        {
-            /* factory mode */
-            factory_mode = true;
-        }
-    }
-
     struct recovery_context ctx = {
         .info = info,
         .einfo = eboot_info,
         .symtab = symtab,
         .upload_buf = upload_buf,
-        .factory_mode = factory_mode,
     };
 
     verbosef("[%T] upload buffer: %p (capacity=%llu)\n", upload_buf, (unsigned long long)upload_capacity);

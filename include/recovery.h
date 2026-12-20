@@ -41,7 +41,6 @@ struct recovery_context {
     uint64_t ramdisk_size;
     uint8_t im4m_digest[IMG4_DIGEST_SIZE];
     bool boot_manifest_locked;
-    bool factory_mode;
 };
 
 int recovery_command(const char *command, const uint8_t *upload, size_t size, char *reply, size_t reply_cap, void *opaque);

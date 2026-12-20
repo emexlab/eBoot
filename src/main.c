@@ -395,7 +395,7 @@ void eboot_main(struct e64_boot_info *info,
             verbosef("[%T] setting up img4 payloads\n");
             if(gui.fb != NULL)
             {
-                verbosef("[%T] showing logo\n");
+                verbosef("[%T] displaying logo\n");
                 const char *why = gui_draw_logo(logo_image.data, logo_image.size);
                 if(why != 0)
                 {
