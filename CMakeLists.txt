@@ -452,6 +452,9 @@ set(COMMON_BOOT_SOURCES
     # memory manager
     src/mm/slab.c
 
+    # virtual memory
+    src/vm/vm.c
+
     # libmk
     src/libmk/mk_return.c
     src/libmk/kpanic.c
