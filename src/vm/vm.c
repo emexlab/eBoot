@@ -117,17 +117,6 @@ mk_return_t vm_allocate(vm_map_t map,
         return MK_INVALID_ARGUMENT;
     }
 
-    /*
-     * bounds check, otherwise a attacker
-     * could wrap around and exploit.
-     */
-    vm_address_t start_address = *address;
-    vm_address_t end_address = start_address + size;
-    if(end_address < start_address)
-    {
-        return MK_INVALID_ARGUMENT;
-    }
-
     /* reject unknown flags */
     if((flags & ~VM_FLAGS_ALL) != 0)
     {
