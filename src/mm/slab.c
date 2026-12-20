@@ -149,28 +149,28 @@ static void slab_coalesce(slab_block_t *blk)
     }
 }
 
+/*
+ * for now we just bluntely allocate a
+ * page per slab allocation so we can later
+ * make the proper API with ease.
+ */
 mk_return_t slab_allocate(vm_address_t *address,
                           vm_size_t size)
 {
-    (void)address;
-    (void)size;
-    return MK_NOT_SUPPORTED;
+    return pm_allocate(address, size);
 }
 
 mk_return_t slab_callocate(vm_address_t *address,
                            vm_size_t count,
                            vm_size_t size)
 {
-    (void)address;
-    (void)count;
-    (void)size;
-    return MK_NOT_SUPPORTED;
+    size = count * size;
+    return pm_allocate(address, size);
 }
 
 mk_return_t slab_deallocate(vm_address_t address)
 {
-    (void)address;
-    return MK_NOT_SUPPORTED;
+    return pm_deallocate(address);
 }
 
 mk_return_t slab_bootstrap(void)
@@ -181,5 +181,5 @@ mk_return_t slab_bootstrap(void)
     (void)slab_map_span;
     (void)slab_unmap_span;
     (void)slab_coalesce;
-    return MK_NOT_SUPPORTED;
+    return MK_SUCCESS;
 }
