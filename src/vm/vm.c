@@ -41,7 +41,7 @@ static mk_return_t mk_vm_map_main_handler(kobject_t **karr,
     /* handle size request */
     if(karr == NULL)
     {
-        return (mk_return_t)sizeof(vm_map_t);
+        return (mk_return_t)sizeof(struct vm_map);
     }
 
     /* get our vm_map kobj =3 */
