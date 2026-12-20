@@ -44,10 +44,33 @@ mk_return_t vm_allocate(vm_map_t map,
         return MK_INVALID_ARGUMENT;
     }
 
+    /*
+     * bounds check, otherwise a attacker
+     * could wrap around and exploit.
+     */
+    vm_address_t start_address = *address;
+    vm_address_t end_address = start_address + size;
+    if(end_address < start_address)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
     if(flags == 0)
     {
         /* by default we pick those */
         flags = VM_FLAGS_ANYWHERE;
+    }
+
+    /*
+     * if the flags say fixed then we need
+     * to check if it is within the bounds
+     * of the VM.
+     */
+    if((flags & VM_FLAGS_FIXED) == VM_FLAGS_FIXED &&
+       (start_address < map->minimum_address ||
+        end_address > map->maximum_address))
+    {
+        return MK_DENIED;
     }
 
     /* WIP */
