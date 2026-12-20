@@ -86,7 +86,16 @@ mk_return_t vm_deallocate(vm_map_t map,
         return MK_INVALID_ARGUMENT;
     }
 
-    (void)address;
+    /*
+     * bounds check, otherwise a attacker
+     * could wrap around and exploit.
+     */
+    vm_address_t start_address = address;
+    vm_address_t end_address = start_address + size;
+    if(end_address < start_address)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
 
     /* WIP */
     return MK_NOT_SUPPORTED;
@@ -103,7 +112,17 @@ mk_return_t vm_protect(vm_map_t map,
         return MK_INVALID_ARGUMENT;
     }
 
-    (void)address;
+    /*
+     * bounds check, otherwise a attacker
+     * could wrap around and exploit.
+     */
+    vm_address_t start_address = address;
+    vm_address_t end_address = start_address + size;
+    if(end_address < start_address)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
     (void)set_maximum;
     (void)new_protection;
 
