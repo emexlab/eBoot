@@ -21,6 +21,7 @@
  */
 
 #include <sys/vm/vm.h>
+#include <sys/rand.h>
 
 mk_return_t vm_map_allocate(vm_map_t *map)
 {
@@ -62,4 +63,9 @@ mk_return_t vm_protect(vm_map_t map,
     (void)set_maximum;
     (void)new_protection;
     return MK_NOT_SUPPORTED;
+}
+
+mk_return_t vm_bootstrap(void)
+{
+    return MK_SUCCESS;
 }

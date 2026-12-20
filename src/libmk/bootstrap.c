@@ -26,6 +26,7 @@
 #include <sys/mm/pm.h>
 #include <sys/mm/pmap.h>
 #include <sys/mm/slab.h>
+#include <sys/vm/vm.h>
 
 typedef mk_return_t (*mk_bootstrap_fn_t)(void);
 
@@ -34,6 +35,9 @@ static mk_bootstrap_fn_t strap[] = {
     pm_bootstrap,
     slab_bootstrap,
     pmap_bootstrap,
+
+    /* virtual memory primitives */
+    vm_bootstrap,
 };
 
 typedef struct {

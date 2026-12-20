@@ -45,4 +45,6 @@ extern mk_return_t vm_deallocate(vm_map_t map, vm_address_t address, vm_size_t s
 
 extern mk_return_t vm_protect(vm_map_t map, vm_address_t address, vm_size_t size, boolean_t set_maximum, vm_prot_t new_protection);
 
+extern mk_return_t vm_bootstrap(void);
+
 #endif /* __SYS_VM_H */

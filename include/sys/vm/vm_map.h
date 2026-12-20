@@ -24,10 +24,22 @@
 #define __SYS_VM_MAP_H
 
 #include <sys/vm/vm_address.h>
+#include <sys/vm/vm_offset.h>
+#include <sys/vm/vm_size.h>
 #include <sys/mm/pmap.h>
 
-typedef struct {
-    pmap_t pmap;
+typedef struct vm_map_entry {
+    vm_offset_t start;              /* start of entry */
+    vm_offset_t end;                /* end of entry */
+    vm_prot_t prot;                 /* protection of entry */
+    struct vm_map_entry *next;      /* next entry in list */
+} *vm_map_entry_t;
+
+typedef struct vm_map {
+    pmap_t pmap;                    /* hardware page tables */
+    vm_offset_t min_addr;           /* lowest valid virtual address */
+    vm_offset_t max_addr;           /* highest valid virtual address */
+    struct vm_map_entry *entries;   /* sorted list of entries */
 } *vm_map_t;
 
 #endif /* __SYS_VM_MAP_H */
