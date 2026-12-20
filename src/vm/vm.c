@@ -128,22 +128,46 @@ mk_return_t vm_allocate(vm_map_t map,
         return MK_INVALID_ARGUMENT;
     }
 
-    if(flags == 0)
+    /* reject unknown flags */
+    if((flags & ~VM_FLAGS_ALL) != 0)
     {
-        /* by default we pick those */
-        flags = VM_FLAGS_ANYWHERE;
+        return MK_INVALID_ARGUMENT;
+    }
+
+    /* flag sanity checks */
+    vm_flags_t placement = flags & (VM_FLAGS_FIXED | VM_FLAGS_ANYWHERE);
+    if(placement == 0)
+    {
+        flags |= VM_FLAGS_ANYWHERE;
+    }
+    else if(placement == (VM_FLAGS_FIXED | VM_FLAGS_ANYWHERE))
+    {
+        return MK_INVALID_ARGUMENT;
     }
 
     /*
      * if the flags say fixed then we need
-     * to check if it is within the bounds
-     * of the VM.
+     * to perform additional sanity checks.
      */
-    if((flags & VM_FLAGS_FIXED) == VM_FLAGS_FIXED &&
-       (start_address < map->minimum_address ||
-        end_address > map->maximum_address))
+    if((flags & VM_FLAGS_FIXED) != 0)
     {
-        return MK_DENIED;
+        /* simple wrap around check */
+        vm_address_t start_address = *address;
+        vm_address_t end_address = start_address + size;
+        if(end_address < start_address)
+        {
+            return MK_INVALID_ARGUMENT;
+        }
+
+        /*
+         * the allocation can never be outside
+         * of these bounds.
+         */
+        if(start_address < map->minimum_address ||
+           end_address > map->maximum_address)
+        {
+            return MK_DENIED;
+        }
     }
 
     /* WIP */
