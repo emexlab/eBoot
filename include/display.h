@@ -41,11 +41,5 @@
 #define GPU_PALETTE             0x1000
 #define GPU_SCAN_STATUS         0x230
 
-#define FB_TEXT_COLOR           0xFF
-
-#define GUI_LINE_HEIGHT         16
-#define GUI_GLYPH_BYTES         16
-#define GUI_MARGIN              2
-
 int display_init(void);
 void display_get_fb(uint64_t *fb_base, uint64_t *fb_size);
