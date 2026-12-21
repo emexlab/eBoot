@@ -623,11 +623,10 @@ static int recovery_command_safe(int argc,
     }
 
     #if EBOOT_BUILD_STYLE_DEVELOPMENT
-    struct recovery_context *ctx = opaque;
-    factory_recovery_command(argc, argv, upload, size, reply, reply_cap, opaque);
-    #endif /* EBOOT_BUILD_STYLE_DEVELOPMENT */
-
+    return factory_recovery_command(argc, argv, upload, size, reply, reply_cap, opaque);
+    #else
     return -1;
+    #endif /* EBOOT_BUILD_STYLE_DEVELOPMENT */
 
 fail:
     udc_detach();
