@@ -463,6 +463,7 @@ if(EBOOT_MK_EXPERIMENTAL)
         src/mk/bootstrap.c
 
         # memory manager
+        src/mk/mm/pm.c
         src/mk/mm/slab.c
 
         # virtual memory

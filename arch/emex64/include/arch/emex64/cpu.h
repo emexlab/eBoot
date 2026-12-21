@@ -22,7 +22,14 @@
 
 #pragma once
 
-#define CPU_PAGE_SIZE   0x2000
+#include <mk/vm/vm_size.h>
+
+/* memory helper macros */
+#define CPU_PAGE_SIZE           (vm_size_t)0x2000
+#define CPU_PAGE_MASK           (CPU_PAGE_SIZE - 1)
+#define CPU_PAGE_ROUND_DOWN(x)  ((x) & ~((CPU_PAGE_SIZE) - 1))
+#define CPU_PAGE_ROUND_UP(x)    (((x) + (CPU_PAGE_SIZE) - 1) & ~((CPU_PAGE_SIZE) - 1))
+#define CPU_IS_ALIGNED_64(addr) (((addr) & 0x7) == 0)
 
 static inline void cpu_relax(void)
 {
