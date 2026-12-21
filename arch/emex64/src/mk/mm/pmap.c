@@ -147,6 +147,23 @@ static int64_t pv_page(vm_address_t physical_address)
     return (pv_heads != NULL && idx < pv_pages) ? (int64_t)idx : -1;
 }
 
+vm_region_t pmap_get_physical_region(void)
+{
+    return (vm_region_t){
+        .address = VM_ADDRESS_MIN,
+        .size = (vm_size_t)EMEX64_PAGE_ROUND_DOWN(mmio_read64(EMEX64_MC_REG_SIZE)),
+    };
+}
+
+vm_region_t pmap_get_allocation_region(void)
+{
+    extern char __eboot_end[] __attribute__((visibility("hidden")));
+    return (vm_region_t){
+        .address = (vm_address_t)__eboot_end,
+        .size = (vm_size_t)(EMEX64_PAGE_ROUND_DOWN(mmio_read64(EMEX64_MC_REG_SIZE)) - (vm_size_t)__eboot_end),
+    };
+}
+
 static inline void pmap_tlb_flush(pmap_t pmap,
                                   vm_address_t address)
 {

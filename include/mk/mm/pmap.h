@@ -24,6 +24,7 @@
 
 #include <stdint.h>
 #include <mk/vm/vm_address.h>
+#include <mk/vm/vm_region.h>
 #include <mk/vm/vm_size.h>
 #include <mk/vm/vm_prot.h>
 #include <mk/mm/pm_flags.h>
@@ -40,6 +41,9 @@ typedef struct pmap {
 
 /* microkernel's physical map */
 extern pmap_t kernel_pmap;
+
+extern vm_region_t pmap_get_physical_region(void);
+extern vm_region_t pmap_get_allocation_region(void);
 
 extern mk_return_t pmap_allocate(pmap_t *pmap, uint16_t asid);
 
