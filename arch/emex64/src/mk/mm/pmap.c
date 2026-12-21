@@ -718,14 +718,14 @@ mk_return_t pmap_bootstrap(void)
     mkr = pm_allocate((vm_address_t*)&pv_heads, (vm_size_t)pv_pages * sizeof(*pv_heads));
     if(mkr != MK_SUCCESS)
     {
-        printf("[%T:PMAP:Bootstrap] failed to bootstrap phys to virt heads\n");
+        printf("[%T:PMAP:Bootstrap] failed to bootstrap phys to virt heads: %s\n", mk_error_string(mkr));
         return MK_FAILURE;
     }
 
     mkr = pm_allocate((vm_address_t*)&pv_usage, (vm_size_t)pv_pages);
     if(mkr != MK_SUCCESS)
     {
-        printf("[%T:PMAP:Bootstrap] failed to bootstrap phys to virt usage\n");
+        printf("[%T:PMAP:Bootstrap] failed to bootstrap phys to virt usage: %s\n", mk_error_string(mkr));
         return MK_FAILURE;
     }
 
