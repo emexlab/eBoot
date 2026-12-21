@@ -29,9 +29,9 @@
 #include <mk/types.h>
 #include <mk/atomic.h>
 
-static inline boolean_t __kobject_init(kobject_main_event_handler_t handler,
-                                       ObjBaseType base_type,
-                                       kobject_t ko)
+static inline void __kobject_init(kobject_main_event_handler_t handler,
+                                  ObjBaseType base_type,
+                                  kobject_t ko)
 {
     /* setting up kobject for usage */
     ko->refcount = 1;                           /* starting as retained for the caller, cuz the caller gets one reference */
@@ -46,8 +46,6 @@ static inline boolean_t __kobject_init(kobject_main_event_handler_t handler,
         spinlock_init(&ko->lock);
         spinlock_init(&ko->event_lock);
     }
-
-    return true;
 }
 
 static inline kobject_t __kobject_allocate(kobject_main_event_handler_t handler,
@@ -65,14 +63,10 @@ static inline kobject_t __kobject_allocate(kobject_main_event_handler_t handler,
     }
 
     kobject_t ko = (kobject_t)ko_address;
-    if(!__kobject_init(handler, base_type, ko))
-    {
-        slab_deallocate(ko_address);
-        return NULL;
-    }
+    __kobject_init(handler, base_type, ko);
 
     /* allocated by my runtime ^^ */
-    ko->memory_is_owned = true;
+    ko->memory_is_owned = TRUE;
 
     return ko;
 }
@@ -233,12 +227,7 @@ mk_return_t kobject_snapshot_to_address(vm_address_t address,
 
     /* zero out buffer (like calloc) */
     memset((void*)address, 0, (vm_size_t)object->main_handler(NULL, kObjEventInit, 0));
-    if(!__kobject_init(object->main_handler, kObjSnapshotType, (kobject_t)address))
-    {
-        /* didnt initialize :c */
-        mkr = MK_FAILURE;
-        goto out_unlock;
-    }
+    __kobject_init(object->main_handler, kObjSnapshotType, (kobject_t)address);
 
     /* set orig pointer if applicable */
     if(flavour == kObjSnapFlavourReferenced ||
@@ -251,7 +240,6 @@ mk_return_t kobject_snapshot_to_address(vm_address_t address,
     kobject_t koarr[2] = { (kobject_t)address, object };
     mkr = ((kobject_t)address)->main_handler(koarr, kObjEventSnapshot, 0);
 
-out_unlock:
     spinlock_unlock(&object->lock);
 out_release:
     /* release object if applicable */
