@@ -32,6 +32,20 @@
 /* the bootstrap */
 extern mk_return_t pm_bootstrap(void);
 
-/* yk, to allocate and release */
+/*
+ * those will allocate and release physical memory
+ * with actual physical mappings, nothing tho
+ * synchronizes the state with the rest, so if
+ * you do anything fishy, please do not use this
+ * layer, use the vm_* layer if you are able to and
+ * kernel_vm_map to allocate, deallocate and
+ * managing memory and it's protection at the kernel
+ * level.
+ *
+ * this is just meant as a low level helping allocator
+ * as the base of everything since vm_map_t is a
+ * kernel object and kernel object's are
+ * memory managed by the pm_* API.
+ */
 extern mk_return_t pm_allocate(vm_address_t *address, vm_size_t size, pm_flags_t flags);
 extern mk_return_t pm_deallocate(vm_address_t address);
