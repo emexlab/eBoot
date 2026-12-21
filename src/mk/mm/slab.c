@@ -23,6 +23,23 @@
 #include <mk/mm/slab.h>
 #include <mk/mm/pm.h>
 #include <string.h>
+#include <arch/cpu.h>
+
+/*
+ * this is the starting size class
+ * the next one after it is the power of 2
+ * of the minimum. (such as 16, 32, 64)
+ */
+#define SLAB_SIZE_CLASS_MIN     16
+
+/*
+ * those will mark if a slab size
+ * class allocation is free or occupied
+ * or if it is a continued block and
+ * such
+ */
+#define SLAB_BLOCK_FREE         0x0
+#define SLAB_BLOCK_OWND         0x1
 
 /*
  * for now we just bluntely allocate a
@@ -32,6 +49,18 @@
 mk_return_t slab_allocate(vm_address_t *address,
                           vm_size_t size)
 {
+    /*
+     * if the size exceeds the CPU page size
+     * we will automatically use the page
+     * manager allocator that allocates pages
+     * instead of slabs.
+     */
+    if(size > CPU_PAGE_SIZE)
+    {
+        return pm_allocate(address, size);
+    }
+
+    /* to be continued... */
     return pm_allocate(address, size);
 }
 

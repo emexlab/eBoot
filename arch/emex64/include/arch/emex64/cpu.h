@@ -22,6 +22,8 @@
 
 #pragma once
 
+#define CPU_PAGE_SIZE   0x2000
+
 static inline void cpu_relax(void)
 {
     __asm__ __volatile__("pause" : : : "memory");
