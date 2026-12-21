@@ -67,8 +67,8 @@ static inline void pm_set_state(natural_t page_idx,
 
 static inline natural_t pm_random_pfn(void)
 {
-    natural_t start_pfn = (natural_t)pm_region.address / CPU_PAGE_SIZE;
-    natural_t end_pfn = (natural_t)(pm_region.address + pm_region.size) / CPU_PAGE_SIZE;
+    natural_t start_pfn = (natural_t)(pm_region.address / CPU_PAGE_SIZE);
+    natural_t end_pfn = (natural_t)((pm_region.address + pm_region.size) / CPU_PAGE_SIZE);
     if(end_pfn <= start_pfn)
     {
         return 0;

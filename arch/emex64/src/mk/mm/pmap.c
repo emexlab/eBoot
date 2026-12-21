@@ -709,23 +709,22 @@ mk_return_t pmap_bootstrap(void)
 
     /* bootstrapping pv */
     pv_pages = phys_end >> 13;
-    mk_return_t mkr;
 
     /*
      * may the gods of computer science not kill me
      * for those horrible pointer casts.
      */
-    mkr = pm_allocate((vm_address_t*)&pv_heads, (vm_size_t)pv_pages * sizeof(*pv_heads));
+    mk_return_t mkr = pm_allocate((vm_address_t*)&pv_heads, (vm_size_t)(pv_pages * sizeof(*pv_heads)));
     if(mkr != MK_SUCCESS)
     {
-        printf("[%T:PMAP:Bootstrap] failed to bootstrap phys to virt heads: %s\n", mk_error_string(mkr));
+        printf("[%T:PMAP:Bootstrap] failed to allocate phys to virt heads: %s\n", mk_error_string(mkr));
         return MK_FAILURE;
     }
 
     mkr = pm_allocate((vm_address_t*)&pv_usage, (vm_size_t)pv_pages);
     if(mkr != MK_SUCCESS)
     {
-        printf("[%T:PMAP:Bootstrap] failed to bootstrap phys to virt usage: %s\n", mk_error_string(mkr));
+        printf("[%T:PMAP:Bootstrap] failed to allocate phys to virt usage: %s\n", mk_error_string(mkr));
         return MK_FAILURE;
     }
 
