@@ -34,10 +34,12 @@
  * snatched from old SNU(Shira Not Unix)
  * source. aka pmm.c
  */
-#define PAGE_FREE       0x0
-#define PAGE_HEAD       0x1
-#define PAGE_CONT       0x2
-#define PAGE_RESERVED   0x3
+typedef enum:uint8_t {
+    kPMStateFree =      0x0,
+    kPMStateHead =      0x1,
+    kPMStateCont =      0x2,
+    kPMStateReserved =  0x3,
+} pm_state_t;
 
 /* why is this code so fucking sexy UWU */
 static vm_address_t pm_space_start = VM_ADDRESS_MIN;
@@ -46,30 +48,29 @@ static vm_address_t pm_space_end = VM_ADDRESS_MIN;
 static vm_address_t pfmr_region_start = VM_ADDRESS_MIN;
 static vm_address_t pfmr_region_end = VM_ADDRESS_MIN;
 
-static vm_size_t total_alloc_pages = 0;
+static natural_t total_alloc_pages = 0;
 
 static uint8_t pm_seed = 0;
 
-static inline uint8_t pm_get_state(vm_offset_t page_idx)
+static inline pm_state_t pm_get_state(vm_offset_t page_idx)
 {
     uint8_t *bitmap = (uint8_t *)pfmr_region_start;
-    return (bitmap[page_idx / 4] >> ((page_idx % 4) * 2)) & 0x3;
+    return (pm_state_t)((bitmap[page_idx / 4] >> ((page_idx % 4) * 2)) & 0x3);
 }
 
-static inline void pm_set_state(uint64_t page_idx,
-                                 uint8_t state)
+static inline void pm_set_state(natural_t page_idx,
+                                pm_state_t state)
 {
     uint8_t *bitmap = (uint8_t *)pfmr_region_start;
-    vm_offset_t byte_idx = page_idx / 4;
-    uint64_t shift = (page_idx % 4) * 2;
+    natural_t byte_idx = page_idx / 4;
+    natural_t shift = (page_idx % 4) * 2;
     bitmap[byte_idx] = (uint8_t)((bitmap[byte_idx] & ~(0x3U << shift)) | ((state & 0x3U) << shift));
 }
 
-static inline uint64_t pm_random_pfn(void)
+static inline natural_t pm_random_pfn(void)
 {
-    vm_offset_t start_pfn = (uint64_t)pm_space_start / CPU_PAGE_SIZE;
-    vm_offset_t end_pfn = (uint64_t)pm_space_end / CPU_PAGE_SIZE;
-
+    natural_t start_pfn = (natural_t)pm_space_start / CPU_PAGE_SIZE;
+    natural_t end_pfn = (natural_t)pm_space_end / CPU_PAGE_SIZE;
     if(end_pfn <= start_pfn)
     {
         return 0;
@@ -80,7 +81,7 @@ static inline uint64_t pm_random_pfn(void)
 }
 
 /* state machine */
-static bool bootstrapped = false;
+static boolean_t bootstrapped = false;
 spinlock_t lock = SPINLOCK_INIT;
 
 mk_return_t pm_allocate(vm_address_t *address,
@@ -91,17 +92,17 @@ mk_return_t pm_allocate(vm_address_t *address,
         return MK_INVALID_ARGUMENT;
     }
 
-    vm_size_t needed_pages = CPU_PAGE_ROUND_UP(size) / CPU_PAGE_SIZE;
-    vm_address_t run_start = 0;
+    natural_t needed_pages = (natural_t)(CPU_PAGE_ROUND_UP(size) / CPU_PAGE_SIZE);
+    natural_t run_start = 0;
     vm_size_t run_length = 0;
 
-    vm_offset_t start_pfn = (vm_offset_t)(pm_space_start / CPU_PAGE_SIZE);
-    vm_offset_t start_idx = pm_random_pfn() - start_pfn;
+    natural_t start_pfn = (natural_t)(pm_space_start / CPU_PAGE_SIZE);
+    natural_t start_idx = pm_random_pfn() - start_pfn;
 
     spinlock_lock(&lock);
-    for(uint64_t i = start_idx; i < total_alloc_pages; i++)
+    for(natural_t i = start_idx; i < total_alloc_pages; i++)
     {
-        if(pm_get_state(i) == PAGE_FREE)
+        if(pm_get_state(i) == kPMStateFree)
         {
             if(run_length == 0)
             {
@@ -111,13 +112,13 @@ mk_return_t pm_allocate(vm_address_t *address,
 
             if(run_length == needed_pages)
             {
-                pm_set_state(run_start, PAGE_HEAD);
-                for(uint64_t j = 1; j < needed_pages; j++)
+                pm_set_state(run_start, kPMStateHead);
+                for(natural_t j = 1; j < needed_pages; j++)
                 {
-                    pm_set_state(run_start + j, PAGE_CONT);
+                    pm_set_state(run_start + j, kPMStateCont);
                 }
                 spinlock_unlock(&lock);
-                *address = (vm_address_t)((uint64_t)pm_space_start + (run_start * CPU_PAGE_SIZE));
+                *address = (vm_address_t)(pm_space_start + (run_start * CPU_PAGE_SIZE));
                 return MK_SUCCESS;
             }
         }
@@ -130,15 +131,15 @@ mk_return_t pm_allocate(vm_address_t *address,
     if(start_idx > 0)
     {
         run_length = 0;
-        uint64_t wrap_end = start_idx + needed_pages - 1;
+        natural_t wrap_end = start_idx + needed_pages - 1;
         if(wrap_end > total_alloc_pages)
         {
             wrap_end = total_alloc_pages;
         }
 
-        for(uint64_t i = 0; i < wrap_end; i++)
+        for(natural_t i = 0; i < wrap_end; i++)
         {
-            if(pm_get_state(i) == PAGE_FREE)
+            if(pm_get_state(i) == kPMStateFree)
             {
                 if(run_length == 0)
                 {
@@ -148,13 +149,13 @@ mk_return_t pm_allocate(vm_address_t *address,
 
                 if(run_length == needed_pages)
                 {
-                    pm_set_state(run_start, PAGE_HEAD);
-                    for(uint64_t j = 1; j < needed_pages; j++)
+                    pm_set_state(run_start, kPMStateHead);
+                    for(natural_t j = 1; j < needed_pages; j++)
                     {
-                        pm_set_state(run_start + j, PAGE_CONT);
+                        pm_set_state(run_start + j, kPMStateCont);
                     }
                     spinlock_unlock(&lock);
-                    *address = (vm_address_t)((uint64_t)pm_space_start + (run_start * CPU_PAGE_SIZE));
+                    *address = (vm_address_t)(pm_space_start + (run_start * CPU_PAGE_SIZE));
                     return MK_SUCCESS;
                 }
             }
@@ -187,26 +188,26 @@ mk_return_t pm_deallocate(vm_address_t address)
     }
 
     /* checking if physical page is allocated  */
-    uint64_t page_idx = (address - pm_space_start) / CPU_PAGE_SIZE;
+    natural_t page_idx = (natural_t)(address - pm_space_start / CPU_PAGE_SIZE);
     spinlock_lock(&lock);
-    if(pm_get_state(page_idx) != PAGE_HEAD)
+    if(pm_get_state(page_idx) != kPMStateHead)
     {
         spinlock_unlock(&lock);
         return MK_INVALID_ADDRESS;
     }
 
     /* releasing page */
-    pm_set_state(page_idx, PAGE_FREE);
+    pm_set_state(page_idx, kPMStateFree);
 
     /*
      * allocating physical pages which got allocated
      * in the same allocation.
      */
-    for(uint64_t i = page_idx + 1; i < total_alloc_pages; i++)
+    for(natural_t i = page_idx + 1; i < total_alloc_pages; i++)
     {
-        if(pm_get_state(i) == PAGE_CONT)
+        if(pm_get_state(i) == kPMStateCont)
         {
-            pm_set_state(i, PAGE_FREE);
+            pm_set_state(i, kPMStateFree);
         }
         else
         {
@@ -262,8 +263,8 @@ mk_return_t pm_reserve_range(vm_address_t address,
     /* now occupying the memory */
     for(vm_address_t cursor_address = page_aligned_address; cursor_address < page_aligned_end_address; cursor_address += CPU_PAGE_SIZE)
     {
-        uint64_t page_idx = (cursor_address - pm_space_start) / CPU_PAGE_SIZE;
-        pm_set_state(page_idx, PAGE_RESERVED);
+        natural_t page_idx = (natural_t)((cursor_address - pm_space_start) / CPU_PAGE_SIZE);
+        pm_set_state(page_idx, kPMStateReserved);
     }
     spinlock_unlock(&lock);
 
@@ -278,7 +279,6 @@ mk_return_t pm_bootstrap(void)
         spinlock_unlock(&lock);
         return MK_NO_SPACE;
     }
-    bootstrapped = true;
 
     pm_seed = randseed();
 
@@ -297,29 +297,29 @@ mk_return_t pm_bootstrap(void)
     pm_space_end = (vm_address_t)CPU_PAGE_ROUND_DOWN((vm_address_t)(allocator_region.address + allocator_region.size));
 
     /* calculating page management region properties */
-    uint64_t pmr_size = ((uint64_t)pm_space_end - (uint64_t)pm_space_start);
-    uint64_t pmr_page_count = pmr_size / CPU_PAGE_SIZE;
+    vm_size_t pmr_size = (vm_size_t)(pm_space_end - pm_space_start);
+    natural_t pmr_page_count = (natural_t)(pmr_size / CPU_PAGE_SIZE);
     verbosef("[%T:PM:Bootstrap] page_managed_region:  0x%llx - 0x%llx\n",  pm_space_start, pm_space_end);
     verbosef("[%T:PM:Bootstrap] page_managed_region.page_count: %llu\n", pmr_page_count);
 
     /* computing size needed for mark page */
-    uint64_t pfmr_size = CPU_PAGE_ROUND_UP((pmr_page_count + 3) / 4);
-    uint64_t pfmr_page_count = pfmr_size / CPU_PAGE_SIZE;
+    vm_size_t pfmr_size = CPU_PAGE_ROUND_UP((pmr_page_count + 3) / 4);
+    natural_t pfmr_page_count = (natural_t)(pfmr_size / CPU_PAGE_SIZE);
     pfmr_region_start = pm_space_start;
-    pfmr_region_end = (vm_address_t)((uint64_t)pm_space_start + (CPU_PAGE_SIZE * pfmr_page_count));
+    pfmr_region_end = (vm_address_t)(pm_space_start + (CPU_PAGE_SIZE * pfmr_page_count));
     pm_space_start = pfmr_region_end; /* so you cannot use this memory */
 
-    total_alloc_pages = ((uint64_t)pm_space_end - (uint64_t)pm_space_start) / CPU_PAGE_SIZE;
+    total_alloc_pages = (natural_t)((pm_space_end - pm_space_start) / CPU_PAGE_SIZE);
 
     /* zero out the bitmap */
-    uint8_t *bitmap = (uint8_t *)pfmr_region_start;
-    memset(bitmap, 0, pfmr_size);
+    memset((void*)pfmr_region_start, 0, pfmr_size);
 
     verbosef("[%T:PM:Bootstrap] page_frame_memory_region.size: %llu bytes\n", pfmr_region_end - pfmr_region_start);
     verbosef("[%T:PM:Bootstrap] page_frame_memory_region.page_count: %llu\n", pfmr_page_count);
     verbosef("[%T:PM:Bootstrap] page_frame_memory_region: 0x%llx - 0x%llx\n", pfmr_region_start, pfmr_region_end);
     verbosef("[%T:PM:Bootstrap] page_manager_allocation_region: 0x%llx - 0x%llx\n", pm_space_start, pm_space_end);
 
+    bootstrapped = true;
     spinlock_unlock(&lock);
 
     return MK_SUCCESS;
