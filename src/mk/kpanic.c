@@ -29,7 +29,7 @@
 [[noreturn]] void kpanic(const char *fmt, ...)
 {
     vm_address_t address;
-    mk_return_t mkr = pm_allocate(&address, KPANIC_BUF_SIZE);
+    mk_return_t mkr = pm_allocate(&address, KPANIC_BUF_SIZE, 0);
     if(mkr != MK_SUCCESS)
     {
         /* fuck */

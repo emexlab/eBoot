@@ -60,7 +60,7 @@ static struct pv_entry *pv_allocate(void)
     if(pv_free_list == NULL)
     {
         vm_address_t address;
-        mk_return_t mkr = pm_allocate(&address, EMEX64_PAGE_SIZE);
+        mk_return_t mkr = pm_allocate(&address, EMEX64_PAGE_SIZE, 0);
         if(mkr != MK_SUCCESS)
         {
             return NULL;
@@ -175,7 +175,7 @@ static vm_address_t pmap_allocate_table(void)
 {
     /* let's hope it is ready */
     vm_address_t table_address;
-    mk_return_t mkr = pm_allocate(&table_address, (vm_size_t)EMEX64_PAGE_SIZE);
+    mk_return_t mkr = pm_allocate(&table_address, (vm_size_t)EMEX64_PAGE_SIZE, 0);
     if(mkr != MK_SUCCESS)
     {
         return VM_ADDRESS_MIN;
@@ -197,7 +197,7 @@ static inline vm_address_t pmap_decode_pfn(uint64_t entry)
 
 static inline uint64_t pmap_encode_flags(pmap_t pmap,
                                          vm_prot_t protection,
-                                         pm_flags_t flags,
+                                         pmap_flags_t flags,
                                          bool mmio)
 {
     (void)flags;
@@ -396,7 +396,7 @@ mk_return_t pmap_enter(pmap_t pmap,
                        vm_address_t address,
                        vm_address_t physical_address,
                        vm_prot_t protection,
-                       pm_flags_t flags)
+                       pmap_flags_t flags)
 {
     if(pmap == NULL || pmap->root_table == VM_ADDRESS_MIN || address >= EMEX64_VA_MAX)
     {
@@ -554,7 +554,7 @@ mk_return_t pmap_protect(pmap_t pmap,
                 requires_mmio = TRUE;
             }
 
-            pm_flags_t flags = PM_FLAG_WIRED;
+            pmap_flags_t flags = PMAP_FLAGS_WIRED;
             uint64_t pfn_bits = *((uint64_t*)pte_address) & EMEX64_MMU_PTB_PFN_MASK;
             *((uint64_t*)pte_address) = pfn_bits | pmap_encode_flags(pmap, new_protection, flags, requires_mmio) | (*((uint64_t*)pte_address) & PMAP_PTE_USAGE);
             pmap_tlb_flush(pmap, addr);
@@ -714,14 +714,14 @@ mk_return_t pmap_bootstrap(void)
      * may the gods of computer science not kill me
      * for those horrible pointer casts.
      */
-    mk_return_t mkr = pm_allocate((vm_address_t*)&pv_heads, (vm_size_t)(pv_pages * sizeof(*pv_heads)));
+    mk_return_t mkr = pm_allocate((vm_address_t*)&pv_heads, (vm_size_t)(pv_pages * sizeof(*pv_heads)), 0);
     if(mkr != MK_SUCCESS)
     {
         printf("[%T:PMAP:Bootstrap] failed to allocate phys to virt heads: %s\n", mk_error_string(mkr));
         return MK_FAILURE;
     }
 
-    mkr = pm_allocate((vm_address_t*)&pv_usage, (vm_size_t)pv_pages);
+    mkr = pm_allocate((vm_address_t*)&pv_usage, (vm_size_t)pv_pages, 0);
     if(mkr != MK_SUCCESS)
     {
         printf("[%T:PMAP:Bootstrap] failed to allocate phys to virt usage: %s\n", mk_error_string(mkr));
@@ -745,7 +745,7 @@ mk_return_t pmap_bootstrap(void)
     /* first the usual address space */
     for(vm_address_t address = 0; address < phys_end; address += EMEX64_PAGE_SIZE)
     {
-        mkr = pmap_enter(kernel_pmap, address, address, VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE, PM_FLAG_WIRED);
+        mkr = pmap_enter(kernel_pmap, address, address, VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE, PMAP_FLAGS_WIRED);
         if(mkr != MK_SUCCESS)
         {
             printf("[%T:PMAP:Bootstrap] failed to add physical address space page entry to kernel pmap: %s\n", mk_error_string(mkr));

@@ -83,59 +83,98 @@ static boolean_t bootstrapped = FALSE;
 spinlock_t lock = SPINLOCK_INIT;
 
 mk_return_t pm_allocate(vm_address_t *address,
-                        vm_size_t size)
+                        vm_size_t size,
+                        pm_flags_t flags)
 {
     if(size == VM_SIZE_MIN || address == NULL)
     {
         return MK_INVALID_ARGUMENT;
     }
 
-    natural_t needed_pages = (natural_t)(CPU_PAGE_ROUND_UP(size) / CPU_PAGE_SIZE);
-    natural_t run_start = 0;
-    vm_size_t run_length = 0;
-
-    natural_t start_pfn = (natural_t)(pm_region.address / CPU_PAGE_SIZE);
-    natural_t start_idx = pm_random_pfn() - start_pfn;
-
-    spinlock_lock(&lock);
-    for(natural_t i = start_idx; i < total_alloc_pages; i++)
+    /* reject unknown flags */
+    if((flags & ~PM_FLAGS_ALL) != 0)
     {
-        if(pm_get_state(i) == kPMStateFree)
-        {
-            if(run_length == 0)
-            {
-                run_start = i;
-            }
-            run_length++;
-
-            if(run_length == needed_pages)
-            {
-                pm_set_state(run_start, kPMStateHead);
-                for(natural_t j = 1; j < needed_pages; j++)
-                {
-                    pm_set_state(run_start + j, kPMStateCont);
-                }
-                spinlock_unlock(&lock);
-                *address = (vm_address_t)(pm_region.address + (run_start * CPU_PAGE_SIZE));
-                return MK_SUCCESS;
-            }
-        }
-        else
-        {
-            run_length = 0;
-        }
+        return MK_INVALID_ARGUMENT;
     }
 
-    if(start_idx > 0)
+    /* placement checks */
+    pm_flags_t placement = flags & (PM_FLAGS_FIXED | PM_FLAGS_ANYWHERE);
+    if(placement == 0)
     {
-        run_length = 0;
-        natural_t wrap_end = start_idx + needed_pages - 1;
-        if(wrap_end > total_alloc_pages)
+        flags |= PM_FLAGS_ANYWHERE;
+    }
+    else if(placement == (PM_FLAGS_FIXED | PM_FLAGS_ANYWHERE))
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    /*
+     * fixed means that we have to preserve
+     * a few regions of memory anddddd
+     * to do that we need to.. preserve a few
+     * regions of memory xD
+     */
+    if((flags & PM_FLAGS_FIXED) != 0)
+    {
+        if(size == VM_SIZE_MIN)
         {
-            wrap_end = total_alloc_pages;
+            return MK_INVALID_ARGUMENT;
         }
 
-        for(natural_t i = 0; i < wrap_end; i++)
+        /*
+         * start boundary has to be page aligned
+         * obviously.
+         */
+        vm_address_t page_aligned_address = CPU_PAGE_ROUND_DOWN(*address);
+        if(page_aligned_address >= pm_region.address)
+        {
+            return MK_INVALID_ADDRESS;
+        }
+
+        /* now we need to know if the end fits lol */
+        vm_address_t end_address = *address + size;
+        vm_address_t page_aligned_end_address = (end_address < *address) ? (pm_region.address + pm_region.size) : CPU_PAGE_ROUND_UP(end_address);
+        if(page_aligned_end_address <= pm_region.address)
+        {
+            return MK_INVALID_ADDRESS;
+        }
+
+        /*
+         * having to rearrange both bounds
+         * so they touch only page managed
+         * memory.
+         */
+        if(page_aligned_address < pm_region.address)
+        {
+            page_aligned_address = pm_region.address;
+        }
+        if(page_aligned_end_address > (pm_region.address + pm_region.size))
+        {
+            page_aligned_end_address = (pm_region.address + pm_region.size);
+        }
+
+        spinlock_lock(&lock);
+        /* now occupying the memory */
+        for(vm_address_t cursor_address = page_aligned_address; cursor_address < page_aligned_end_address; cursor_address += CPU_PAGE_SIZE)
+        {
+            natural_t page_idx = (natural_t)((cursor_address - pm_region.address) / CPU_PAGE_SIZE);
+            pm_set_state(page_idx, kPMStateReserved);
+        }
+        spinlock_unlock(&lock);
+
+        return MK_SUCCESS;
+    }
+    else
+    {
+        natural_t needed_pages = (natural_t)(CPU_PAGE_ROUND_UP(size) / CPU_PAGE_SIZE);
+        natural_t run_start = 0;
+        vm_size_t run_length = 0;
+
+        natural_t start_pfn = (natural_t)(pm_region.address / CPU_PAGE_SIZE);
+        natural_t start_idx = pm_random_pfn() - start_pfn;
+
+        spinlock_lock(&lock);
+        for(natural_t i = start_idx; i < total_alloc_pages; i++)
         {
             if(pm_get_state(i) == kPMStateFree)
             {
@@ -162,8 +201,46 @@ mk_return_t pm_allocate(vm_address_t *address,
                 run_length = 0;
             }
         }
+
+        if(start_idx > 0)
+        {
+            run_length = 0;
+            natural_t wrap_end = start_idx + needed_pages - 1;
+            if(wrap_end > total_alloc_pages)
+            {
+                wrap_end = total_alloc_pages;
+            }
+
+            for(natural_t i = 0; i < wrap_end; i++)
+            {
+                if(pm_get_state(i) == kPMStateFree)
+                {
+                    if(run_length == 0)
+                    {
+                        run_start = i;
+                    }
+                    run_length++;
+
+                    if(run_length == needed_pages)
+                    {
+                        pm_set_state(run_start, kPMStateHead);
+                        for(natural_t j = 1; j < needed_pages; j++)
+                        {
+                            pm_set_state(run_start + j, kPMStateCont);
+                        }
+                        spinlock_unlock(&lock);
+                        *address = (vm_address_t)(pm_region.address + (run_start * CPU_PAGE_SIZE));
+                        return MK_SUCCESS;
+                    }
+                }
+                else
+                {
+                    run_length = 0;
+                }
+            }
+        }
+        spinlock_unlock(&lock);
     }
-    spinlock_unlock(&lock);
 
     /* out of memory =< */
     return MK_RESOURCE_SHORTAGE;
@@ -208,58 +285,6 @@ mk_return_t pm_deallocate(vm_address_t address)
             break;
         }
         pm_set_state(i, kPMStateFree);
-    }
-    spinlock_unlock(&lock);
-
-    return MK_SUCCESS;
-}
-
-mk_return_t pm_reserve_range(vm_address_t address,
-                             vm_size_t size)
-{
-    if(size == VM_SIZE_MIN)
-    {
-        return MK_INVALID_ARGUMENT;
-    }
-
-    /*
-     * start boundary has to be page aligned
-     * obviously.
-     */
-    vm_address_t page_aligned_address = CPU_PAGE_ROUND_DOWN(address);
-    if(page_aligned_address >= pm_region.address)
-    {
-        return MK_INVALID_ADDRESS;
-    }
-
-    /* now we need to know if the end fits lol */
-    vm_address_t end_address = address + size;
-    vm_address_t page_aligned_end_address = (end_address < address) ? (pm_region.address + pm_region.size) : CPU_PAGE_ROUND_UP(end_address);
-    if(page_aligned_end_address <= pm_region.address)
-    {
-        return MK_INVALID_ADDRESS;
-    }
-
-    /*
-     * having to rearrange both bounds
-     * so they touch only page managed
-     * memory.
-     */
-    if(page_aligned_address < pm_region.address)
-    {
-        page_aligned_address = pm_region.address;
-    }
-    if(page_aligned_end_address > (pm_region.address + pm_region.size))
-    {
-        page_aligned_end_address = (pm_region.address + pm_region.size);
-    }
-
-    spinlock_lock(&lock);
-    /* now occupying the memory */
-    for(vm_address_t cursor_address = page_aligned_address; cursor_address < page_aligned_end_address; cursor_address += CPU_PAGE_SIZE)
-    {
-        natural_t page_idx = (natural_t)((cursor_address - pm_region.address) / CPU_PAGE_SIZE);
-        pm_set_state(page_idx, kPMStateReserved);
     }
     spinlock_unlock(&lock);
 

@@ -65,7 +65,7 @@ static spinlock_t lock = SPINLOCK_INIT;
 mk_return_t slab_allocate(vm_address_t *address,
                           vm_size_t size)
 {
-    return pm_allocate(address, size);
+    return pm_allocate(address, size, PM_FLAGS_ANYWHERE);
 }
 
 mk_return_t slab_callocate(vm_address_t *address,
@@ -99,7 +99,7 @@ mk_return_t slab_bootstrap(void)
 
     /* we need the start of the first slab */
     vm_address_t slab_start;
-    mk_return_t mkr = pm_allocate(&slab_start, CPU_PAGE_SIZE);
+    mk_return_t mkr = pm_allocate(&slab_start, CPU_PAGE_SIZE, PM_FLAGS_ANYWHERE);
     if(mkr != MK_SUCCESS)
     {
         spinlock_unlock(&lock);

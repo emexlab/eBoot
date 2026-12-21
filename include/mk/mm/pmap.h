@@ -27,7 +27,7 @@
 #include <mk/vm/vm_region.h>
 #include <mk/vm/vm_size.h>
 #include <mk/vm/vm_prot.h>
-#include <mk/mm/pm_flags.h>
+#include <mk/mm/pmap_flags.h>
 #include <mk/mk_return.h>
 #include <mk/kobject.h>
 #include <mk/types.h>
@@ -47,7 +47,7 @@ extern vm_region_t pmap_get_allocation_region(void);
 
 extern mk_return_t pmap_allocate(pmap_t *pmap, uint16_t asid);
 
-extern mk_return_t pmap_enter(pmap_t pmap, vm_address_t address, vm_address_t physical_address, vm_prot_t protection, pm_flags_t flags);
+extern mk_return_t pmap_enter(pmap_t pmap, vm_address_t address, vm_address_t physical_address, vm_prot_t protection, pmap_flags_t flags);
 extern mk_return_t pmap_remove(pmap_t pmap, vm_address_t address, vm_size_t size);
 extern mk_return_t pmap_protect(pmap_t pmap, vm_address_t address, vm_size_t size, vm_prot_t new_protection);
 extern mk_return_t pmap_physical_protect(vm_address_t physical_address, vm_prot_t new_protection);
