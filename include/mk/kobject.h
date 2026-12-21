@@ -121,7 +121,7 @@ struct kobject {
     kobject_t *orig;
 };
 
-extern mk_return_t kobject_alloc(kobject_t **ko, kobject_main_event_handler_t handler);
+extern mk_return_t kobject_allocate(kobject_t **ko, kobject_main_event_handler_t handler);
 extern mk_return_t kobject_copy(kobject_t **ko_copy, kobject_t *ko);
 extern mk_return_t kobject_snapshot(kobject_snapshot_t **kos, kobject_t *ko, ObjSnapFlavour flavour);
 extern mk_return_t kobject_size(kobject_t *ko, vm_size_t *size);

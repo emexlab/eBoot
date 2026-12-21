@@ -49,8 +49,8 @@ static inline bool __kobject_init(kobject_main_event_handler_t handler,
     return true;
 }
 
-static inline kobject_t *__kobject_alloc(kobject_main_event_handler_t handler,
-                                         ObjBaseType base_type)
+static inline kobject_t *__kobject_allocate(kobject_main_event_handler_t handler,
+                                            ObjBaseType base_type)
 {
     /* get object size first */
     vm_size_t size = (vm_size_t)handler(NULL, kObjEventInit, 0);
@@ -76,15 +76,15 @@ static inline kobject_t *__kobject_alloc(kobject_main_event_handler_t handler,
     return ko;
 }
 
-mk_return_t kobject_alloc(kobject_t **ko,
-                          kobject_main_event_handler_t handler)
+mk_return_t kobject_allocate(kobject_t **ko,
+                             kobject_main_event_handler_t handler)
 {
     if(handler == NULL || ko == NULL)
     {
         return MK_INVALID_ARGUMENT;
     }
 
-    kobject_t *ko_new = __kobject_alloc(handler, kObjObjectType);
+    kobject_t *ko_new = __kobject_allocate(handler, kObjObjectType);
     if(ko_new == NULL)
     {
         return MK_FAILURE;
@@ -113,7 +113,7 @@ mk_return_t kobject_copy(kobject_t **ko_copy,
 
     spinlock_lock(&ko->lock);
 
-    kobject_t *ko_new = __kobject_alloc(ko->main_handler, kObjObjectType);
+    kobject_t *ko_new = __kobject_allocate(ko->main_handler, kObjObjectType);
     if(ko_new == NULL)
     {
         spinlock_unlock(&ko->lock);
@@ -155,7 +155,7 @@ mk_return_t kobject_snapshot(kobject_snapshot_t **kos,
 
     spinlock_lock(&ko->lock);
 
-    kobject_t *ko_snap = __kobject_alloc(ko->main_handler, kObjSnapshotType);
+    kobject_t *ko_snap = __kobject_allocate(ko->main_handler, kObjSnapshotType);
     if(ko_snap == NULL)
     {
         mkr = MK_FAILURE;
