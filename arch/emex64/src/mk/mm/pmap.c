@@ -655,7 +655,7 @@ static bool pv_test(vm_address_t physical_address,
     for(struct pv_entry *pv = pv_heads[idx]; pv != NULL; pv = pv->next)
     {
         vm_address_t pte_address = pmap_walk(pv->pmap, pv->virtual_address, false);
-        if(pte_address == VM_ADDRESS_MIN && (*((uint64_t*)pte_address) & bit) != 0)
+        if(pte_address != VM_ADDRESS_MIN && (*((uint64_t*)pte_address) & bit) != 0)
         {
             return true;
         }
@@ -675,7 +675,7 @@ static void pv_clear(vm_address_t physical_address,
     for(struct pv_entry *pv = pv_heads[idx]; pv != NULL; pv = pv->next)
     {
         vm_address_t pte_address = pmap_walk(pv->pmap, pv->virtual_address, false);
-        if(pte_address == VM_ADDRESS_MIN && (*((uint64_t*)pte_address) & bit) != 0)
+        if(pte_address != VM_ADDRESS_MIN && (*((uint64_t*)pte_address) & bit) != 0)
         {
             *((uint64_t*)pte_address) &= ~bit;
             pmap_tlb_flush(pv->pmap, pv->virtual_address);
