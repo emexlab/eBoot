@@ -65,18 +65,6 @@ static spinlock_t lock = SPINLOCK_INIT;
 mk_return_t slab_allocate(vm_address_t *address,
                           vm_size_t size)
 {
-    /*
-     * if the size exceeds the CPU page size
-     * we will automatically use the page
-     * manager allocator that allocates pages
-     * instead of slabs.
-     */
-    if(size > CPU_PAGE_SIZE)
-    {
-        return pm_allocate(address, size);
-    }
-
-    /* to be continued... */
     return pm_allocate(address, size);
 }
 
@@ -85,7 +73,7 @@ mk_return_t slab_callocate(vm_address_t *address,
                            vm_size_t size)
 {
     size = count * size;
-    mk_return_t mkr = pm_allocate(address, size);
+    mk_return_t mkr = slab_allocate(address, size);
     if(mkr != MK_SUCCESS)
     {
         return mkr;
