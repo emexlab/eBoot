@@ -47,11 +47,5 @@
 #define GUI_GLYPH_BYTES         16
 #define GUI_MARGIN              2
 
-#include <fw.h>
-
-extern uint16_t gui_line, gui_column;
-extern unsigned char iso_font[256 * 16];
-extern const uint8_t la_logo[440], emex_logo[440];
-
 int display_init(void);
 void display_get_fb(uint64_t *fb_base, uint64_t *fb_size);
