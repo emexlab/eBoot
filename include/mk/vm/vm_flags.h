@@ -22,8 +22,10 @@
 
 #pragma once
 
+#include <mk/types.h>
+
 /* the way somethere is allocated */
-typedef uint32_t vm_flags_t;
+typedef natural_t vm_flags_t;
 
 #define VM_FLAGS_FIXED          (vm_flags_t)0x0000
 #define VM_FLAGS_ANYWHERE       (vm_flags_t)0x0001

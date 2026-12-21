@@ -22,19 +22,19 @@
 
 #pragma once
 
-#include <stdint.h>
+#include <mk/types.h>
 
 /*
  * the protection type indicates the
  * capability a task has over a page
  */
-typedef uint32_t vm_prot_t;
+typedef natural_t vm_prot_t;
 
 /* permissions */
-#define VM_PROT_NONE    ((vm_prot_t) 0x00)
-#define VM_PROT_READ    ((vm_prot_t) 0x01)
-#define VM_PROT_WRITE   ((vm_prot_t) 0x02)
-#define VM_PROT_EXECUTE ((vm_prot_t) 0x04)
+#define VM_PROT_NONE    ((vm_prot_t)0x0000)
+#define VM_PROT_READ    ((vm_prot_t)0x0001)
+#define VM_PROT_WRITE   ((vm_prot_t)0x0002)
+#define VM_PROT_EXECUTE ((vm_prot_t)0x0004)
 
 /* common combinations */
 #define VM_PROT_DEFAULT (VM_PROT_READ | VM_PROT_WRITE)

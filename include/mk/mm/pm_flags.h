@@ -22,14 +22,14 @@
 
 #pragma once
 
-#include <stdint.h>
+#include <mk/types.h>
 
 /*
  * this flags type indicates the
  * attributes of a physical map
  * entry.
  */
-typedef uint32_t pm_flags_t;
+typedef natural_t pm_flags_t;
 
 /* flags */
 #define PM_FLAGS_PAGE_ALIGNED   (pm_flags_t)0x0001
