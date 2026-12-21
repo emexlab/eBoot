@@ -265,31 +265,31 @@ out_release:
 }
 
 /* reference: https://github.com/emexlab/Nyxian/blob/main/Nyxian/LindChain/ProcEnvironment/Surface/libkern/obj/reference.c */
-mk_return_t kobject_retain(kobject_t ko)
+mk_return_t kobject_retain(kobject_t object)
 {
-    if(!ko->memory_is_owned)
+    if(!object->memory_is_owned)
     {
-        kpanic("object with type %d was attempted to retain while unowned", ko->base_type);
+        kpanic("object with type %d was attempted to retain while unowned", object->base_type);
     }
 
     /* performing retain if valid */
     for(;;)
     {
         /* retaining object */
-        uint32_t current = cpu_atomic_load_rlx_u32(&ko->refcount);
+        uint32_t current = cpu_atomic_load_rlx_u32(&object->refcount);
         do
         {
-            if(current == 0 || current == UINT32_MAX || cpu_atomic_load_acq_u32(&ko->state) == kObjStateInvalid)
+            if(current == 0 || current == UINT32_MAX || cpu_atomic_load_acq_u32(&object->state) == kObjStateInvalid)
             {
                 return MK_FAILURE;
             }
-        } while(!cpu_atomic_cas_acq_u32(&ko->refcount, &current, current + 1));
+        } while(!cpu_atomic_cas_acq_u32(&object->refcount, &current, current + 1));
 
         /* performing another check */
-        if(cpu_atomic_load_acq_u32(&ko->state) == kObjStateInvalid)
+        if(cpu_atomic_load_acq_u32(&object->state) == kObjStateInvalid)
         {
             /* rollback using release logic */
-            kobject_release(ko);
+            kobject_release(object);
             return MK_FAILURE;
         }
             
@@ -299,48 +299,39 @@ mk_return_t kobject_retain(kobject_t ko)
     return MK_FAILURE;
 }
 
-void kobject_invalidate(kobject_t ko)
+void kobject_invalidate(kobject_t object)
 {
-    /*
-     * TODO: we need events...
-     *
-     * kobject_event_trigger(ko, kObjEventInvalidate, 0);
-     */
-    cpu_atomic_store_rel_u32(&(ko->state), kObjStateInvalid);
+    kobject_event_trigger(object, kObjEventInvalidate, 0);
+    cpu_atomic_store_rel_u32(&(object->state), kObjStateInvalid);
 }
 
-void kobject_release(kobject_t ko)
+void kobject_release(kobject_t object)
 {
     /* releasing and trying to get the old reference count */
-    uint32_t old = cpu_atomic_fetch_sub_acq_rel_u32(&ko->refcount, 1);
+    uint32_t old = cpu_atomic_fetch_sub_acq_rel_u32(&object->refcount, 1);
     if(old == 1)
     {
-        /*
-         * TODO: we need events...
-         *
-         * kobject_event_trigger(ko, kObjEventDeinit, 0);
-         */
-        ko->main_handler(&ko, kObjEventDeinit, 0);
+        kobject_event_trigger(object, kObjEventDeinit, 0);
 
         /* some object's need special handling */
-        switch(ko->base_type)
+        switch(object->base_type)
         {
             case kObjObjectType:
                 break;
             case kObjSnapshotType:
-                if(ko->orig != NULL)
+                if(object->orig != NULL)
                 {
-                    kobject_release(ko->orig);
+                    kobject_release(object->orig);
                 }
                 break;
             default:
-                kpanic("unknown object %d type got deinitilized", ko->base_type);
+                kpanic("unknown object %d type got deinitilized", object->base_type);
                 break;
         }
 
-        if(ko->memory_is_owned)
+        if(object->memory_is_owned)
         {
-            slab_deallocate((vm_address_t)ko);
+            slab_deallocate((vm_address_t)object);
         }
     }
     else if(old <= 0)
@@ -349,7 +340,7 @@ void kobject_release(kobject_t ko)
          * happens on reference underflow, by design a
          * panic cuz this never happens legitimately
          */
-        kpanic("reference underflow on kobject @ %p with main event handler @ %p", ko, ko->main_handler);
+        kpanic("reference underflow on kobject @ %p with main event handler @ %p", object, object->main_handler);
     }
 }
 
