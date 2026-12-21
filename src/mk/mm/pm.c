@@ -52,7 +52,7 @@ static natural_t total_alloc_pages = 0;
 
 static uint8_t pm_seed = 0;
 
-static inline pm_state_t pm_get_state(vm_offset_t page_idx)
+static inline pm_state_t pm_get_state(natural_t page_idx)
 {
     uint8_t *bitmap = (uint8_t *)pfmr_region_start;
     return (pm_state_t)((bitmap[page_idx / 4] >> ((page_idx % 4) * 2)) & 0x3);
@@ -81,7 +81,7 @@ static inline natural_t pm_random_pfn(void)
 }
 
 /* state machine */
-static boolean_t bootstrapped = false;
+static boolean_t bootstrapped = FALSE;
 spinlock_t lock = SPINLOCK_INIT;
 
 mk_return_t pm_allocate(vm_address_t *address,
@@ -205,14 +205,11 @@ mk_return_t pm_deallocate(vm_address_t address)
      */
     for(natural_t i = page_idx + 1; i < total_alloc_pages; i++)
     {
-        if(pm_get_state(i) == kPMStateCont)
-        {
-            pm_set_state(i, kPMStateFree);
-        }
-        else
+        if(pm_get_state(i) != kPMStateCont)
         {
             break;
         }
+        pm_set_state(i, kPMStateFree);
     }
     spinlock_unlock(&lock);
 
@@ -319,7 +316,7 @@ mk_return_t pm_bootstrap(void)
     verbosef("[%T:PM:Bootstrap] page_frame_memory_region: 0x%llx - 0x%llx\n", pfmr_region_start, pfmr_region_end);
     verbosef("[%T:PM:Bootstrap] page_manager_allocation_region: 0x%llx - 0x%llx\n", pm_space_start, pm_space_end);
 
-    bootstrapped = true;
+    bootstrapped = TRUE;
     spinlock_unlock(&lock);
 
     return MK_SUCCESS;

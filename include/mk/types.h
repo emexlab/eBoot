@@ -29,3 +29,12 @@
 typedef uint32_t natural_t;
 typedef int32_t integer_t;
 typedef bool boolean_t;
+
+/* boolean_t */
+#ifndef TRUE
+#define TRUE    1
+#endif /* TRUE */
+
+#ifndef FALSE
+#define FALSE   0
+#endif /* FALSE */
