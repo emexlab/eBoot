@@ -28,5 +28,5 @@
 typedef uintptr_t vm_size_t;
 
 /* constants */
-#define VM_SIZE_MIN  ((vm_size_t)(0x0))
-#define VM_SIZE_MAX  ((vm_size_t)(UINTPTR_MAX))
+#define VM_SIZE_MIN ((vm_size_t)(0x0))
+#define VM_SIZE_MAX ((vm_size_t)(UINTPTR_MAX))

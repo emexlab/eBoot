@@ -25,12 +25,12 @@
 /* the way somethere is allocated */
 typedef uint32_t vm_flags_t;
 
-#define VM_FLAGS_FIXED              (vm_flags_t)0x0000
-#define VM_FLAGS_ANYWHERE           (vm_flags_t)0x0001
-#define VM_FLAGS_PURGABLE           (vm_flags_t)0x0002
-#define VM_FLAGS_RANDOM_ADDR        (vm_flags_t)0x0008  /* enabled by default */
-#define VM_FLAGS_PERMANENT          (vm_flags_t)0x0080
-#define VM_FLAGS_OVERWRITE          (vm_flags_t)0x4000
+#define VM_FLAGS_FIXED          (vm_flags_t)0x0000
+#define VM_FLAGS_ANYWHERE       (vm_flags_t)0x0001
+#define VM_FLAGS_PURGABLE       (vm_flags_t)0x0002
+#define VM_FLAGS_RANDOM_ADDR    (vm_flags_t)0x0008  /* enabled by default */
+#define VM_FLAGS_PERMANENT      (vm_flags_t)0x0080
+#define VM_FLAGS_OVERWRITE      (vm_flags_t)0x4000
 
-#define VM_FLAGS_USER_ALLOCATE      (VM_FLAGS_FIXED | VM_FLAGS_ANYWHERE | VM_FLAGS_PURGABLE | VM_FLAGS_RANDOM_ADDR | VM_FLAGS_PERMANENT | VM_FLAGS_OVERWRITE)
-#define VM_FLAGS_ALL                (VM_FLAGS_FIXED | VM_FLAGS_ANYWHERE | VM_FLAGS_PURGABLE | VM_FLAGS_RANDOM_ADDR | VM_FLAGS_PERMANENT | VM_FLAGS_OVERWRITE)
+#define VM_FLAGS_USER_ALLOCATE  (VM_FLAGS_FIXED | VM_FLAGS_ANYWHERE | VM_FLAGS_PURGABLE | VM_FLAGS_RANDOM_ADDR | VM_FLAGS_PERMANENT | VM_FLAGS_OVERWRITE)
+#define VM_FLAGS_ALL            (VM_FLAGS_FIXED | VM_FLAGS_ANYWHERE | VM_FLAGS_PURGABLE | VM_FLAGS_RANDOM_ADDR | VM_FLAGS_PERMANENT | VM_FLAGS_OVERWRITE)
