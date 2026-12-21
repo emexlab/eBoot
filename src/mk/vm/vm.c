@@ -37,7 +37,7 @@ static inline uint16_t vm_asid_counter_gib(void)
     return asid;
 }
 
-static mk_return_t mk_vm_map_main_handler(kobject_t **karr,
+static mk_return_t mk_vm_map_main_handler(kobject_t *karr,
                                           ObjEvent event,
                                           uint64_t value)
 {
@@ -70,7 +70,7 @@ static mk_return_t mk_vm_map_main_handler(kobject_t **karr,
         case kObjEventSnapshot:
             return MK_NOT_SUPPORTED;
         case kObjEventDeinit:
-            kobject_release((kobject_t*)map->pmap);
+            kobject_release((kobject_t)map->pmap);
             verbosef("[%T:MKVMMap:Deinit] deinitializing vm_map @ %p\n", map);
             [[fallthrough]];
         case kObjEventInvalidate:
@@ -102,7 +102,7 @@ mk_return_t vm_map_allocate(vm_map_t *map,
     }
 
     vm_map_t new_map;
-    mk_return_t mkr = kobject_allocate((kobject_t**)&new_map, mk_vm_map_main_handler);
+    mk_return_t mkr = kobject_allocate((kobject_t*)&new_map, mk_vm_map_main_handler);
     if(mkr != MK_SUCCESS)
     {
         return MK_INVALID_ARGUMENT;

@@ -65,19 +65,19 @@ typedef enum: uint8_t {
 } ObjSnapFlavour;
 
 /* microkernel object types */
-typedef struct kobject kobject_t;
-typedef struct kobject kobject_snapshot_t;
+typedef struct kobject *kobject_t;
+typedef kobject_t kobject_snapshot_t;
 
 /* microkernel object event type */
 typedef struct kevent kobject_event_t;
 
-typedef mk_return_t (*kobject_main_event_handler_t)(kobject_t**, ObjEvent, uint64_t);
+typedef mk_return_t (*kobject_main_event_handler_t)(kobject_t*, ObjEvent, uint64_t);
 typedef bool (*kobject_event_handler_t)(ObjEvent, uint64_t, kobject_event_t*);
 
 struct kevent {
     kobject_event_t *previous;                      /* pointer to previous event */
     kobject_event_t *next;                          /* pointer to next event */
-    kobject_t *owner;                               /* pointer of who owns the event */
+    kobject_t owner;                                /* pointer of who owns the event */
     kobject_event_handler_t handler;                /* pointer to handler */
     ObjEvent mask;                                  /* event mask decides for what the handler does things */
     spinlock_t in_use;                              /* usage marker (can cause freeze if no reference to the object exists anymore) */
@@ -118,16 +118,16 @@ struct kobject {
     spinlock_t lock;
     
     /* reference back to original (for snapshot) */
-    kobject_t *orig;
+    kobject_t orig;
 };
 
-extern mk_return_t kobject_allocate(kobject_t **ko, kobject_main_event_handler_t handler);
-extern mk_return_t kobject_copy(kobject_t **ko_copy, kobject_t *ko);
-extern mk_return_t kobject_snapshot(kobject_snapshot_t **kos, kobject_t *ko, ObjSnapFlavour flavour);
-extern mk_return_t kobject_size(kobject_t *ko, vm_size_t *size);
-extern mk_return_t kobject_snapshot_to_address(vm_address_t address, kobject_t *ko, ObjSnapFlavour flavour);
+extern mk_return_t kobject_allocate(kobject_t *ko, kobject_main_event_handler_t handler);
+extern mk_return_t kobject_copy(kobject_t *ko_copy, kobject_t ko);
+extern mk_return_t kobject_snapshot(kobject_snapshot_t *kos, kobject_t ko, ObjSnapFlavour flavour);
+extern mk_return_t kobject_size(kobject_t ko, vm_size_t *size);
+extern mk_return_t kobject_snapshot_to_address(vm_address_t address, kobject_t ko, ObjSnapFlavour flavour);
 
 /* reference: https://github.com/emexlab/Nyxian/blob/main/Nyxian/LindChain/ProcEnvironment/Surface/libkern/obj/reference.h */
-mk_return_t kobject_retain(kobject_t *ko);
-void kobject_invalidate(kobject_t *ko);
-void kobject_release(kobject_t *ko);
+mk_return_t kobject_retain(kobject_t ko);
+void kobject_invalidate(kobject_t ko);
+void kobject_release(kobject_t ko);

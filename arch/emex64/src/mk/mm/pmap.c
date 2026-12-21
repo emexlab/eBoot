@@ -308,7 +308,7 @@ static mk_return_t pmap_free_level(pmap_t pmap,
     return MK_SUCCESS;
 }
 
-static mk_return_t mk_pmap_main_handler(kobject_t **karr,
+static mk_return_t mk_pmap_main_handler(kobject_t *karr,
                                         ObjEvent event,
                                         uint64_t value)
 {
@@ -379,7 +379,7 @@ mk_return_t pmap_allocate(pmap_t *pmap,
 
     /* allocate the kobject */
     pmap_t new_pmap;
-    mk_return_t mr = kobject_allocate((kobject_t**)&new_pmap, mk_pmap_main_handler);
+    mk_return_t mr = kobject_allocate((kobject_t*)&new_pmap, mk_pmap_main_handler);
     if(mr != MK_SUCCESS)
     {
         return MK_FAILURE;
