@@ -33,6 +33,7 @@
 #include <mk/vm/vm_size.h>
 #include <mk/mk_return.h>
 #include <mk/spinlock.h>
+#include <mk/boolean.h>
 
 /* enumeration of microkernel object base types */
 typedef enum: uint8_t {
@@ -87,7 +88,7 @@ struct kevent {
 struct kobject {
     /* type of object */
     ObjBaseType base_type;
-    bool memory_is_owned;
+    boolean_t memory_is_owned;
     
     /*
      * reference count of an object if
@@ -111,7 +112,7 @@ struct kobject {
     
     /* events */
     spinlock_t event_lock;
-    uint64_t event_count;
+    vm_size_t event_count;
     kobject_event_t *event;
 
     /* main lock */
@@ -121,13 +122,13 @@ struct kobject {
     kobject_t orig;
 };
 
-extern mk_return_t kobject_allocate(kobject_t *ko, kobject_main_event_handler_t handler);
-extern mk_return_t kobject_copy(kobject_t *ko_copy, kobject_t ko);
-extern mk_return_t kobject_snapshot(kobject_snapshot_t *kos, kobject_t ko, ObjSnapFlavour flavour);
-extern mk_return_t kobject_size(kobject_t ko, vm_size_t *size);
-extern mk_return_t kobject_snapshot_to_address(vm_address_t address, kobject_t ko, ObjSnapFlavour flavour);
+extern mk_return_t kobject_allocate(kobject_t *object, kobject_main_event_handler_t handler);
+extern mk_return_t kobject_copy(kobject_t *object_copy, kobject_t object);
+extern mk_return_t kobject_snapshot(kobject_snapshot_t *object_snapshot, kobject_t object, ObjSnapFlavour flavour);
+extern mk_return_t kobject_size(kobject_t object, vm_size_t *size);
+extern mk_return_t kobject_snapshot_to_address(vm_address_t address, kobject_t object, ObjSnapFlavour flavour);
 
 /* reference: https://github.com/emexlab/Nyxian/blob/main/Nyxian/LindChain/ProcEnvironment/Surface/libkern/obj/reference.h */
-mk_return_t kobject_retain(kobject_t ko);
-void kobject_invalidate(kobject_t ko);
-void kobject_release(kobject_t ko);
+mk_return_t kobject_retain(kobject_t object);
+void kobject_invalidate(kobject_t object);
+void kobject_release(kobject_t object);

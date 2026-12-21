@@ -77,69 +77,72 @@ static inline kobject_t __kobject_allocate(kobject_main_event_handler_t handler,
     return ko;
 }
 
-mk_return_t kobject_allocate(kobject_t *ko,
+mk_return_t kobject_allocate(kobject_t *object,
                              kobject_main_event_handler_t handler)
 {
-    if(handler == NULL || ko == NULL)
+    if(handler == NULL || object == NULL)
     {
         return MK_INVALID_ARGUMENT;
     }
 
-    kobject_t ko_new = __kobject_allocate(handler, kObjObjectType);
-    if(ko_new == NULL)
+    kobject_t object_new = __kobject_allocate(handler, kObjObjectType);
+    if(object_new == NULL)
     {
         return MK_FAILURE;
     }
 
     /* checking init handler and executing if nonnull */
-    if(ko_new->main_handler(&ko_new, kObjEventInit, 0) != MK_SUCCESS)
+    if(object_new->main_handler(&object_new, kObjEventInit, 0) != MK_SUCCESS)
     {
-        slab_deallocate((vm_address_t)ko_new);
+        slab_deallocate((vm_address_t)object_new);
         return MK_FAILURE;
     }
 
     /* exporting da object */
-    *ko = ko_new;
+    *object = object_new;
 
     return MK_SUCCESS;
 }
 
-mk_return_t kobject_copy(kobject_t *ko_copy,
-                         kobject_t ko)
+mk_return_t kobject_copy(kobject_t *object_copy,
+                         kobject_t object)
 {
-    if(ko_copy == NULL || ko == NULL)
+    if(object_copy == NULL || object == NULL)
     {
         return MK_INVALID_ARGUMENT;
     }
 
-    spinlock_lock(&ko->lock);
+    spinlock_lock(&object->lock);
 
-    kobject_t ko_new = __kobject_allocate(ko->main_handler, kObjObjectType);
-    if(ko_new == NULL)
+    kobject_t object_new = __kobject_allocate(object->main_handler, kObjObjectType);
+    if(object_new == NULL)
     {
-        spinlock_unlock(&ko->lock);
+        spinlock_unlock(&object->lock);
         return MK_FAILURE;
     }
 
     /* checking init handler and executing if nonnull */
-    kobject_t koarr[2] = { ko_new, ko };
-    if(ko_new->main_handler(koarr, kObjEventCopy, 0) != MK_SUCCESS)
+    kobject_t koarr[2] = { object_new, object };
+    if(object_new->main_handler(koarr, kObjEventCopy, 0) != MK_SUCCESS)
     {
-        slab_deallocate((vm_address_t)ko_new);
+        spinlock_unlock(&object->lock);
+        slab_deallocate((vm_address_t)object_new);
         return MK_FAILURE;
     }
 
+    spinlock_unlock(&object->lock);
+
     /* exporting da object */
-    *ko_copy = ko_new;
+    *object_copy = object_new;
 
     return MK_SUCCESS;
 }
 
-mk_return_t kobject_snapshot(kobject_snapshot_t *kos,
-                             kobject_t ko,
+mk_return_t kobject_snapshot(kobject_snapshot_t *object_snapshot,
+                             kobject_t object,
                              ObjSnapFlavour flavour)
 {
-    if(kos == NULL || ko == NULL || flavour > kObjSnapFlavourConsumeReference)
+    if(object_snapshot == NULL || object == NULL || flavour > kObjSnapFlavourConsumeReference)
     {
         return MK_INVALID_ARGUMENT;
     }
@@ -149,16 +152,16 @@ mk_return_t kobject_snapshot(kobject_snapshot_t *kos,
      * backing object.
      */
     mk_return_t mkr;
-    if(kobject_retain(ko) != MK_SUCCESS)
+    if(kobject_retain(object) != MK_SUCCESS)
     {
         mkr = MK_NO_ACCESS;
         goto out_release;
     }
 
-    spinlock_lock(&ko->lock);
+    spinlock_lock(&object->lock);
 
-    kobject_t ko_snap = __kobject_allocate(ko->main_handler, kObjSnapshotType);
-    if(ko_snap == NULL)
+    kobject_t object_snapshot_new = __kobject_allocate(object->main_handler, kObjSnapshotType);
+    if(object_snapshot_new == NULL)
     {
         mkr = MK_FAILURE;
         goto out_unlock;
@@ -168,69 +171,69 @@ mk_return_t kobject_snapshot(kobject_snapshot_t *kos,
     if(flavour == kObjSnapFlavourReferenced ||
        flavour == kObjSnapFlavourConsumeReference)
     {
-        ko_snap->orig = ko;
+        object_snapshot_new->orig = object;
     }
 
     /* preparing stack array */
-    kobject_t koarr[2] = { ko_snap, ko };
-    if(ko_snap->main_handler(koarr, kObjEventSnapshot, 0) != MK_SUCCESS)
+    kobject_t koarr[2] = { object_snapshot_new, object };
+    if(object_snapshot_new->main_handler(koarr, kObjEventSnapshot, 0) != MK_SUCCESS)
     {
-        slab_deallocate((vm_address_t)ko_snap);
+        slab_deallocate((vm_address_t)object_snapshot_new);
         mkr = MK_FAILURE;
     }
     else
     {
-        *kos = ko_snap;
+        *object_snapshot = object_snapshot_new;
         mkr = MK_SUCCESS;
     }
 
 out_unlock:
-    spinlock_unlock(&ko->lock);
+    spinlock_unlock(&object->lock);
 out_release:
 
     /* release object if applicable */
     if(flavour == kObjSnapFlavourStatic ||
        flavour == kObjSnapFlavourConsumeReference)
     {
-        kobject_release(ko);
+        kobject_release(object);
     }
 
     return mkr;
 }
 
-mk_return_t kobject_size(kobject_t ko,
+mk_return_t kobject_size(kobject_t object,
                          vm_size_t *size)
 {
-    if(ko == NULL || size == NULL)
+    if(object == NULL || size == NULL)
     {
         return MK_INVALID_ARGUMENT;
     }
 
-    *size = (vm_size_t)ko->main_handler(NULL, kObjEventInit, 0);
+    *size = (vm_size_t)object->main_handler(NULL, kObjEventInit, 0);
     return MK_SUCCESS;
 }
 
 mk_return_t kobject_snapshot_to_address(vm_address_t address,
-                                        kobject_t ko,
+                                        kobject_t object,
                                         ObjSnapFlavour flavour)
 {
-    if(address == VM_ADDRESS_MIN || ko == NULL || flavour > kObjSnapFlavourConsumeReference)
+    if(address == VM_ADDRESS_MIN || object == NULL || flavour > kObjSnapFlavourConsumeReference)
     {
         return MK_INVALID_ARGUMENT;
     }
 
     mk_return_t mkr;
-    if(kobject_retain(ko) != MK_SUCCESS)
+    if(kobject_retain(object) != MK_SUCCESS)
     {
         mkr = MK_NO_ACCESS;
         goto out_release;
     }
 
-    spinlock_lock(&ko->lock);
+    spinlock_lock(&object->lock);
 
     /* zero out buffer (like calloc) */
-    memset((void*)address, 0, (vm_size_t)ko->main_handler(NULL, kObjEventInit, 0));
-    if(!__kobject_init(ko->main_handler, kObjSnapshotType, (kobject_t)address))
+    memset((void*)address, 0, (vm_size_t)object->main_handler(NULL, kObjEventInit, 0));
+    if(!__kobject_init(object->main_handler, kObjSnapshotType, (kobject_t)address))
     {
         /* didnt initialize :c */
         mkr = MK_FAILURE;
@@ -241,21 +244,21 @@ mk_return_t kobject_snapshot_to_address(vm_address_t address,
     if(flavour == kObjSnapFlavourReferenced ||
        flavour == kObjSnapFlavourConsumeReference)
     {
-        ((kobject_t)address)->orig = ko;
+        ((kobject_t)address)->orig = object;
     }
 
     /* preparing stack array */
-    kobject_t koarr[2] = { (kobject_t)address, ko };
+    kobject_t koarr[2] = { (kobject_t)address, object };
     mkr = ((kobject_t)address)->main_handler(koarr, kObjEventSnapshot, 0);
 
 out_unlock:
-    spinlock_unlock(&ko->lock);
+    spinlock_unlock(&object->lock);
 out_release:
     /* release object if applicable */
     if(flavour == kObjSnapFlavourStatic ||
        flavour == kObjSnapFlavourConsumeReference)
     {
-        kobject_release(ko);
+        kobject_release(object);
     }
     
     return mkr;
