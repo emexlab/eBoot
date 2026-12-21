@@ -105,23 +105,338 @@ static bool parse_rgb_component(const char *arg,
     return true;
 }
 
-#if EBOOT_BUILD_STYLE_DEVELOPMENT
-
-static int factory_recovery_command(int argc,
-                                    char **argv,
-                                    const uint8_t *upload,
-                                    size_t size,
-                                    char *reply,
-                                    size_t reply_cap,
-                                    void *opaque)
+static int recovery_command_safe(int argc,
+                                 char **argv,
+                                 const uint8_t *upload,
+                                 size_t size,
+                                 char *reply,
+                                 size_t reply_cap,
+                                 struct recovery_context *ctx)
 {
-    (void)upload;
-    (void)size;
-    (void)reply;
-    (void)reply_cap;
-    (void)opaque;
+    if(argc >= 1 && strcmp(argv[0], "help") == 0)
+    {
+        printf(
+            "command list:\n"
+            "help        display this list\n"
+        );
 
-    if(argc >= 1 && strcmp(argv[0], "getsysenv") == 0)
+        if(ctx->einfo->stage == kEBootStageEBoot)
+        {
+            printf(
+                "fsboot      boot existing kernelcache from file system\n"
+            );
+        }
+
+        printf(
+            "bootx       boot the loaded kernelcache\n"
+            "ramdisk     load a ramdisk\n"
+            "setpicture  set the display image\n"
+            "bgcolor     set the display background color\n"
+            "getenv      retrieve an environment variable\n"
+            "setenv      set an environment variable\n"
+            "saveenv     save environment to NVRAM\n"
+            "reboot      reboot the device\n"
+            "status      display recovery status\n"
+        #if EBOOT_BUILD_STYLE_DEVELOPMENT
+            "getsysenv   retrieve an syscfg variable\n"
+            "setsysenv   set an syscfg variable\n"
+        #endif /* EBOOT_BUILD_STYLE_DEVELOPMENT */
+        );
+
+        return 0;
+    }
+    else if(argc >= 1 && strcmp(argv[0], "boot-args") == 0)
+    {
+        if(argc < 2)
+        {
+            printf("usage: %s <arguments>\n", argv[0]);
+            return -1;
+        }
+
+        if(ctx == NULL || ctx->info == NULL)
+        {
+            return -1;
+        }
+
+        /* have to join all args */
+        char newcmdline[sizeof(ctx->info->cmdline)];
+        memset(newcmdline, 0, sizeof(newcmdline));
+        size_t pos = 0;
+        for(int i = 1; i < argc; i++)
+        {
+            pos += (size_t)snprintf(newcmdline + pos, sizeof(newcmdline) - pos, pos == 0 ? "%s" : " %s", argv[i]);
+            if(pos == sizeof(newcmdline))
+            {
+                printf("[%T] boot arguments too long\n");
+                return -1;
+            }
+        }
+
+        if(!boot_args_allowed(newcmdline))
+        {
+            printf("[%T] unauthorized boot arguments rejected\n");
+            return -1;
+        }
+
+        memset(ctx->info->cmdline, 0, sizeof(ctx->info->cmdline));
+        memcpy(ctx->info->cmdline, newcmdline, sizeof(ctx->info->cmdline));
+
+        verbosef("[%T] boot-args: '%s'\n", ctx->info->cmdline);
+
+        return 0;
+    }
+    else if(argc >= 1 && strcmp(argv[0], "setpicture") == 0)
+    {
+        if(argc != 2)
+        {
+            printf("usage: %s <picture index>\n", argv[0]);
+            return -1;
+        }
+
+        if(upload == NULL || size == 0)
+        {
+            printf("[%T] no image uploaded\n");
+            return -1;
+        }
+
+        struct img4_image image;
+        int err = img4_verify(upload, size, EBOOT_LOADER_IMAGE_LOGO_TYPE, &img4_root_master, &img4_this_device, &image, true);
+
+        if(err != IMG4_OK)
+        {
+            printf("[%T] logo rejected: %s\n", img4_error(err));
+            return -1;
+        }
+        verbosef("[%T] logo signature valid\n");
+
+        const char *why = gui_draw_logo(image.data, image.size);
+        if(why != NULL)
+        {
+            printf("[%T] logo error: %s\n", why);
+            return -1;
+        }
+        verbosef("[%T] logo displayed\n");
+        return 0;
+    }
+    else if(argc >= 1 && strcmp(argv[0], "boot-manifest") == 0)
+    {
+        if(ctx->boot_manifest_locked)
+        {
+            printf("[%T] install manifest authorization failed, because a other one was already authorized\n");
+            return -1;
+        }
+
+        struct img4_image image;
+        if(!ctx || !ctx->einfo || ctx->einfo->magic != EBOOT_INFO_MAGIC || ctx->einfo->version != EBOOT_INFO_VERSION)
+        {
+            return -1;
+        }
+
+        bool pinned = (ctx->einfo->stage == kEBootStageEBEC);
+        ctx->einfo->im4m_flags &= ~EBOOT_IM4M_INSTALL;
+        memset(ctx->einfo->install_im4m_digest, 0, 64);
+        if(!upload || !size || img4_verify(upload, size, EBOOT_LOADER_IMAGE_BOOTMANIFEST_TYPE, &img4_root_master, &img4_this_device, &image, pinned) != IMG4_OK || image.size != 64 || image.kbag_count != 0)
+        {
+            printf("[%T] install manifest authorization rejected\n");
+            return -1;
+        }
+
+        memcpy(img4_this_device.im4m_digest, image.im4m_digest, IMG4_DIGEST_SIZE);
+        memcpy(ctx->einfo->im4m_digest, image.im4m_digest, IMG4_DIGEST_SIZE);
+        memcpy(ctx->einfo->install_im4m_digest, image.data, 64);
+        ctx->einfo->im4m_flags |= EBOOT_IM4M_INSTALL;
+        verbosef("[%T] install manifest authorized\n");
+
+        ctx->boot_manifest_locked = true;
+
+        return 0;
+    }
+    else if(argc >= 1 && strcmp(argv[0], "fsboot") == 0)
+    {
+        if(ctx->einfo->stage != kEBootStageEBoot)
+        {
+            printf("[%T] cannot boot existing kernelcache from remote booted eBoot\n");
+            return -1;
+        }
+
+        udc_detach();
+        return 1;
+    }
+    else if(argc >= 1 && strcmp(argv[0], "bootx") == 0)
+    {
+        if(ctx == NULL || upload == NULL || size == 0)
+        {
+            printf("[%T] no kernelcache uploaded\n");
+            return -1;
+        }
+
+        struct img4_image image;
+        int err = img4_verify(upload, size, EBOOT_LOADER_IMAGE_RESTOREKCACHE_TYPE, &img4_root_master, &img4_this_device, &image, true);
+        if(err != IMG4_OK)
+        {
+            printf("[%T] kernelcache rejected: %s\n", img4_error(err));
+            return -1;
+        }
+        verbosef("[%T] kernelcache signature valid\n");
+
+        free(ctx->upload_buf);
+        kernelcache_boot(&image, ctx->symtab, ctx->info, ctx->einfo, ctx->ramdisk_base, ctx->ramdisk_size, true, true);
+        size_t upload_capacity = (malloc_max_aligned(EMEX64_PAGE_SIZE) / 2) & ~(size_t)(EMEX64_PAGE_SIZE - 1);
+        ctx->upload_buf = memalign(EMEX64_PAGE_SIZE, upload_capacity);
+        if(ctx->upload_buf == NULL)
+        {
+            printf("[%T] out of memory for recovery upload buffer\n");
+            goto fail;
+        }
+
+        return -1;
+    }
+    else if(argc >= 1 && strcmp(argv[0], "ramdisk") == 0)
+    {
+        if(!ctx || !upload || !size)
+        {
+            return -1;
+        }
+
+        struct img4_image image;
+        int err = img4_verify(upload, size, EBOOT_LOADER_IMAGE_RESTORERAMDISK_TYPE, &img4_root_master, &img4_this_device, &image, true);
+        if(err != IMG4_OK)
+        {
+            printf("[%T] ramdisk rejected: %s\n", img4_error(err));
+            return -1;
+        }
+
+        if(image.size == 0 || image.size > SIZE_MAX)
+        {
+            printf("[%T] invalid ramdisk size\n");
+            return -1;
+        }
+
+        verbosef("[%T] ramdisk signature valid\n");
+
+        free(ctx->ramdisk_buf);
+        ctx->ramdisk_buf = NULL;
+        ctx->ramdisk_base = 0;
+        ctx->ramdisk_size = 0;
+
+        void *rdsk_buf = memalign(EMEX64_PAGE_SIZE, (size_t)image.size);
+        if(rdsk_buf == NULL)
+        {
+            printf("[%T] out of memory for ramdisk (%llu bytes)\n", (unsigned long long)image.size);
+            return -1;
+        }
+
+        memmove(rdsk_buf, image.data, (size_t)image.size);
+
+        ctx->ramdisk_buf = rdsk_buf;
+        ctx->ramdisk_base = (uint64_t)(uintptr_t)rdsk_buf;
+        ctx->ramdisk_size = image.size;
+
+        verbosef("[%T] ramdisk loaded at %p, size=%llu\n", rdsk_buf, (unsigned long long)ctx->ramdisk_size);
+        return 0;
+    }
+    else if(argc >= 1 && strcmp(argv[0], "getenv") == 0)
+    {
+        if(argc != 2)
+        {
+            printf("usage: %s <name>\n", argv[0]);
+            return -1;
+        }
+
+        const char *val = NULL;
+        if(strcmp(argv[1], "build-version") == 0)
+        {
+            val = EBOOT_BUILD_TAG;
+        }
+        else if(strcmp(argv[1], "build-style") == 0)
+        {
+            val = "RELEASE";
+        }
+
+        if(val != NULL && reply != NULL && reply_cap > 0)
+        {
+            size_t len = strlen(val);
+            if(len >= reply_cap)
+            {
+                len = reply_cap - 1;
+            }
+            memcpy(reply, val, len);
+            reply[len] = '\0';
+        }
+
+        return 0;
+    }
+    else if(argc >= 1 && strcmp(argv[0], "setenv") == 0)
+    {
+        if(argc != 3)
+        {
+            printf("usage: %s <name> <value>\n", argv[0]);
+            return -1;
+        }
+
+        if(strncmp(argv[1], "boot-args ", 10) == 0 ||
+           strncmp(argv[1], "restore-boot-args ", 18) == 0)
+        {
+            if(ctx == NULL || ctx->info == NULL)
+            {
+                return -1;
+            }
+
+            size_t len = strlen(argv[2]);
+            if(len >= sizeof(ctx->info->cmdline))
+            {
+                return -1;
+            }
+
+            if(!boot_args_allowed(argv[2]))
+            {
+                printf("[%T] unauthorized boot arguments rejected\n");
+                return -1;
+            }
+
+            memset(ctx->info->cmdline, 0, sizeof(ctx->info->cmdline));
+            if(len > 0)
+            {
+                memcpy(ctx->info->cmdline, argv[2], len);
+            }
+        }
+
+        return 0;
+    }
+    else if(argc >= 1 && (strcmp(argv[0], "saveenv") == 0 || strcmp(argv[0], "clearenv") == 0))
+    {
+        return 0;
+    }
+    else if(argc >= 1 && (strcmp(argv[0], "reset") == 0 || strcmp(argv[0], "reboot") == 0))
+    {
+        udc_detach();
+        reboot(RB_AUTBOOT);
+    }
+    else if(argc >= 1 && strcmp(argv[0], "bgcolor") == 0)
+    {
+        if(argc != 4)
+        {
+            goto bgcolor_usage;
+        }
+
+        uint8_t r, g, b;
+        if(!parse_rgb_component(argv[1], &r) || !parse_rgb_component(argv[2], &g) || !parse_rgb_component(argv[3], &b))
+    bgcolor_usage:
+        {
+            printf("usage: %s <red> <green> <blue>\n", argv[0]);
+            return -1;
+        }
+
+        if(!gui_set_bgcolor(r, g, b))
+        {
+            printf("[%T:GUI] display unavailable\n");
+            return -1;
+        }
+
+        return 0;
+    }
+    #if EBOOT_BUILD_STYLE_DEVELOPMENT
+    else if(argc >= 1 && strcmp(argv[0], "getsysenv") == 0)
     {
         if(argc != 2)
         {
@@ -275,358 +590,9 @@ static int factory_recovery_command(int argc,
 
         return 0;
     }
-
-    return -1;
-}
-
-#endif /* EBOOT_BUILD_STYLE_DEVELOPMENT */
-
-static int recovery_command_safe(int argc,
-                                 char **argv,
-                                 const uint8_t *upload,
-                                 size_t size,
-                                 char *reply,
-                                 size_t reply_cap,
-                                 void *opaque)
-{
-    if(argc >= 1 && strcmp(argv[0], "help") == 0)
-    {
-        struct recovery_context *ctx = opaque;
-
-        printf(
-            "command list:\n"
-            "help        display this list\n"
-        );
-
-        if(ctx->einfo->stage == kEBootStageEBoot)
-        {
-            printf(
-                "fsboot      boot existing kernelcache from file system\n"
-            );
-        }
-
-        printf(
-            "bootx       boot the loaded kernelcache\n"
-            "ramdisk     load a ramdisk\n"
-            "setpicture  set the display image\n"
-            "bgcolor     set the display background color\n"
-            "getenv      retrieve an environment variable\n"
-            "setenv      set an environment variable\n"
-            "saveenv     save environment to NVRAM\n"
-            "reboot      reboot the device\n"
-            "status      display recovery status\n"
-        #if EBOOT_BUILD_STYLE_DEVELOPMENT
-            "getsysenv   retrieve an syscfg variable\n"
-            "setsysenv   set an syscfg variable\n"
-        #endif /* EBOOT_BUILD_STYLE_DEVELOPMENT */
-        );
-
-        return 0;
-    }
-    else if(argc >= 1 && strcmp(argv[0], "boot-args") == 0)
-    {
-        if(argc < 2)
-        {
-            printf("usage: %s <arguments>\n", argv[0]);
-            return -1;
-        }
-
-        struct recovery_context *ctx = opaque;
-        if(ctx == NULL || ctx->info == NULL)
-        {
-            return -1;
-        }
-
-        /* have to join all args */
-        char newcmdline[sizeof(ctx->info->cmdline)];
-        memset(newcmdline, 0, sizeof(newcmdline));
-        size_t pos = 0;
-        for(int i = 1; i < argc; i++)
-        {
-            pos += (size_t)snprintf(newcmdline + pos, sizeof(newcmdline) - pos, pos == 0 ? "%s" : " %s", argv[i]);
-            if(pos == sizeof(newcmdline))
-            {
-                printf("[%T] boot arguments too long\n");
-                return -1;
-            }
-        }
-
-        if(!boot_args_allowed(newcmdline))
-        {
-            printf("[%T] unauthorized boot arguments rejected\n");
-            return -1;
-        }
-
-        memset(ctx->info->cmdline, 0, sizeof(ctx->info->cmdline));
-        memcpy(ctx->info->cmdline, newcmdline, sizeof(ctx->info->cmdline));
-
-        verbosef("[%T] boot-args: '%s'\n", ctx->info->cmdline);
-
-        return 0;
-    }
-    else if(argc >= 1 && strcmp(argv[0], "setpicture") == 0)
-    {
-        if(argc != 2)
-        {
-            printf("usage: %s <picture index>\n", argv[0]);
-            return -1;
-        }
-
-        if(upload == NULL || size == 0)
-        {
-            printf("[%T] no image uploaded\n");
-            return -1;
-        }
-
-        struct img4_image image;
-        int err = img4_verify(upload, size, EBOOT_LOADER_IMAGE_LOGO_TYPE, &img4_root_master, &img4_this_device, &image, true);
-
-        if(err != IMG4_OK)
-        {
-            printf("[%T] logo rejected: %s\n", img4_error(err));
-            return -1;
-        }
-        verbosef("[%T] logo signature valid\n");
-
-        const char *why = gui_draw_logo(image.data, image.size);
-        if(why != NULL)
-        {
-            printf("[%T] logo error: %s\n", why);
-            return -1;
-        }
-        verbosef("[%T] logo displayed\n");
-        return 0;
-    }
-    else if(argc >= 1 && strcmp(argv[0], "boot-manifest") == 0)
-    {
-        struct recovery_context *ctx = opaque;
-        if(ctx->boot_manifest_locked)
-        {
-            printf("[%T] install manifest authorization failed, because a other one was already authorized\n");
-            return -1;
-        }
-
-        struct img4_image image;
-        if(!ctx || !ctx->einfo || ctx->einfo->magic != EBOOT_INFO_MAGIC || ctx->einfo->version != EBOOT_INFO_VERSION)
-        {
-            return -1;
-        }
-
-        bool pinned = (ctx->einfo->stage == kEBootStageEBEC);
-        ctx->einfo->im4m_flags &= ~EBOOT_IM4M_INSTALL;
-        memset(ctx->einfo->install_im4m_digest, 0, 64);
-        if(!upload || !size || img4_verify(upload, size, EBOOT_LOADER_IMAGE_BOOTMANIFEST_TYPE, &img4_root_master, &img4_this_device, &image, pinned) != IMG4_OK || image.size != 64 || image.kbag_count != 0)
-        {
-            printf("[%T] install manifest authorization rejected\n");
-            return -1;
-        }
-
-        memcpy(img4_this_device.im4m_digest, image.im4m_digest, IMG4_DIGEST_SIZE);
-        memcpy(ctx->einfo->im4m_digest, image.im4m_digest, IMG4_DIGEST_SIZE);
-        memcpy(ctx->einfo->install_im4m_digest, image.data, 64);
-        ctx->einfo->im4m_flags |= EBOOT_IM4M_INSTALL;
-        verbosef("[%T] install manifest authorized\n");
-
-        ctx->boot_manifest_locked = true;
-
-        return 0;
-    }
-    else if(argc >= 1 && strcmp(argv[0], "fsboot") == 0)
-    {
-        struct recovery_context *ctx = opaque;
-
-        if(ctx->einfo->stage != kEBootStageEBoot)
-        {
-            printf("[%T] cannot boot existing kernelcache from remote booted eBoot\n");
-            return -1;
-        }
-
-        udc_detach();
-        return 1;
-    }
-    else if(argc >= 1 && strcmp(argv[0], "bootx") == 0)
-    {
-        struct recovery_context *ctx = opaque;
-        if(ctx == NULL || upload == NULL || size == 0)
-        {
-            printf("[%T] no kernelcache uploaded\n");
-            return -1;
-        }
-
-        struct img4_image image;
-        int err = img4_verify(upload, size, EBOOT_LOADER_IMAGE_RESTOREKCACHE_TYPE, &img4_root_master, &img4_this_device, &image, true);
-        if(err != IMG4_OK)
-        {
-            printf("[%T] kernelcache rejected: %s\n", img4_error(err));
-            return -1;
-        }
-        verbosef("[%T] kernelcache signature valid\n");
-
-        free(ctx->upload_buf);
-        kernelcache_boot(&image, ctx->symtab, ctx->info, ctx->einfo, ctx->ramdisk_base, ctx->ramdisk_size, true, true);
-        size_t upload_capacity = (malloc_max_aligned(EMEX64_PAGE_SIZE) / 2) & ~(size_t)(EMEX64_PAGE_SIZE - 1);
-        ctx->upload_buf = memalign(EMEX64_PAGE_SIZE, upload_capacity);
-        if(ctx->upload_buf == NULL)
-        {
-            printf("[%T] out of memory for recovery upload buffer\n");
-            goto fail;
-        }
-
-        return -1;
-    }
-    else if(argc >= 1 && strcmp(argv[0], "ramdisk") == 0)
-    {
-        struct recovery_context *ctx = opaque;
-
-        if(!ctx || !upload || !size)
-        {
-            return -1;
-        }
-
-        struct img4_image image;
-        int err = img4_verify(upload, size, EBOOT_LOADER_IMAGE_RESTORERAMDISK_TYPE, &img4_root_master, &img4_this_device, &image, true);
-        if(err != IMG4_OK)
-        {
-            printf("[%T] ramdisk rejected: %s\n", img4_error(err));
-            return -1;
-        }
-
-        if(image.size == 0 || image.size > SIZE_MAX)
-        {
-            printf("[%T] invalid ramdisk size\n");
-            return -1;
-        }
-
-        verbosef("[%T] ramdisk signature valid\n");
-
-        free(ctx->ramdisk_buf);
-        ctx->ramdisk_buf = NULL;
-        ctx->ramdisk_base = 0;
-        ctx->ramdisk_size = 0;
-
-        void *rdsk_buf = memalign(EMEX64_PAGE_SIZE, (size_t)image.size);
-        if(rdsk_buf == NULL)
-        {
-            printf("[%T] out of memory for ramdisk (%llu bytes)\n", (unsigned long long)image.size);
-            return -1;
-        }
-
-        memmove(rdsk_buf, image.data, (size_t)image.size);
-
-        ctx->ramdisk_buf = rdsk_buf;
-        ctx->ramdisk_base = (uint64_t)(uintptr_t)rdsk_buf;
-        ctx->ramdisk_size = image.size;
-
-        verbosef("[%T] ramdisk loaded at %p, size=%llu\n", rdsk_buf, (unsigned long long)ctx->ramdisk_size);
-        return 0;
-    }
-    else if(argc >= 1 && strcmp(argv[0], "getenv") == 0)
-    {
-        if(argc != 2)
-        {
-            printf("usage: %s <name>\n", argv[0]);
-            return -1;
-        }
-
-        const char *val = NULL;
-        if(strcmp(argv[1], "build-version") == 0)
-        {
-            val = EBOOT_BUILD_TAG;
-        }
-        else if(strcmp(argv[1], "build-style") == 0)
-        {
-            val = "RELEASE";
-        }
-
-        if(val != NULL && reply != NULL && reply_cap > 0)
-        {
-            size_t len = strlen(val);
-            if(len >= reply_cap)
-            {
-                len = reply_cap - 1;
-            }
-            memcpy(reply, val, len);
-            reply[len] = '\0';
-        }
-
-        return 0;
-    }
-    else if(argc >= 1 && strcmp(argv[0], "setenv") == 0)
-    {
-        if(argc != 3)
-        {
-            printf("usage: %s <name> <value>\n", argv[0]);
-            return -1;
-        }
-
-        if(strncmp(argv[1], "boot-args ", 10) == 0 ||
-           strncmp(argv[1], "restore-boot-args ", 18) == 0)
-        {
-            struct recovery_context *ctx = opaque;
-            if(ctx == NULL || ctx->info == NULL)
-            {
-                return -1;
-            }
-
-            size_t len = strlen(argv[2]);
-            if(len >= sizeof(ctx->info->cmdline))
-            {
-                return -1;
-            }
-
-            if(!boot_args_allowed(argv[2]))
-            {
-                printf("[%T] unauthorized boot arguments rejected\n");
-                return -1;
-            }
-
-            memset(ctx->info->cmdline, 0, sizeof(ctx->info->cmdline));
-            if(len > 0)
-            {
-                memcpy(ctx->info->cmdline, argv[2], len);
-            }
-        }
-
-        return 0;
-    }
-    else if(argc >= 1 && (strcmp(argv[0], "saveenv") == 0 || strcmp(argv[0], "clearenv") == 0))
-    {
-        return 0;
-    }
-    else if(argc >= 1 && (strcmp(argv[0], "reset") == 0 || strcmp(argv[0], "reboot") == 0))
-    {
-        udc_detach();
-        reboot(RB_AUTBOOT);
-    }
-    else if(argc >= 1 && strcmp(argv[0], "bgcolor") == 0)
-    {
-        if(argc != 4)
-        {
-            goto bgcolor_usage;
-        }
-
-        uint8_t r, g, b;
-        if(!parse_rgb_component(argv[1], &r) || !parse_rgb_component(argv[2], &g) || !parse_rgb_component(argv[3], &b))
-    bgcolor_usage:
-        {
-            printf("usage: %s <red> <green> <blue>\n", argv[0]);
-            return -1;
-        }
-
-        if(!gui_set_bgcolor(r, g, b))
-        {
-            printf("[%T:GUI] display unavailable\n");
-            return -1;
-        }
-
-        return 0;
-    }
-
-    #if EBOOT_BUILD_STYLE_DEVELOPMENT
-    return factory_recovery_command(argc, argv, upload, size, reply, reply_cap, opaque);
-    #else
-    return -1;
     #endif /* EBOOT_BUILD_STYLE_DEVELOPMENT */
+
+    return -1;
 
 fail:
     udc_detach();
@@ -740,7 +706,8 @@ argument_array_over:
     verbosef("[%T] command='%s', size=%llu, argc=%d\n", command, (unsigned long long)size, argc);
 
     /* execute commands */
-    int ret = recovery_command_safe(argc, argv, upload, size, reply, reply_cap, opaque);
+    struct recovery_context *ctx = opaque;
+    int ret = recovery_command_safe(argc, argv, upload, size, reply, reply_cap, ctx);
 
     /* cleanup */
     for(int i = 0; argv[i] != NULL; i++)
