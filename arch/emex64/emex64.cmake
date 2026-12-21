@@ -66,6 +66,5 @@ set(ARCH_BOOT_SOURCES
 if(EBOOT_MK_EXPERIMENTAL)
     list(APPEND ARCH_BOOT_SOURCES
         "${CMAKE_CURRENT_LIST_DIR}/src/mk/mm/pmap.c"
-        "${CMAKE_CURRENT_LIST_DIR}/src/mk/vm/vm.c"
     )
 endif()

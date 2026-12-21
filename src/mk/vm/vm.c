@@ -22,6 +22,7 @@
 
 #include <stdio.h>
 #include <sys/rand.h>
+#include <arch/cpu.h>
 #include <mk/vm/vm.h>
 #include <mk/atomic.h>
 #include <mk/spinlock.h>
@@ -78,6 +79,11 @@ static mk_return_t mk_vm_map_main_handler(kobject_t **karr,
         default:
             return MK_SUCCESS;
     }
+}
+
+vm_size_t vm_page_size(void)
+{
+    return (vm_size_t)CPU_PAGE_SIZE;
 }
 
 mk_return_t vm_map_allocate(vm_map_t *map,
