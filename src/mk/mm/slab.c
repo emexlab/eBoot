@@ -24,7 +24,7 @@
 #include <mk/mm/slab.h>
 #include <mk/mm/pm.h>
 #include <mk/spinlock.h>
-#include <mk/boolean.h>
+#include <mk/types.h>
 #include <arch/cpu.h>
 
 /*

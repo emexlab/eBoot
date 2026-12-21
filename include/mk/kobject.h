@@ -33,7 +33,7 @@
 #include <mk/vm/vm_size.h>
 #include <mk/mk_return.h>
 #include <mk/spinlock.h>
-#include <mk/boolean.h>
+#include <mk/types.h>
 
 /* enumeration of microkernel object base types */
 typedef enum: uint8_t {
@@ -95,7 +95,7 @@ struct kobject {
      * it hits zero it will release
      * automatically.
      */
-    uint32_t refcount;
+    natural_t refcount;
     
     /*
      * the object state value marks a

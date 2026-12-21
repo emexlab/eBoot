@@ -28,7 +28,7 @@
 #include <mk/vm/vm_map.h>
 #include <mk/vm/vm_flags.h>
 #include <mk/mk_return.h>
-#include <mk/boolean.h>
+#include <mk/types.h>
 
 extern vm_map_t kernel_vm_map;
 

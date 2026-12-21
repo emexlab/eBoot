@@ -24,7 +24,7 @@
 
 #include <mk/vm/vm_address.h>
 #include <mk/vm/vm_size.h>
-#include <mk/boolean.h>
+#include <mk/types.h>
 
 typedef struct {
     vm_address_t address;

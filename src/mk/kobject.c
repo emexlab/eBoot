@@ -26,7 +26,7 @@
 #include <mk/kobject.h>
 #include <mk/kpanic.h>
 #include <mk/mm/slab.h>
-#include <mk/boolean.h>
+#include <mk/types.h>
 #include <mk/atomic.h>
 
 static inline boolean_t __kobject_init(kobject_main_event_handler_t handler,

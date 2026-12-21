@@ -30,7 +30,7 @@
 #include <mk/mm/pm_flags.h>
 #include <mk/mk_return.h>
 #include <mk/kobject.h>
-#include <mk/boolean.h>
+#include <mk/types.h>
 
 /* the struct */
 typedef struct pmap {

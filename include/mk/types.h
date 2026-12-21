@@ -22,6 +22,10 @@
 
 #pragma once
 
+#include <stdint.h>
 #include <stdbool.h>
+#include <mk/mk_return.h>
 
+typedef uint32_t natural_t;
+typedef int32_t integer_t;
 typedef bool boolean_t;
