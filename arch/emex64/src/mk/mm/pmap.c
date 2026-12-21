@@ -96,26 +96,26 @@ static int64_t pv_index(pmap_t pmap,
     return idx < pv_pages ? (int64_t)idx : -1;
 }
 
-static bool pv_remember(pmap_t pmap,
-                        vm_address_t address,
-                        uint64_t pte)
+static boolean_t pv_remember(pmap_t pmap,
+                             vm_address_t address,
+                             uint64_t pte)
 {
     int64_t idx = pv_index(pmap, pte);
     if(idx < 0)
     {
-        return true;
+        return TRUE;
     }
 
     struct pv_entry *pv = pv_allocate();
     if(pv == NULL)
     {
-        return false;
+        return FALSE;
     }
     pv->pmap = pmap;
     pv->virtual_address = address;
     pv->next = pv_heads[idx];
     pv_heads[idx] = pv;
-    return true;
+    return TRUE;
 }
 
 static void pv_forget(pmap_t pmap,
@@ -229,7 +229,7 @@ static inline uint64_t pmap_encode_flags(pmap_t pmap,
 
 static vm_address_t pmap_walk(pmap_t pmap,
                               vm_address_t address,
-                              bool create)
+                              boolean_t create)
 {
     /*
      * lets walk that puppy =3
@@ -416,11 +416,11 @@ mk_return_t pmap_enter(pmap_t pmap,
      * we have to append the EMEX64_MMIO_BASE
      * flag.
      */
-    bool requires_mmio = false;
+    boolean_t requires_mmio = FALSE;
     if(physical_address >= EMEX64_MMIO_BASE)
     {
         physical_address -= EMEX64_MMIO_BASE;
-        requires_mmio = true;
+        requires_mmio = TRUE;
     }
 
     /*
@@ -437,7 +437,7 @@ mk_return_t pmap_enter(pmap_t pmap,
      * so we can finally populate it
      * with the new mapping properties.
      */
-    vm_address_t pte_address = pmap_walk(pmap, address, true);
+    vm_address_t pte_address = pmap_walk(pmap, address, TRUE);
     if(pte_address == VM_ADDRESS_MIN)
     {
         /*
@@ -449,8 +449,8 @@ mk_return_t pmap_enter(pmap_t pmap,
 
     uint64_t old_pte = *((uint64_t*)pte_address);
     uint64_t new_pte = pmap_encode_pfn(physical_address) | pmap_encode_flags(pmap, protection, flags, requires_mmio);
-    bool present = (old_pte & EMEX64_MMU_PT_PRESENT) != 0;
-    bool same_page = present && ((old_pte ^ new_pte) & (EMEX64_MMU_PTB_PFN_MASK | EMEX64_MMU_PT_MMIO)) == 0;
+    boolean_t present = (old_pte & EMEX64_MMU_PT_PRESENT) != 0;
+    boolean_t same_page = present && ((old_pte ^ new_pte) & (EMEX64_MMU_PTB_PFN_MASK | EMEX64_MMU_PT_MMIO)) == 0;
 
     if(same_page)
     {
@@ -498,7 +498,7 @@ mk_return_t pmap_remove(pmap_t pmap,
     /* now unmapping the range */
     for(vm_address_t addr = address; addr < end_address; addr += EMEX64_PAGE_SIZE)
     {
-        vm_address_t pte_address = pmap_walk(pmap, addr, false);
+        vm_address_t pte_address = pmap_walk(pmap, addr, FALSE);
         if(pte_address != VM_ADDRESS_MIN && (*((uint64_t*)pte_address) & EMEX64_MMU_PT_PRESENT) != 0)
         {
             pv_forget(pmap, addr, *((uint64_t*)pte_address));
@@ -532,7 +532,7 @@ mk_return_t pmap_protect(pmap_t pmap,
     /* apply new page protection boundaries */
     for(vm_address_t addr = address; addr < end_address; addr += EMEX64_PAGE_SIZE)
     {
-        vm_address_t pte_address = pmap_walk(pmap, addr, false);
+        vm_address_t pte_address = pmap_walk(pmap, addr, FALSE);
         if(pte_address != VM_ADDRESS_MIN && (*((uint64_t*)pte_address) & EMEX64_MMU_PT_PRESENT) != 0)
         {
             if(new_protection == VM_PROT_NONE)
@@ -548,10 +548,10 @@ mk_return_t pmap_protect(pmap_t pmap,
              * we have to append the EMEX64_MMIO_BASE
              * flag.
              */
-            bool requires_mmio = false;
+            bool requires_mmio = FALSE;
             if(addr >= EMEX64_MMIO_BASE)
             {
-                requires_mmio = true;
+                requires_mmio = TRUE;
             }
 
             pm_flags_t flags = PM_FLAG_WIRED;
@@ -578,7 +578,7 @@ mk_return_t pmap_physical_protect(vm_address_t physical_address,
         while(pv_heads[idx] != NULL)
         {
             struct pv_entry *pv = pv_heads[idx];
-            vm_address_t pte_address = pmap_walk(pv->pmap, pv->virtual_address, false);
+            vm_address_t pte_address = pmap_walk(pv->pmap, pv->virtual_address, FALSE);
             if(pte_address != VM_ADDRESS_MIN && (*((uint64_t*)pte_address) & EMEX64_MMU_PT_PRESENT) != 0)
             {
                 pv_usage[idx] |= (uint8_t)(*((uint64_t*)pte_address) & PMAP_PTE_USAGE);
@@ -598,7 +598,7 @@ mk_return_t pmap_physical_protect(vm_address_t physical_address,
     }
     for(struct pv_entry *pv = pv_heads[idx]; pv != NULL; pv = pv->next)
     {
-        vm_address_t pte_address = pmap_walk(pv->pmap, pv->virtual_address, false);
+        vm_address_t pte_address = pmap_walk(pv->pmap, pv->virtual_address, FALSE);
         if(pte_address != VM_ADDRESS_MIN && (*((uint64_t*)pte_address) & drop) != 0)
         {
             *((uint64_t*)pte_address) &= ~drop;
@@ -618,10 +618,10 @@ mk_return_t pmap_extract(pmap_t pmap,
         return MK_INVALID_ARGUMENT;
     }
 
-    vm_address_t pte_address = pmap_walk(pmap, address, false);
+    vm_address_t pte_address = pmap_walk(pmap, address, FALSE);
     if(pte_address == VM_ADDRESS_MIN || (*((uint64_t*)pte_address) & EMEX64_MMU_PT_PRESENT) == 0)
     {
-        return false;
+        return MK_FAILURE;
     }
 
     vm_address_t phys_base = pmap_decode_pfn(*((uint64_t*)pte_address));
@@ -631,7 +631,7 @@ mk_return_t pmap_extract(pmap_t pmap,
     }
 
     *physical_address = phys_base + (address & EMEX64_PAGE_MASK);
-    return true;
+    return MK_SUCCESS;
 }
 
 mk_return_t pmap_activate(pmap_t pmap)
@@ -640,27 +640,27 @@ mk_return_t pmap_activate(pmap_t pmap)
     return MK_SUCCESS;
 }
 
-static bool pv_test(vm_address_t physical_address,
-                    uint64_t bit)
+static boolean_t pv_test(vm_address_t physical_address,
+                         uint64_t bit)
 {
     int64_t idx = pv_page(physical_address);
     if(idx < 0)
     {
-        return false;
+        return FALSE;
     }
     if((pv_usage[idx] & bit) != 0)
     {
-        return true;
+        return TRUE;
     }
     for(struct pv_entry *pv = pv_heads[idx]; pv != NULL; pv = pv->next)
     {
-        vm_address_t pte_address = pmap_walk(pv->pmap, pv->virtual_address, false);
+        vm_address_t pte_address = pmap_walk(pv->pmap, pv->virtual_address, FALSE);
         if(pte_address != VM_ADDRESS_MIN && (*((uint64_t*)pte_address) & bit) != 0)
         {
-            return true;
+            return TRUE;
         }
     }
-    return false;
+    return FALSE;
 }
 
 static void pv_clear(vm_address_t physical_address,
@@ -674,7 +674,7 @@ static void pv_clear(vm_address_t physical_address,
     pv_usage[idx] &= (uint8_t)~bit;
     for(struct pv_entry *pv = pv_heads[idx]; pv != NULL; pv = pv->next)
     {
-        vm_address_t pte_address = pmap_walk(pv->pmap, pv->virtual_address, false);
+        vm_address_t pte_address = pmap_walk(pv->pmap, pv->virtual_address, FALSE);
         if(pte_address != VM_ADDRESS_MIN && (*((uint64_t*)pte_address) & bit) != 0)
         {
             *((uint64_t*)pte_address) &= ~bit;
