@@ -35,6 +35,8 @@
 #include <mk/spinlock.h>
 #include <mk/types.h>
 
+#define KVOBJECT_EVENT_MAX 128
+
 /* enumeration of microkernel object base types */
 typedef enum: uint8_t {
     kObjObjectType = 0,                             /* normal allocated object with referencing */
@@ -70,14 +72,14 @@ typedef struct kobject *kobject_t;
 typedef kobject_t kobject_snapshot_t;
 
 /* microkernel object event type */
-typedef struct kevent kobject_event_t;
+typedef struct kevent *kevent_t;
 
 typedef mk_return_t (*kobject_main_event_handler_t)(kobject_t*, ObjEvent, uint64_t);
-typedef bool (*kobject_event_handler_t)(ObjEvent, uint64_t, kobject_event_t*);
+typedef bool (*kobject_event_handler_t)(ObjEvent, uint64_t, kevent_t);
 
 struct kevent {
-    kobject_event_t *previous;                      /* pointer to previous event */
-    kobject_event_t *next;                          /* pointer to next event */
+    kevent_t previous;                              /* pointer to previous event */
+    kevent_t next;                                  /* pointer to next event */
     kobject_t owner;                                /* pointer of who owns the event */
     kobject_event_handler_t handler;                /* pointer to handler */
     ObjEvent mask;                                  /* event mask decides for what the handler does things */
@@ -113,7 +115,7 @@ struct kobject {
     /* events */
     spinlock_t event_lock;
     vm_size_t event_count;
-    kobject_event_t *event;
+    kevent_t event;
 
     /* main lock */
     spinlock_t lock;
@@ -129,6 +131,9 @@ extern mk_return_t kobject_size(kobject_t object, vm_size_t *size);
 extern mk_return_t kobject_snapshot_to_address(vm_address_t address, kobject_t object, ObjSnapFlavour flavour);
 
 /* reference: https://github.com/emexlab/Nyxian/blob/main/Nyxian/LindChain/ProcEnvironment/Surface/libkern/obj/reference.h */
-mk_return_t kobject_retain(kobject_t object);
-void kobject_invalidate(kobject_t object);
-void kobject_release(kobject_t object);
+extern mk_return_t kobject_retain(kobject_t object);
+extern void kobject_invalidate(kobject_t object);
+extern void kobject_release(kobject_t object);
+
+extern mk_return_t kobject_event_register(kobject_t object, ObjEvent mask, kobject_event_handler_t handler, void *context, kevent_t *event);
+extern mk_return_t kobject_event_trigger(kobject_t object, ObjEvent event_type, uint64_t value);

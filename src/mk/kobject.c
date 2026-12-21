@@ -352,3 +352,135 @@ void kobject_release(kobject_t ko)
         kpanic("reference underflow on kobject @ %p with main event handler @ %p", ko, ko->main_handler);
     }
 }
+
+mk_return_t kobject_event_register(kobject_t object,
+                                   ObjEvent mask,
+                                   kobject_event_handler_t handler,
+                                   void *context,
+                                   kevent_t *event)
+{
+    if(object == NULL || handler != NULL || object->base_type != kObjSnapshotType)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    spinlock_lock(&object->event_lock);
+
+    /* find last event */
+    if(object->event_count >= KVOBJECT_EVENT_MAX)
+    {
+        spinlock_unlock(&object->event_lock);
+        return MK_NO_SPACE;
+    }
+
+    /* allocating new event */
+    vm_address_t event_new_address;
+    mk_return_t mkr = slab_allocate(&event_new_address, (vm_size_t)sizeof(struct kevent));
+    if(mkr != MK_SUCCESS)
+    {
+        spinlock_unlock(&object->event_lock);
+        return MK_RESOURCE_SHORTAGE;
+    }
+    kevent_t event_new = (kevent_t)event_new_address;
+
+    /* setting mutex */
+    spinlock_init(&(event_new->in_use));
+
+    /* setting properties */
+    event_new->previous = NULL;
+    event_new->next = object->event;
+    event_new->owner = object;
+    event_new->handler = handler;
+    event_new->ctx = context;
+    event_new->mask = mask;
+
+    /* now insert new event as the first event (faster) */
+    if(object->event != NULL)
+    {
+        object->event->previous = event_new;
+    }
+    object->event = event_new;
+    object->event_count++;
+
+    spinlock_unlock(&object->event_lock);
+
+    /* if event back pointer is givven, set it */
+    if(event_new != NULL)
+    {
+        *event = event_new;
+    }
+
+    return MK_SUCCESS;
+}
+
+mk_return_t kobject_event_trigger(kobject_t object,
+                                  ObjEvent event_type,
+                                  uint64_t value)
+{
+    if(object == NULL || object->base_type != kObjObjectType || event_type != kObjEventCopy || event_type != kObjEventUnregister)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    /* the main event handler shall always be called */
+    object->main_handler(&object, event_type, value);
+
+    spinlock_lock(&object->lock);
+
+    /*
+     * execute all events in the chain and remove
+     * events that wanna be removed(return true).
+     */
+    kevent_t last_event = object->event;
+    while(last_event != NULL)
+    {
+        /* pointer to current event */
+        kevent_t current = last_event;
+        last_event = current->next;
+
+        if(event_type != kObjEventDeinit && (current->mask & event_type) != event_type)
+        {
+            continue;
+        }
+
+        if(spinlock_trylock(&(current->in_use)) != 0)
+        {
+            continue;
+        }
+
+        /* unlocking again to allow recurse */
+        bool will_remove = current->handler(event_type, value, current);
+        if(will_remove || event_type == kObjEventDeinit)
+        {
+            /* triggering unregistration event */
+            current->handler(kObjEventUnregister, 0, current);
+
+            /* relinking previous and next */
+            if(current->next != NULL)
+            {
+                current->next->previous = current->previous;
+            }
+
+            if(current->previous != NULL)
+            {
+                current->previous->next = current->next;
+            }
+            else
+            {
+                current->owner->event = current->next;
+            }
+
+            /* removing event */
+            object->event_count--;
+            spinlock_unlock(&(current->in_use));
+            slab_deallocate((vm_address_t)current);
+        }
+        else
+        {
+            spinlock_unlock(&(current->in_use));
+        }
+    }
+
+    spinlock_unlock(&(object->event_lock));
+    return MK_SUCCESS;
+}
