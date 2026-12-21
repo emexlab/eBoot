@@ -20,9 +20,11 @@
  * See LICENSE for the full license terms.
  */
 
+#include <string.h>
 #include <mk/mm/slab.h>
 #include <mk/mm/pm.h>
-#include <string.h>
+#include <mk/spinlock.h>
+#include <mk/boolean.h>
 #include <arch/cpu.h>
 
 /*
@@ -30,16 +32,30 @@
  * the next one after it is the power of 2
  * of the minimum. (such as 16, 32, 64)
  */
-#define SLAB_SIZE_CLASS_MIN     16
+#define SLAB_SIZE_CLASS_ALIGN   16
+#define SLAB_ALIGN_UP(x, a)     (((x) + ((a) - 1UL)) & ~((a) - 1UL))
 
 /*
- * those will mark if a slab size
- * class allocation is free or occupied
- * or if it is a continued block and
- * such
+ * each slab will have one of these blocks
+ * we allocate a new one when ever the slab
+ * is occupied entirely and if free we can split
+ * it.
  */
-#define SLAB_BLOCK_FREE         0x0
-#define SLAB_BLOCK_OWND         0x1
+typedef struct slab_block {
+    vm_size_t size;
+    boolean_t free;
+    struct slab_block *next;
+    struct slab_block *prev;
+} __attribute__((aligned(SLAB_SIZE_CLASS_ALIGN))) slab_block_t;
+
+/* safety net (trust me bro) */
+_Static_assert((SLAB_SIZE_CLASS_ALIGN & (SLAB_SIZE_CLASS_ALIGN - 1)) == 0 && SLAB_SIZE_CLASS_ALIGN > 0, "SLAB_SIZE_CLASS_ALIGN must be a power of two");
+_Static_assert((sizeof(slab_block_t) % SLAB_SIZE_CLASS_ALIGN) == 0, "slab_block_t size must be a multiple of SLAB_SIZE_CLASS_ALIGN");
+_Static_assert(sizeof(slab_block_t) == 32, "Unexpected slab_block_t header size");
+
+static slab_block_t *slab_head = NULL;
+static boolean_t slab_is_initialized_state = false;
+static spinlock_t lock = SPINLOCK_INIT;
 
 /*
  * for now we just bluntely allocate a
@@ -86,5 +102,35 @@ mk_return_t slab_deallocate(vm_address_t address)
 
 mk_return_t slab_bootstrap(void)
 {
+    spinlock_lock(&lock);
+    if(slab_is_initialized_state)
+    {
+        spinlock_unlock(&lock);
+        return MK_FAILURE;
+    }
+
+    /* we need the start of the first slab */
+    vm_address_t slab_start;
+    mk_return_t mkr = pm_allocate(&slab_start, CPU_PAGE_SIZE);
+    if(mkr != MK_SUCCESS)
+    {
+        spinlock_unlock(&lock);
+        return MK_FAILURE;
+    }
+
+    /*
+     * later when the entire page is occupied
+     * we attempt to allocate a new page for the
+     * next slab.
+     */
+    slab_head = (slab_block_t*)slab_start;
+    slab_head->size = CPU_PAGE_SIZE;
+    slab_head->free = true;
+    slab_head->next = NULL;
+    slab_head->prev = NULL;
+
+    slab_is_initialized_state = true;
+
+    spinlock_unlock(&lock);
     return MK_SUCCESS;
 }
