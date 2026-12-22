@@ -32,12 +32,11 @@
 typedef natural_t pm_flags_t;
 
 /* flags */
-#define PM_FLAGS_PAGE_ALIGNED   (pm_flags_t)0x0001
-#define PM_FLAGS_ANYWHERE       (pm_flags_t)0x0002
-#define PM_FLAGS_FIXED          (pm_flags_t)0x0004
-#define PM_FLAGS_OVERWRITE      (pm_flags_t)0x0008  /* together with FIXED it can override a physical mapping */
-#define PM_FLAGS_PERMANENT      (pm_flags_t)0x0010
+#define PM_FLAGS_ANYWHERE       (pm_flags_t)0x0001
+#define PM_FLAGS_FIXED          (pm_flags_t)0x0002
+#define PM_FLAGS_OVERWRITE      (pm_flags_t)0x0004  /* together with FIXED it can override a physical mapping */
+#define PM_FLAGS_PERMANENT      (pm_flags_t)0x0008
 
 /* constants */
-#define PM_FLAGS_ALL            (PM_FLAGS_PAGE_ALIGNED | PM_FLAGS_ANYWHERE | PM_FLAGS_FIXED | PM_FLAGS_OVERWRITE | PM_FLAGS_PERMANENT)
+#define PM_FLAGS_ALL            (PM_FLAGS_ANYWHERE | PM_FLAGS_FIXED | PM_FLAGS_OVERWRITE | PM_FLAGS_PERMANENT)
 #define PM_FLAGS_DEFAULT        PM_FLAGS_ANYWHERE
