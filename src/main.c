@@ -163,7 +163,7 @@ void eboot_main(struct e64_boot_info *info,
     mkr = pm_allocate(&address, vm_page_size(), PM_FLAGS_FIXED | PM_FLAGS_OVERWRITE);
     verbosef("[%T] pm_allocate: %s (0x%llx)\n", mk_error_string(mkr), address);
     address += vm_page_size();
-    mkr = pm_allocate(&address, vm_page_size(), PM_FLAGS_FIXED);
+    mkr = pm_allocate(&address, vm_page_size(), PM_FLAGS_FIXED | PM_FLAGS_PERMANENT);
     verbosef("[%T] pm_allocate: %s (0x%llx)\n", mk_error_string(mkr), address);
     address -= vm_page_size();
     mkr = pm_allocate(&address, vm_page_size() * 2, PM_FLAGS_FIXED);

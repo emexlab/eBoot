@@ -149,7 +149,8 @@ static boolean_t pm_find_free_random(natural_t *random_pfn,
 /* must be locked */
 static boolean_t pm_is_free_fixed(natural_t start_idx,
                                   natural_t needed_pages,
-                                  boolean_t *is_overwriting_needed)
+                                  boolean_t *is_overwriting_needed,
+                                  boolean_t *permanent_violation)
 {
     natural_t end_idx = start_idx + needed_pages;
     if(start_idx > end_idx)
@@ -158,18 +159,26 @@ static boolean_t pm_is_free_fixed(natural_t start_idx,
         return FALSE;
     }
 
+    *is_overwriting_needed = FALSE;
+
     /* checking if pages wanted are free */
     for(; start_idx < end_idx; start_idx++)
     {
-        if(pm_get_state(start_idx) != kPMStateFree)
+        switch(pm_get_state(start_idx))
         {
-            *is_overwriting_needed = TRUE;
-            return TRUE;
+            case kPMStateReserved:
+                *permanent_violation = TRUE;
+                return FALSE;
+            case kPMStateHead:
+            case kPMStateCont:
+                *is_overwriting_needed = TRUE;
+                break;
+            case kPMStateFree:
+            default:
+                break;
         }
     }
 
-    /* this means overwriting is not needed */
-    *is_overwriting_needed = FALSE;
     return TRUE;
 }
 
@@ -232,10 +241,11 @@ mk_return_t pm_allocate(vm_address_t *address,
         start_idx = (natural_t)(((vm_address_t)page_aligned_address - pm_region.address) / CPU_PAGE_SIZE);
 
         boolean_t overwrite_needed = FALSE;
-        if(!pm_is_free_fixed(start_idx, needed_pages, &overwrite_needed))
+        boolean_t permanent_violation = FALSE;
+        if(!pm_is_free_fixed(start_idx, needed_pages, &overwrite_needed, &permanent_violation))
         {
             spinlock_unlock(&lock);
-            return MK_NO_SPACE;
+            return permanent_violation ? MK_MEMORY_PROTECTION_FAILURE : MK_NO_SPACE;
         }
 
         /*
@@ -276,12 +286,15 @@ mk_return_t pm_allocate(vm_address_t *address,
             return MK_RESOURCE_SHORTAGE;
         }
     }
+    
+    boolean_t permanent_allocation = (flags & PM_FLAGS_PERMANENT) != 0;
 
     /* now we set the shiii */
-    pm_set_state(start_idx, kPMStateHead);
+    pm_set_state(start_idx, permanent_allocation ? kPMStateReserved : kPMStateHead);
+    pm_state_t pm_body = permanent_allocation ? kPMStateReserved : kPMStateCont;
     for(natural_t j = 1; j < needed_pages; j++)
     {
-        pm_set_state(start_idx + j, kPMStateCont);
+        pm_set_state(start_idx + j, pm_body);
     }
 
     /* exporting address of allocation */

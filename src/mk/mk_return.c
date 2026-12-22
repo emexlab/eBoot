@@ -48,6 +48,8 @@ const char *mk_error_string(mk_return_t mkr)
             return "no access";
         case MK_NOT_SUPPORTED:
             return "not supported";
+        case MK_MEMORY_PROTECTION_FAILURE:
+            return "memory protection failure";
         default:
             return "unknown";
     }
