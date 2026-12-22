@@ -299,7 +299,7 @@ static mk_return_t pmap_free_level(pmap_t pmap,
     }
 
     /* you never know... */
-    mk_return_t mkr = pm_deallocate((vm_address_t)table);
+    mk_return_t mkr = pm_deallocate((vm_address_t)table, EMEX64_PAGE_SIZE);
     if(mkr != MK_SUCCESS)
     {
         return MK_FAILURE;

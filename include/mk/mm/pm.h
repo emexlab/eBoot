@@ -48,4 +48,4 @@ extern mk_return_t pm_bootstrap(void);
  * memory managed by the pm_* API.
  */
 extern mk_return_t pm_allocate(vm_address_t *address, vm_size_t size, pm_flags_t flags);
-extern mk_return_t pm_deallocate(vm_address_t address);
+extern mk_return_t pm_deallocate(vm_address_t address, vm_size_t size);

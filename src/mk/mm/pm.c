@@ -37,9 +37,8 @@
  */
 typedef enum:uint8_t {
     kPMStateFree =      0x0,
-    kPMStateHead =      0x1,
-    kPMStateCont =      0x2,
-    kPMStateReserved =  0x3,
+    kPMStateAllocated = 0x1,
+    kPMStateReserved =  0x2,
 } pm_state_t;
 
 /* why is this code so fucking sexy UWU */
@@ -169,8 +168,7 @@ static boolean_t pm_is_free_fixed(natural_t start_idx,
             case kPMStateReserved:
                 *permanent_violation = TRUE;
                 return FALSE;
-            case kPMStateHead:
-            case kPMStateCont:
+            case kPMStateAllocated:
                 *is_overwriting_needed = TRUE;
                 break;
             case kPMStateFree:
@@ -257,25 +255,6 @@ mk_return_t pm_allocate(vm_address_t *address,
             spinlock_unlock(&lock);
             return MK_NO_SPACE;
         }
-
-        if(overwrite_needed)
-        {
-            /* metadata page surgery x3 */
-            natural_t one_page_after = start_idx + needed_pages + 1;
-            pm_state_t state = pm_get_state(one_page_after);
-            if(state == kPMStateCont)
-            {
-                /*
-                 * when it is equal to cont it means
-                 * that the next page is a continue
-                 * page after this page. So we
-                 * mark the next page as a head page
-                 * to not corrupt the pfn metadata
-                 * pages.
-                 */
-                pm_set_state(one_page_after, kPMStateHead);
-            }
-        }
     }
     else
     {
@@ -290,11 +269,10 @@ mk_return_t pm_allocate(vm_address_t *address,
     boolean_t permanent_allocation = (flags & PM_FLAGS_PERMANENT) != 0;
 
     /* now we set the shiii */
-    pm_set_state(start_idx, permanent_allocation ? kPMStateReserved : kPMStateHead);
-    pm_state_t pm_body = permanent_allocation ? kPMStateReserved : kPMStateCont;
-    for(natural_t j = 1; j < needed_pages; j++)
+    pm_state_t pm_mark = permanent_allocation ? kPMStateReserved : kPMStateAllocated;
+    for(natural_t j = 0; j < needed_pages; j++)
     {
-        pm_set_state(start_idx + j, pm_body);
+        pm_set_state(start_idx + j, pm_mark);
     }
 
     /* exporting address of allocation */
@@ -304,7 +282,8 @@ mk_return_t pm_allocate(vm_address_t *address,
     return MK_SUCCESS;
 }
 
-mk_return_t pm_deallocate(vm_address_t address)
+mk_return_t pm_deallocate(vm_address_t address,
+                          vm_size_t size)
 {
     if(address == VM_ADDRESS_MIN)
     {
@@ -320,32 +299,41 @@ mk_return_t pm_deallocate(vm_address_t address)
         return MK_INVALID_ADDRESS;
     }
 
-    /* checking if physical page is allocated  */
+    /* preparing */
     natural_t page_idx = (natural_t)(address - pm_region.address / CPU_PAGE_SIZE);
+    natural_t page_cnt = (natural_t)((vm_size_t)(size / CPU_PAGE_SIZE));
+    natural_t end_idx = page_idx + page_cnt;
+    if(page_idx > end_idx)
+    {
+        /* wrap around */
+        return MK_INVALID_ARGUMENT;
+    }
+
+    /* checking all pages */
     spinlock_lock(&lock);
-    if(pm_get_state(page_idx) != kPMStateHead)
+    for(natural_t idx = page_idx; idx < end_idx; idx++)
     {
-        spinlock_unlock(&lock);
-        return MK_INVALID_ADDRESS;
-    }
-
-    /* releasing page */
-    pm_set_state(page_idx, kPMStateFree);
-
-    /*
-     * allocating physical pages which got allocated
-     * in the same allocation.
-     */
-    for(natural_t i = page_idx + 1; i < total_alloc_pages; i++)
-    {
-        if(pm_get_state(i) != kPMStateCont)
+        switch(pm_get_state(idx))
         {
-            break;
+            case kPMStateReserved:
+                spinlock_unlock(&lock);
+                return MK_MEMORY_PROTECTION_FAILURE;
+            case kPMStateFree:
+                spinlock_unlock(&lock);
+                return MK_INVALID_ADDRESS;
+            case kPMStateAllocated:
+            default:
+                break;
         }
-        pm_set_state(i, kPMStateFree);
     }
-    spinlock_unlock(&lock);
 
+    /* deallocating pages */
+    for(natural_t idx = page_idx; idx < end_idx; idx++)
+    {
+        pm_set_state(idx, kPMStateFree);
+    }
+
+    spinlock_unlock(&lock);
     return MK_SUCCESS;
 }
 

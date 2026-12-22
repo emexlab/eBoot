@@ -23,6 +23,7 @@
 #include <string.h>
 #include <mk/mm/slab.h>
 #include <mk/mm/pm.h>
+#include <mk/vm/vm.h>
 #include <mk/spinlock.h>
 #include <mk/types.h>
 #include <arch/cpu.h>
@@ -85,7 +86,7 @@ mk_return_t slab_callocate(vm_address_t *address,
 
 mk_return_t slab_deallocate(vm_address_t address)
 {
-    return pm_deallocate(address);
+    return pm_deallocate(address, CPU_PAGE_SIZE);
 }
 
 mk_return_t slab_bootstrap(void)
