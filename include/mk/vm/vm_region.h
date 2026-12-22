@@ -38,7 +38,7 @@ static inline boolean_t vm_region_fits_inside(vm_region_t boundary,
     vm_address_t tofit_end_address = tofit.address + tofit.size;
     if(boundary_end_address < boundary.address ||
        tofit_end_address < tofit.address ||
-       boundary.address < tofit.address ||
+       tofit.address < boundary.address ||
        boundary_end_address < tofit_end_address)
     {
         /* they do not  fit */

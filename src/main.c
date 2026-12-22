@@ -62,6 +62,8 @@
 
 #if EBOOT_MK_EXPERIMENTAL
 #include <mk/bootstrap.h>
+#include <mk/mm/pm.h>
+#include <mk/vm/vm.h>
 #endif /* EBOOT_MK_EXPERIMENTAL */
 
 /* entry points */
@@ -152,6 +154,24 @@ void eboot_main(struct e64_boot_info *info,
 #if EBOOT_MK_EXPERIMENTAL
     mk_return_t mkr = mk_bootstrap();
     verbosef("[%T] mk_bootstrap: %d\n", mkr);
+
+    vm_address_t address = 0x5000000;
+    mkr = pm_allocate(&address, vm_page_size(), PM_FLAGS_FIXED);
+    verbosef("[%T] pm_allocate: %s (0x%llx)\n", mk_error_string(mkr), address);
+    mkr = pm_allocate(&address, vm_page_size(), PM_FLAGS_FIXED);
+    verbosef("[%T] pm_allocate: %s (0x%llx) (must fail)\n", mk_error_string(mkr), address);
+    mkr = pm_allocate(&address, vm_page_size(), PM_FLAGS_FIXED | PM_FLAGS_OVERWRITE);
+    verbosef("[%T] pm_allocate: %s (0x%llx)\n", mk_error_string(mkr), address);
+    address += vm_page_size();
+    mkr = pm_allocate(&address, vm_page_size(), PM_FLAGS_FIXED);
+    verbosef("[%T] pm_allocate: %s (0x%llx)\n", mk_error_string(mkr), address);
+    address -= vm_page_size();
+    mkr = pm_allocate(&address, vm_page_size() * 2, PM_FLAGS_FIXED);
+    verbosef("[%T] pm_allocate: %s (0x%llx) (must fail)\n", mk_error_string(mkr), address);
+    mkr = pm_allocate(&address, vm_page_size() * 2, PM_FLAGS_FIXED | PM_FLAGS_OVERWRITE);
+    verbosef("[%T] pm_allocate: %s (0x%llx)\n", mk_error_string(mkr), address);
+
+    return;
 #endif /* EBOOT_MK_EXPERIMENTAL */
 
     __eboot_malloc_init(info);

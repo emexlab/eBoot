@@ -38,5 +38,5 @@ typedef natural_t pm_flags_t;
 #define PM_FLAGS_OVERWRITE      (pm_flags_t)0x0008  /* together with FIXED it can override a physical mapping */
 
 /* constants */
-#define PM_FLAGS_ALL            (PM_FLAGS_PAGE_ALIGNED | PM_FLAGS_ANYWHERE | PM_FLAGS_FIXED)
+#define PM_FLAGS_ALL            (PM_FLAGS_PAGE_ALIGNED | PM_FLAGS_ANYWHERE | PM_FLAGS_FIXED | PM_FLAGS_OVERWRITE)
 #define PM_FLAGS_DEFAULT        PM_FLAGS_ANYWHERE

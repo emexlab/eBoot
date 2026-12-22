@@ -82,6 +82,97 @@ static inline natural_t pm_random_pfn(void)
 static boolean_t bootstrapped = FALSE;
 spinlock_t lock = SPINLOCK_INIT;
 
+/* must be locked */
+static boolean_t pm_find_free_random(natural_t *random_pfn,
+                                     natural_t needed_pages)
+{
+    natural_t start_pfn = (natural_t)(pm_region.address / CPU_PAGE_SIZE);
+    natural_t start_idx = pm_random_pfn() - start_pfn;
+
+    /*
+     * since start_pfn is more like a start seed
+     * we need to find the amount of free pages
+     * after or before it.
+     */
+    natural_t run_start = 0;
+    vm_size_t run_length = 0;
+
+    /* first incrementing from randomized start_idx */
+    for(natural_t idx = start_idx; idx < total_alloc_pages; idx++)
+    {
+        if(pm_get_state(idx) == kPMStateFree)
+        {
+            if(run_length == 0)
+            {
+                run_start = idx;
+            }
+            run_length++;
+            if(run_length == needed_pages)
+            {
+                /* that is the random pfn */
+                *random_pfn = run_start;
+                return TRUE;
+            }
+        }
+        else
+        {
+            run_length = 0;
+        }
+    }
+
+    /* next decrementing from randomized start_idx */
+    for(natural_t idx = start_idx; idx > 0; idx--)
+    {
+        if(pm_get_state(idx) == kPMStateFree)
+        {
+            if(run_length == 0)
+            {
+                run_start = idx;
+            }
+            run_length++;
+            if(run_length == needed_pages)
+            {
+                /* that is the random pfn */
+                *random_pfn = run_start;
+                return TRUE;
+            }
+        }
+        else
+        {
+            run_length = 0;
+        }
+    }
+
+    return FALSE;
+}
+
+/* must be locked */
+static boolean_t pm_is_free_fixed(natural_t start_idx,
+                                  natural_t needed_pages,
+                                  boolean_t *is_overwriting_needed)
+{
+    natural_t end_idx = start_idx + needed_pages;
+    if(start_idx > end_idx)
+    {
+        /* integer overflow */
+        return FALSE;
+    }
+
+    /* checking if pages wanted are free */
+    for(; start_idx < end_idx; start_idx++)
+    {
+        if(pm_get_state(start_idx) != kPMStateFree)
+        {
+            *is_overwriting_needed = TRUE;
+            return TRUE;
+        }
+    }
+
+    /* this means overwriting is not needed */
+    *is_overwriting_needed = FALSE;
+    return TRUE;
+}
+
 mk_return_t pm_allocate(vm_address_t *address,
                         vm_size_t size,
                         pm_flags_t flags)
@@ -108,142 +199,96 @@ mk_return_t pm_allocate(vm_address_t *address,
         return MK_INVALID_ARGUMENT;
     }
 
+    natural_t needed_pages = (natural_t)(CPU_PAGE_ROUND_UP(size) / CPU_PAGE_SIZE);
+    natural_t start_idx = 0;
+
     /*
-     * fixed means that we have to preserve
-     * a few regions of memory anddddd
-     * to do that we need to.. preserve a few
-     * regions of memory xD
+     * when it is fixed then we need to choose
+     * the pfn at the address choosen by
+     * the caller through the address pointer
      */
+    spinlock_lock(&lock);
     if((flags & PM_FLAGS_FIXED) != 0)
     {
-        if(size == VM_SIZE_MIN)
-        {
-            return MK_INVALID_ARGUMENT;
-        }
-
-        /*
-         * start boundary has to be page aligned
-         * obviously.
-         */
+        /* has to be aligned */
         vm_address_t page_aligned_address = CPU_PAGE_ROUND_DOWN(*address);
-        if(page_aligned_address >= pm_region.address)
-        {
-            return MK_INVALID_ADDRESS;
-        }
+        vm_size_t page_aligned_size = (vm_size_t)CPU_PAGE_ROUND_DOWN((vm_address_t)size);
+        vm_region_t fixed_region = {
+            .address = page_aligned_address,
+            .size = page_aligned_size,
+        };
 
-        /* now we need to know if the end fits lol */
-        vm_address_t end_address = *address + size;
-        vm_address_t page_aligned_end_address = (end_address < *address) ? (pm_region.address + pm_region.size) : CPU_PAGE_ROUND_UP(end_address);
-        if(page_aligned_end_address <= pm_region.address)
+        if(!vm_region_fits_inside(pm_region, fixed_region))
         {
+            spinlock_unlock(&lock);
             return MK_INVALID_ADDRESS;
         }
 
         /*
-         * having to rearrange both bounds
-         * so they touch only page managed
-         * memory.
+         * choosing the fixed address as the
+         * start_idx instead of some random
+         * address.
          */
-        if(page_aligned_address < pm_region.address)
+        start_idx = (natural_t)(((vm_address_t)page_aligned_address - pm_region.address) / CPU_PAGE_SIZE);
+
+        boolean_t overwrite_needed = FALSE;
+        if(!pm_is_free_fixed(start_idx, needed_pages, &overwrite_needed))
         {
-            page_aligned_address = pm_region.address;
-        }
-        if(page_aligned_end_address > (pm_region.address + pm_region.size))
-        {
-            page_aligned_end_address = (pm_region.address + pm_region.size);
+            spinlock_unlock(&lock);
+            return MK_NO_SPACE;
         }
 
-        spinlock_lock(&lock);
-        /* now occupying the memory */
-        for(vm_address_t cursor_address = page_aligned_address; cursor_address < page_aligned_end_address; cursor_address += CPU_PAGE_SIZE)
+        /*
+         * when PM_FLAGS_OVERWRITE is needed
+         * but not set.
+         */
+        if(overwrite_needed && (flags & PM_FLAGS_OVERWRITE) == 0)
         {
-            natural_t page_idx = (natural_t)((cursor_address - pm_region.address) / CPU_PAGE_SIZE);
-            pm_set_state(page_idx, kPMStateReserved);
+            spinlock_unlock(&lock);
+            return MK_NO_SPACE;
         }
-        spinlock_unlock(&lock);
 
-        return MK_SUCCESS;
+        if(overwrite_needed)
+        {
+            /* metadata page surgery x3 */
+            natural_t one_page_after = start_idx + needed_pages + 1;
+            pm_state_t state = pm_get_state(one_page_after);
+            if(state == kPMStateCont)
+            {
+                /*
+                 * when it is equal to cont it means
+                 * that the next page is a continue
+                 * page after this page. So we
+                 * mark the next page as a head page
+                 * to not corrupt the pfn metadata
+                 * pages.
+                 */
+                pm_set_state(one_page_after, kPMStateHead);
+            }
+        }
     }
     else
     {
-        natural_t needed_pages = (natural_t)(CPU_PAGE_ROUND_UP(size) / CPU_PAGE_SIZE);
-        natural_t run_start = 0;
-        vm_size_t run_length = 0;
-
-        natural_t start_pfn = (natural_t)(pm_region.address / CPU_PAGE_SIZE);
-        natural_t start_idx = pm_random_pfn() - start_pfn;
-
-        spinlock_lock(&lock);
-        for(natural_t i = start_idx; i < total_alloc_pages; i++)
+        if(!pm_find_free_random(&start_idx, needed_pages))
         {
-            if(pm_get_state(i) == kPMStateFree)
-            {
-                if(run_length == 0)
-                {
-                    run_start = i;
-                }
-                run_length++;
-
-                if(run_length == needed_pages)
-                {
-                    pm_set_state(run_start, kPMStateHead);
-                    for(natural_t j = 1; j < needed_pages; j++)
-                    {
-                        pm_set_state(run_start + j, kPMStateCont);
-                    }
-                    spinlock_unlock(&lock);
-                    *address = (vm_address_t)(pm_region.address + (run_start * CPU_PAGE_SIZE));
-                    return MK_SUCCESS;
-                }
-            }
-            else
-            {
-                run_length = 0;
-            }
+            /* no memowy :c */
+            spinlock_unlock(&lock);
+            return MK_RESOURCE_SHORTAGE;
         }
-
-        if(start_idx > 0)
-        {
-            run_length = 0;
-            natural_t wrap_end = start_idx + needed_pages - 1;
-            if(wrap_end > total_alloc_pages)
-            {
-                wrap_end = total_alloc_pages;
-            }
-
-            for(natural_t i = 0; i < wrap_end; i++)
-            {
-                if(pm_get_state(i) == kPMStateFree)
-                {
-                    if(run_length == 0)
-                    {
-                        run_start = i;
-                    }
-                    run_length++;
-
-                    if(run_length == needed_pages)
-                    {
-                        pm_set_state(run_start, kPMStateHead);
-                        for(natural_t j = 1; j < needed_pages; j++)
-                        {
-                            pm_set_state(run_start + j, kPMStateCont);
-                        }
-                        spinlock_unlock(&lock);
-                        *address = (vm_address_t)(pm_region.address + (run_start * CPU_PAGE_SIZE));
-                        return MK_SUCCESS;
-                    }
-                }
-                else
-                {
-                    run_length = 0;
-                }
-            }
-        }
-        spinlock_unlock(&lock);
     }
 
-    /* out of memory =< */
-    return MK_RESOURCE_SHORTAGE;
+    /* now we set the shiii */
+    pm_set_state(start_idx, kPMStateHead);
+    for(natural_t j = 1; j < needed_pages; j++)
+    {
+        pm_set_state(start_idx + j, kPMStateCont);
+    }
+
+    /* exporting address of allocation */
+    *address = (vm_address_t)(pm_region.address + (start_idx * CPU_PAGE_SIZE));
+
+    spinlock_unlock(&lock);
+    return MK_SUCCESS;
 }
 
 mk_return_t pm_deallocate(vm_address_t address)
