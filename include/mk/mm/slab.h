@@ -27,7 +27,6 @@
 #include <mk/mk_return.h>
 
 extern mk_return_t slab_allocate(vm_address_t *address, vm_size_t size);
-extern mk_return_t slab_callocate(vm_address_t *address, vm_size_t count, vm_size_t size);
 extern mk_return_t slab_deallocate(vm_address_t address);
 
 extern mk_return_t slab_bootstrap(void);

@@ -31,6 +31,15 @@ typedef struct {
     vm_size_t size;
 } vm_region_t;
 
+static inline vm_region_t vm_region_make(vm_address_t address,
+                                         vm_size_t size)
+{
+    return (vm_region_t){
+        .address = address,
+        .size = size,
+    };
+}
+
 static inline boolean_t vm_region_fits_inside(vm_region_t boundary,
                                               vm_region_t tofit)
 {

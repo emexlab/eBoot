@@ -20,9 +20,10 @@
  * See LICENSE for the full license terms.
  */
 
-#include <string.h>
+#include <stddef.h>
 #include <mk/mm/slab.h>
 #include <mk/mm/pm.h>
+#include <mk/vm/vm_region.h>
 #include <mk/spinlock.h>
 #include <mk/types.h>
 #include <arch/cpu.h>
@@ -60,7 +61,7 @@ typedef struct slab_block {
      * the size of the sub page size
      * allocated memory.
      */
-    vm_size_t size;
+    natural_t factor;
 
     /* self explainatory */
     boolean_t free;
@@ -85,6 +86,88 @@ static spinlock_t lock = SPINLOCK_INIT;
 /* the actual shared slab state */
 static slab_base_block_t *slab_head = NULL;
 
+/* must be locked */
+static boolean_t slab_need_free_block(vm_size_t requested_size,
+                                      slab_block_t **block)
+{
+    requested_size = ALIGN_UP(requested_size, BLOCK_ALIGN);
+
+    /*
+     * walking base blocks and looking for
+     * free sub blocks.
+     */
+    slab_block_t *last_block = NULL;
+    slab_base_block_t *previous_base_block = slab_head;
+    slab_base_block_t *current_base_block = slab_head;
+    while(current_base_block != NULL)
+    {
+        /* walking sub block chains */
+        slab_block_t *current_block = current_base_block->base_sub_block;
+        while(current_block != NULL)
+        {
+            last_block = current_block;
+            if(!current_block->free)
+            {
+                /*
+                 * Linus Torvalds is not a fan
+                 * of many intendations lol
+                 * so I won't do that. We share
+                 * as much code as possible
+                 * with eachother.
+                 */
+                goto switch_to_next_block;
+            }
+
+            /* always gets us aligned class size */
+            vm_size_t current_block_size = current_block->factor * BLOCK_ALIGN;
+            if(current_block_size >= requested_size)
+            {
+                /* found free block of the size */
+                *block = current_block;
+                return TRUE;
+            }
+
+        switch_to_next_block:
+            current_block = current_block->next;
+        }
+
+        previous_base_block = current_base_block;
+        current_base_block = current_base_block->next;
+    }
+
+    /* need to allocate a new sub block */
+    vm_region_t base_region = vm_region_make(CPU_PAGE_ROUND_DOWN((vm_address_t)previous_base_block), (vm_size_t)(previous_base_block->page_cnt * (vm_size_t)CPU_PAGE_SIZE));
+    if(base_region.address > (base_region.address + base_region.size))
+    {
+        /* wrap around */
+        return FALSE;
+    }
+
+    /*
+     * need to see if last block
+     * even exists, if not it means
+     * the base block is completely
+     * empty that was scanned as the
+     * last.
+     */
+    if(last_block == NULL)
+    {
+        vm_address_t block_address = ALIGN_UP((vm_address_t)(base_region.address + (vm_size_t)sizeof(slab_base_block_t)), BLOCK_ALIGN);
+        vm_size_t remaining_size = (base_region.address + base_region.size) - block_address;
+        last_block = (slab_block_t*)block_address;
+        last_block->base_block = previous_base_block;
+        last_block->factor = (natural_t)(remaining_size / (vm_size_t)BLOCK_ALIGN);
+        last_block->free = TRUE;
+        last_block->next = NULL;
+        last_block->prev = NULL;
+        *block = last_block;
+        return TRUE;
+    }
+
+    /* wtf? */
+    return FALSE;
+}
+
 /*
  * for now we just bluntely allocate a
  * page per slab allocation so we can later
@@ -93,31 +176,46 @@ static slab_base_block_t *slab_head = NULL;
 mk_return_t slab_allocate(vm_address_t *address,
                           vm_size_t size)
 {
-    return pm_allocate(address, size, PM_FLAGS_ANYWHERE);
-}
-
-mk_return_t slab_callocate(vm_address_t *address,
-                           vm_size_t count,
-                           vm_size_t size)
-{
-    size = count * size;
-    mk_return_t mkr = slab_allocate(address, size);
-    if(mkr != MK_SUCCESS)
+    if(address == NULL || size == VM_SIZE_MIN)
     {
-        return mkr;
+        return MK_FAILURE;
     }
-    /* calloc always zeros out */
-    memset((void*)address, 0, (size_t)size);
+
+    spinlock_lock(&lock);
+    if(!bootstrapped)
+    {
+        spinlock_unlock(&lock);
+        return MK_FAILURE;
+    }
+
+    mk_return_t mkr = pm_allocate(address, size, PM_FLAGS_ANYWHERE);
+    spinlock_unlock(&lock);
     return mkr;
 }
 
 mk_return_t slab_deallocate(vm_address_t address)
 {
-    return pm_deallocate(address, CPU_PAGE_SIZE);
+    if(address == VM_ADDRESS_MIN)
+    {
+        return MK_FAILURE;
+    }
+
+    spinlock_lock(&lock);
+    if(!bootstrapped)
+    {
+        spinlock_unlock(&lock);
+        return MK_FAILURE;
+    }
+
+    mk_return_t mkr = pm_deallocate(address, CPU_PAGE_SIZE);
+    spinlock_unlock(&lock);
+    return mkr;
 }
 
 mk_return_t slab_bootstrap(void)
 {
+    (void)slab_need_free_block;
+
     spinlock_lock(&lock);
     if(bootstrapped)
     {
