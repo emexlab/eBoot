@@ -23,40 +23,67 @@
 #include <string.h>
 #include <mk/mm/slab.h>
 #include <mk/mm/pm.h>
-#include <mk/vm/vm.h>
 #include <mk/spinlock.h>
 #include <mk/types.h>
 #include <arch/cpu.h>
 
-/*
- * this is the starting size class
- * the next one after it is the power of 2
- * of the minimum. (such as 16, 32, 64)
- */
-#define SLAB_SIZE_CLASS_ALIGN   16
-#define SLAB_ALIGN_UP(x, a)     (((x) + ((a) - 1UL)) & ~((a) - 1UL))
+#define BLOCK_ALIGN 16UL
+#define ALIGN_UP(x, a) (((x) + ((a) - 1UL)) & ~((a) - 1UL))
 
-/*
- * each slab will have one of these blocks
- * we allocate a new one when ever the slab
- * is occupied entirely and if free we can split
- * it.
- */
+typedef struct slab_base_block {
+    /*
+     * the amount of pages from
+     * the page aligned low address
+     * of this base block.
+     */
+    natural_t page_cnt;
+
+    /* next/previous base blocks */
+    struct slab_base_block *next;
+    struct slab_base_block *prev;
+
+    /*
+     * the first sub page size allocation
+     * of this base block.
+     */
+    struct slab_block *base_sub_block;
+} __attribute__((aligned(BLOCK_ALIGN))) slab_base_block_t;
+
 typedef struct slab_block {
+    /*
+     * the base block the sub block
+     * is part of.
+     */
+    struct slab_base_block *base_block;
+
+    /*
+     * the size of the sub page size
+     * allocated memory.
+     */
     vm_size_t size;
+
+    /* self explainatory */
     boolean_t free;
+
+    /* next/previous blocks */
     struct slab_block *next;
     struct slab_block *prev;
-} __attribute__((aligned(SLAB_SIZE_CLASS_ALIGN))) slab_block_t;
+} __attribute__((aligned(BLOCK_ALIGN * 4))) slab_block_t;
 
 /* safety net (trust me bro) */
-_Static_assert((SLAB_SIZE_CLASS_ALIGN & (SLAB_SIZE_CLASS_ALIGN - 1)) == 0 && SLAB_SIZE_CLASS_ALIGN > 0, "SLAB_SIZE_CLASS_ALIGN must be a power of two");
-_Static_assert((sizeof(slab_block_t) % SLAB_SIZE_CLASS_ALIGN) == 0, "slab_block_t size must be a multiple of SLAB_SIZE_CLASS_ALIGN");
-_Static_assert(sizeof(slab_block_t) == 32, "Unexpected slab_block_t header size");
+_Static_assert((BLOCK_ALIGN & (BLOCK_ALIGN - 1)) == 0 && BLOCK_ALIGN > 0, "BLOCK_ALIGN must be a power of two");
 
-static slab_block_t *slab_head = NULL;
-static boolean_t slab_is_initialized_state = false;
+_Static_assert((sizeof(slab_base_block_t) % BLOCK_ALIGN) == 0, "slab_base_block_t size must be a multiple of BLOCK_ALIGN");
+_Static_assert(sizeof(slab_base_block_t) == 32, "Unexpected slab_base_block_t header size");
+
+_Static_assert((sizeof(slab_block_t) % BLOCK_ALIGN) == 0, "slab_block_t size must be a multiple of BLOCK_ALIGN");
+_Static_assert(sizeof(slab_block_t) == 64, "Unexpected slab_block_t header size");  /* we have the entire page, we use the entire page */
+
+static boolean_t bootstrapped = FALSE;
 static spinlock_t lock = SPINLOCK_INIT;
+
+/* the actual shared slab state */
+static slab_base_block_t *slab_head = NULL;
 
 /*
  * for now we just bluntely allocate a
@@ -92,34 +119,32 @@ mk_return_t slab_deallocate(vm_address_t address)
 mk_return_t slab_bootstrap(void)
 {
     spinlock_lock(&lock);
-    if(slab_is_initialized_state)
-    {
-        spinlock_unlock(&lock);
-        return MK_FAILURE;
-    }
-
-    /* we need the start of the first slab */
-    vm_address_t slab_start;
-    mk_return_t mkr = pm_allocate(&slab_start, CPU_PAGE_SIZE, PM_FLAGS_ANYWHERE);
-    if(mkr != MK_SUCCESS)
+    if(bootstrapped)
     {
         spinlock_unlock(&lock);
         return MK_FAILURE;
     }
 
     /*
-     * later when the entire page is occupied
-     * we attempt to allocate a new page for the
-     * next slab.
+     * we need the first page of the
+     * slab allocator.
      */
-    slab_head = (slab_block_t*)slab_start;
-    slab_head->size = CPU_PAGE_SIZE;
-    slab_head->free = true;
+    vm_address_t slab_head_address;
+    mk_return_t mkr = pm_allocate(&slab_head_address, (vm_size_t)CPU_PAGE_SIZE, PM_FLAGS_ANYWHERE);
+    if(mkr != MK_SUCCESS)
+    {
+        spinlock_unlock(&lock);
+        return MK_FAILURE;
+    }
+
+    /* mrawww~ */
+    slab_head = (slab_base_block_t*)slab_head_address;
+    slab_head->page_cnt = 1;
     slab_head->next = NULL;
     slab_head->prev = NULL;
+    slab_head->base_sub_block = NULL;
 
-    slab_is_initialized_state = true;
-
+    bootstrapped = TRUE;
     spinlock_unlock(&lock);
     return MK_SUCCESS;
 }
