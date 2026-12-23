@@ -343,14 +343,16 @@ static mk_return_t mk_pmap_main_handler(kobject_t *karr,
         case kObjEventInit:
             verbosef("[%T:MKPMAP:Init] initializing pmap @ %p\n", pmap);
 
+            pmaplock_lock();
             pmap->root_table = pmap_allocate_table();   /* need a new physical map lol */
+            pmaplock_unlock();
             if(pmap->root_table == VM_ADDRESS_MIN)
             {
                 verbosef("[%T:MKPMAP:Init] failed to allocate root page table for pmap @ %p\n", pmap);
                 return MK_FAILURE;
             }
-            verbosef("[%T:MKPMAP:Init] allocated root page table @ 0x%llx for pmap @ %p\n", pmap->root_table, pmap);
 
+            verbosef("[%T:MKPMAP:Init] allocated root page table @ 0x%llx for pmap @ %p\n", pmap->root_table, pmap);
             return MK_SUCCESS;
         case kObjEventCopy:
         case kObjEventSnapshot:
@@ -359,16 +361,19 @@ static mk_return_t mk_pmap_main_handler(kobject_t *karr,
         {
             verbosef("[%T:MKPMAP:Deinit] deinitializing pmap @ %p\n", pmap);
 
+            pmaplock_lock();
             /*
              * if you ever call it on the kernel
              * pmap you must be suicidal OWO.
              */
             if(pmap == NULL || pmap == kernel_pmap)
             {
+                pmaplock_unlock();
                 return MK_INVALID_ARGUMENT;
             }
 
             mk_return_t mkr = pmap_free_level(pmap, (uint64_t*)pmap->root_table, 0, 0);
+            pmaplock_unlock();
             if(mkr != MK_SUCCESS)
             {
                 return MK_FAILURE;
@@ -382,29 +387,6 @@ static mk_return_t mk_pmap_main_handler(kobject_t *karr,
         default:
             return MK_SUCCESS;
     }
-}
-
-static mk_return_t pmap_allocate_locked(pmap_t *pmap,
-                                        uint16_t asid)
-{
-    if(pmap == NULL)
-    {
-        return MK_INVALID_ARGUMENT;
-    }
-
-    /* allocate the kobject */
-    pmap_t new_pmap;
-    mk_return_t mr = kobject_allocate((kobject_t*)&new_pmap, mk_pmap_main_handler);
-    if(mr != MK_SUCCESS)
-    {
-        return MK_FAILURE;
-    }
-    new_pmap->asid = asid;
-
-    /* and exporting */
-    *pmap = new_pmap;
-
-    return MK_SUCCESS;
 }
 
 static mk_return_t pmap_enter_locked(pmap_t pmap,
@@ -495,16 +477,24 @@ static mk_return_t pmap_enter_locked(pmap_t pmap,
 mk_return_t pmap_allocate(pmap_t *pmap,
                           uint16_t asid)
 {
-    pmaplock_lock();
-    if(!bootstrapped)
+    if(pmap == NULL)
     {
-        pmaplock_unlock();
-        return MK_FAILURE;
+        return MK_INVALID_ARGUMENT;
     }
 
-    mk_return_t mkr = pmap_allocate_locked(pmap, asid);
-    pmaplock_unlock();
-    return mkr;
+    /* allocate the kobject */
+    pmap_t new_pmap;
+    mk_return_t mr = kobject_allocate((kobject_t*)&new_pmap, mk_pmap_main_handler);
+    if(mr != MK_SUCCESS)
+    {
+        return MK_FAILURE;
+    }
+    new_pmap->asid = asid;
+
+    /* and exporting */
+    *pmap = new_pmap;
+
+    return MK_SUCCESS;
 }
 
 mk_return_t pmap_enter(pmap_t pmap,
@@ -797,7 +787,8 @@ typedef struct pmap_region_mapping {
 mk_return_t pmap_bootstrap(void)
 {
     pmaplock_lock();
-    if(bootstrapped)
+    static boolean_t critical_pause = FALSE;
+    if(bootstrapped && critical_pause)
     {
         pmaplock_unlock();
         return MK_FAILURE;
@@ -833,7 +824,11 @@ mk_return_t pmap_bootstrap(void)
     memset(pv_usage, 0, pv_pages);
 
     /* new physical map for the kernel */
-    mkr = pmap_allocate_locked(&kernel_pmap, 0);
+    pmaplock_unlock();
+    critical_pause = TRUE;
+    mkr = pmap_allocate(&kernel_pmap, 0);
+    critical_pause = FALSE;
+    pmaplock_lock();
     if(mkr != MK_SUCCESS)
     {
         /* whoops, no memory? */
