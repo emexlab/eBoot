@@ -51,8 +51,8 @@ static void pmaplock_lock(void)
 
 static void pmaplock_unlock(void)
 {
-    spinlock_unlock(&lock);
     cr_write(EMEX64_CR_CRPTB, cr_ptb_old);
+    spinlock_unlock(&lock);
 }
 
 pmap_t kernel_pmap = NULL;
