@@ -32,6 +32,7 @@ EBOOT_EXPORT uint32_t fw_crc32_update(uint32_t crc, const void *data, uint64_t l
 EBOOT_EXPORT void fw_jump(uint64_t entry, void *boot_header, void *eboot_header) __attribute__((noreturn));
 
 /* the linker script exposes those */
+extern char __image_start[] __attribute__((visibility("hidden")));
 extern char __data_start[] __attribute__((visibility("hidden")));
 extern char __data_end[] __attribute__((visibility("hidden")));
 extern char __bss_start[] __attribute__((visibility("hidden")));

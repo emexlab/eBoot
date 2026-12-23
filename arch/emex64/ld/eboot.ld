@@ -26,44 +26,56 @@ ENTRY(_start)
 SECTIONS
 {
     . = 0;
-    HIDDEN(__image_start = .);
-    .text : ALIGN(16) {
+
+    HIDDEN(__eboot_start = .);
+
+    /* text region */
+    HIDDEN(__text_start = .);
+    .text : ALIGN(0x2000) {
         KEEP(*(.text.entry))
         *(.text .text.*)
     }
-    .rodata : ALIGN(16) {
+    HIDDEN(__text_end = .);
+
+    /* data region */
+    HIDDEN(__data_start = .);
+    .rodata : ALIGN(0x2000) {
         *(.rodata .rodata.*)
     }
-    .note.gnu.build-id : ALIGN(4) {
+    .note.gnu.build-id : ALIGN(0x2000) {
         HIDDEN(__build_id_start = .);
         KEEP(*(.note.gnu.build-id))
         HIDDEN(__build_id_end = .);
     }
-    .data : ALIGN(16) {
+    .data : ALIGN(0x2000) {
         *(.data .data.*)
         *(.data.rel.ro .data.rel.ro.*)
     }
-    .rela.dyn : ALIGN(8) {
+    .rela.dyn : ALIGN(0x2000) {
         HIDDEN(__rela_dyn_start = .);
         *(.rela.dyn)
         *(.rela.*)
         HIDDEN(__rela_dyn_end = .);
     }
-    HIDDEN(__image_end = .);
-    .bss (NOLOAD) : ALIGN(64) {
-        HIDDEN(__bss_start = .);
+    HIDDEN(__data_end = .);
+
+    /* bss region */
+    HIDDEN(__bss_start = .);
+    .bss (NOLOAD) : ALIGN(0x2000) {
         *(.bss .bss.*)
         *(COMMON)
-        HIDDEN(__bss_end = .);
     }
     HIDDEN(__bss_size = SIZEOF(.bss));
-    .stack (NOLOAD) : ALIGN(16) {
+    .stack (NOLOAD) : ALIGN(0x2000) {
         HIDDEN(__stack_bottom = .);
         . += 0x10000;
         HIDDEN(__stack_top = . - 8);
         HIDDEN(__stack_end = .);
     }
+    HIDDEN(__bss_end = .);
+
     HIDDEN(__eboot_end = .);
+
     /DISCARD/ : {
         *(.interp)
         *(.dynamic)
