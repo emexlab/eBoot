@@ -27,14 +27,12 @@
 #include <mk/atomic.h>
 #include <mk/spinlock.h>
 
-static uint32_t vm_asid_counter = 1;    /* 0 is reserved to the kernel */
+vm_map_t kernel_vm_map = NULL;
+
+static uint32_t vm_asid_counter = 0;
 static inline uint16_t vm_asid_counter_gib(void)
 {
-    uint16_t asid;
-    do {
-        asid = (uint16_t)cpu_atomic_fetch_add_rlx_u32(&vm_asid_counter, 1);
-    } while(asid == 0);
-    return asid;
+    return (uint16_t)cpu_atomic_fetch_add_rlx_u32(&vm_asid_counter, 1);
 }
 
 static mk_return_t mk_vm_map_main_handler(kobject_t *karr,
@@ -57,13 +55,30 @@ static mk_return_t mk_vm_map_main_handler(kobject_t *karr,
         case kObjEventInit:
         {
             verbosef("[%T:MKVMMap:Init] initializing vm_map @ %p\n", map);
-            mk_return_t mkr = pmap_allocate(&map->pmap, vm_asid_counter_gib());
-            if(mkr != MK_SUCCESS)
+            uint16_t asid = vm_asid_counter_gib();
+            verbosef("[%T:MKVMMap:Init] using ASID %d\n", asid);
+            if(asid == 0)
             {
-                verbosef("[%T:MKVMMap:Init] failed to allocate pmap for vm_map @ %p\n", map);
-                return MK_FAILURE;
+                /* kernel pmap is needed */
+                mk_return_t mkr = kobject_retain((kobject_t)kernel_pmap);
+                if(mkr != MK_SUCCESS)
+                {
+                    verbosef("[%T:MKVMMap:Init] failed to set kernel pmap for vm_map @ %p: %s\n", map->pmap, mk_error_string(mkr));
+                    return MK_FAILURE;
+                }
+                map->pmap = kernel_pmap;
+                verbosef("[%T:MKVMMap:Init] set kernel pmap @ %p for vm_map @ %p\n", map->pmap, map);
             }
-            verbosef("[%T:MKVMMap:Init] allocate pmap @ %p for vm_map @ %p\n", map->pmap, map);
+            else
+            {
+                mk_return_t mkr = pmap_allocate(&map->pmap, asid);
+                if(mkr != MK_SUCCESS)
+                {
+                    verbosef("[%T:MKVMMap:Init] failed to allocate pmap for vm_map @ %p: %s\n", map, mk_error_string(mkr));
+                    return MK_FAILURE;
+                }
+                verbosef("[%T:MKVMMap:Init] allocate pmap @ %p for vm_map @ %p\n", map->pmap, map);
+            }
             return MK_SUCCESS;
         }
         case kObjEventCopy:
@@ -235,6 +250,12 @@ mk_return_t vm_bootstrap(void)
          * before pmap.
          */
         return MK_POLICY;
+    }
+
+    /* need kernel vm map */
+    if(kobject_allocate((kobject_t*)&kernel_vm_map, mk_vm_map_main_handler) != MK_SUCCESS)
+    {
+        return MK_FAILURE;
     }
 
     return MK_SUCCESS;
