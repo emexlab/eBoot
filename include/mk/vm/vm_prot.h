@@ -31,11 +31,28 @@
 typedef natural_t vm_prot_t;
 
 /* permissions */
-#define VM_PROT_NONE    ((vm_prot_t)0x0000)
-#define VM_PROT_READ    ((vm_prot_t)0x0001)
-#define VM_PROT_WRITE   ((vm_prot_t)0x0002)
-#define VM_PROT_EXECUTE ((vm_prot_t)0x0004)
+#define VM_PROT_NONE            ((vm_prot_t)0x0000)
+
+#define VM_PROT_READ            ((vm_prot_t)0x0001) /* read permission */
+#define VM_PROT_WRITE           ((vm_prot_t)0x0002) /* write permission */
+#define VM_PROT_EXECUTE         ((vm_prot_t)0x0004) /* execute permission */
+
+/*
+ * block VM_PROT_COPY on virtual memory
+ * level, that limits for example in place executable
+ * memory patching.
+ */
+#define VM_PROT_NOCHANGE        ((vm_prot_t)0x0008)
+
+/*
+ * copies a region of memory without retaining it's
+ * maximum permissions, basically a private copy, but
+ * can be blocked using VM_PROT_NOCHANGE earlier.
+ */
+#define VM_PROT_COPY            ((vm_prot_t)0x0010)
 
 /* common combinations */
-#define VM_PROT_DEFAULT (VM_PROT_READ | VM_PROT_WRITE)
-#define VM_PROT_ALL     (VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE)
+#define VM_PROT_DEFAULT         (VM_PROT_READ | VM_PROT_WRITE)
+#define VM_PROT_EXECUTE_ONLY    (VM_PROT_READ | VM_PROT_EXECUTE)
+#define VM_PROT_JIT             (VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE)
+#define VM_PROT_ALL             (VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE)

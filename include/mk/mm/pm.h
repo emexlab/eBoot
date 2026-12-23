@@ -24,6 +24,7 @@
 
 #include <mk/vm/vm_address.h>
 #include <mk/vm/vm_size.h>
+#include <mk/vm/vm_prot.h>
 #include <mk/mm/pm_flags.h>
 #include <mk/mk_return.h>
 
@@ -50,3 +51,9 @@ extern mk_return_t pm_bootstrap_stage2(void);
  */
 extern mk_return_t pm_allocate(vm_address_t *address, vm_size_t size, pm_flags_t flags);
 extern mk_return_t pm_deallocate(vm_address_t address, vm_size_t size);
+
+/*
+ * this is to alter protection using a higher level
+ * API that pmap but not as high level as vm_*
+ */
+extern mk_return_t pm_protect(vm_address_t address, vm_size_t size, vm_prot_t new_protection);

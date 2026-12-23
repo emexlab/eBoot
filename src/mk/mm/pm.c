@@ -313,7 +313,7 @@ mk_return_t pm_allocate(vm_address_t *address,
 mk_return_t pm_deallocate(vm_address_t address,
                           vm_size_t size)
 {
-    if(address == VM_ADDRESS_MIN)
+    if(address == VM_ADDRESS_MIN || size == VM_SIZE_MIN)
     {
         return MK_INVALID_ARGUMENT;
     }
@@ -370,6 +370,75 @@ mk_return_t pm_deallocate(vm_address_t address,
     }
 
     spinlock_unlock(&lock);
+    return MK_SUCCESS;
+}
+
+mk_return_t pm_protect(vm_address_t address,
+                       vm_size_t size,
+                       vm_prot_t new_protection)
+{
+    if(address == VM_ADDRESS_MIN || size == VM_SIZE_MIN)
+    {
+        return MK_INVALID_ARGUMENT;
+    }
+
+    spinlock_lock(&lock);
+    if(bootstrapped)
+    {
+        spinlock_unlock(&lock);
+        return MK_FAILURE;
+    }
+
+    /*
+     * checking weither the address is valid
+     * in the slightest.
+     */
+    if(address < pm_region.address || address >= (pm_region.address + pm_region.size) || ((address - pm_region.address) % CPU_PAGE_SIZE) != 0)
+    {
+        spinlock_unlock(&lock);
+        return MK_INVALID_ADDRESS;
+    }
+
+    /* preparing */
+    natural_t page_idx = (natural_t)(address - pm_region.address / CPU_PAGE_SIZE);
+    natural_t page_cnt = (natural_t)((vm_size_t)(size / CPU_PAGE_SIZE));
+    natural_t end_idx = page_idx + page_cnt;
+    if(page_idx > end_idx)
+    {
+        /* wrap around */
+        spinlock_unlock(&lock);
+        return MK_INVALID_ARGUMENT;
+    }
+
+    /* checking all pages */
+    for(natural_t idx = page_idx; idx < end_idx; idx++)
+    {
+        switch(pm_get_state(idx))
+        {
+            case kPMStateFree:
+                spinlock_unlock(&lock);
+                return MK_INVALID_ADDRESS;
+            case kPMStateReserved:
+            case kPMStateAllocated:
+            default:
+                break;
+        }
+    }
+
+    spinlock_unlock(&lock);
+
+    /* protecting pages */
+    vm_address_t cursor_address = (page_idx * CPU_PAGE_SIZE);
+    vm_address_t end_address = cursor_address + (page_cnt * CPU_PAGE_SIZE);
+    for(; cursor_address < end_address; cursor_address += CPU_PAGE_SIZE)
+    {
+        mk_return_t mkr = pmap_enter(kernel_pmap, cursor_address, cursor_address, new_protection, PMAP_FLAGS_WIRED);
+        if(mkr != MK_SUCCESS)
+        {
+            return MK_FAILURE;
+        }
+    }
+
     return MK_SUCCESS;
 }
 
