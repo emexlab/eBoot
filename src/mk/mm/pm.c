@@ -319,7 +319,7 @@ mk_return_t pm_deallocate(vm_address_t address,
     }
 
     spinlock_lock(&lock);
-    if(bootstrapped)
+    if(!bootstrapped)
     {
         spinlock_unlock(&lock);
         return MK_FAILURE;
@@ -383,7 +383,7 @@ mk_return_t pm_protect(vm_address_t address,
     }
 
     spinlock_lock(&lock);
-    if(bootstrapped)
+    if(!bootstrapped)
     {
         spinlock_unlock(&lock);
         return MK_FAILURE;

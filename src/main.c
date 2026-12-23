@@ -172,6 +172,7 @@ void eboot_main(struct e64_boot_info *info,
     verbosef("[%T] pm_allocate: %s (0x%llx)\n", mk_error_string(mkr), address);
 
     *((char*)address) = 'm';
+    verbosef("[%T] wrote to 0x%llx\n", address);
 
     return;
 #endif /* EBOOT_MK_EXPERIMENTAL */
