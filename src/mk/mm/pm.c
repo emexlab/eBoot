@@ -284,7 +284,9 @@ mk_return_t pm_allocate(vm_address_t *address,
 
     /* exporting address of allocation */
     *address = (vm_address_t)(pm_region.address + (start_idx * CPU_PAGE_SIZE));
+    spinlock_unlock(&lock);
 
+    /* this has to happen outside the lock */
     if((flags & PM_FLAGS_PHYSICAL_ONLY) == 0 && bootstrapped_2nd_stage)
     {
         /*
@@ -305,7 +307,6 @@ mk_return_t pm_allocate(vm_address_t *address,
         }
     }
 
-    spinlock_unlock(&lock);
     return MK_SUCCESS;
 }
 
