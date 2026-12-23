@@ -36,7 +36,8 @@ typedef natural_t pm_flags_t;
 #define PM_FLAGS_FIXED          (pm_flags_t)0x0002
 #define PM_FLAGS_OVERWRITE      (pm_flags_t)0x0004  /* together with FIXED it can override a physical mapping */
 #define PM_FLAGS_PERMANENT      (pm_flags_t)0x0008
+#define PM_FLAGS_PHYSICAL_ONLY  (pm_flags_t)0x0010  /* needed for pmap's pages */
 
 /* constants */
-#define PM_FLAGS_ALL            (PM_FLAGS_ANYWHERE | PM_FLAGS_FIXED | PM_FLAGS_OVERWRITE | PM_FLAGS_PERMANENT)
+#define PM_FLAGS_ALL            (PM_FLAGS_ANYWHERE | PM_FLAGS_FIXED | PM_FLAGS_OVERWRITE | PM_FLAGS_PERMANENT | PM_FLAGS_PHYSICAL_ONLY)
 #define PM_FLAGS_DEFAULT        PM_FLAGS_ANYWHERE

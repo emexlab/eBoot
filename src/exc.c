@@ -25,6 +25,7 @@
 #include <arch/emex64/cr.h>
 #include <interrupt.h>
 #include <exc.h>
+#include <sys/reboot.h>
 
 #define EXC_UNKNOWN                 0b00000000
 #define EXC_BAD_ACCESS              0b00000001
@@ -71,15 +72,6 @@ static void exception_putreg(const char *name,
     printf("%s: 0x%lx (%lu)\n", name, value, value);
 }
 
-static void exception_hang(void)
-{
-    printf("[%T] ur computer has likely hung it self, you shall resurrect it\n");
-    for(;;)
-    {
-        __asm__ __volatile__("hlt" ::: "memory");
-    }
-}
-
 void exception_handler(struct fw_frame *frame)
 {
     uint64_t code = cr_read(EMEX64_CR_CREXC);
@@ -107,9 +99,7 @@ void exception_handler(struct fw_frame *frame)
     exception_putreg("rr", frame->rr);
 
     interrupt_unregister_all();
-
-    frame->pc = (uint64_t)exception_hang;
-    cr_write(EMEX64_CR_CREXC, 0);
+    reboot(RB_POWER_OFF);
 }
 
 [[noreturn]] void panic(const char *why)

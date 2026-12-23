@@ -31,6 +31,7 @@
 
 /* the bootstrap */
 extern mk_return_t pm_bootstrap(void);
+extern mk_return_t pm_bootstrap_stage2(void);
 
 /*
  * those will allocate and release physical memory

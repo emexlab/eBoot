@@ -79,6 +79,7 @@ static inline natural_t pm_random_pfn(void)
 
 /* state machine */
 static boolean_t bootstrapped = FALSE;
+static boolean_t bootstrapped_2nd_stage = FALSE;
 spinlock_t lock = SPINLOCK_INIT;
 
 /* must be locked */
@@ -284,6 +285,26 @@ mk_return_t pm_allocate(vm_address_t *address,
     /* exporting address of allocation */
     *address = (vm_address_t)(pm_region.address + (start_idx * CPU_PAGE_SIZE));
 
+    if((flags & PM_FLAGS_PHYSICAL_ONLY) == 0 && bootstrapped_2nd_stage)
+    {
+        /*
+         * mapping to kernel pmap if paging flag
+         * is set because if it is not, it means
+         * that it is meant for the pmap API,
+         * since pmap actions happen when paging is
+         * disabled usually.
+         */
+        vm_address_t end_address = *address + (needed_pages * CPU_PAGE_SIZE);
+        for(vm_address_t cursor_address = *address; cursor_address < end_address; cursor_address += CPU_PAGE_SIZE)
+        {
+            mk_return_t mkr = pmap_enter(kernel_pmap, cursor_address, cursor_address, VM_PROT_READ | VM_PROT_WRITE, PMAP_FLAGS_WIRED);
+            if(mkr != MK_SUCCESS)
+            {
+                return MK_FAILURE;
+            }
+        }
+    }
+
     spinlock_unlock(&lock);
     return MK_SUCCESS;
 }
@@ -347,6 +368,71 @@ mk_return_t pm_deallocate(vm_address_t address,
         pm_set_state(idx, kPMStateFree);
     }
 
+    spinlock_unlock(&lock);
+    return MK_SUCCESS;
+}
+
+mk_return_t pm_bootstrap_stage2(void)
+{
+    /*
+     * kernel mappings must include
+     * physical allocations.
+     */
+    spinlock_lock(&lock);
+    if(!bootstrapped)
+    {
+        spinlock_unlock(&lock);
+        return MK_FAILURE;
+    }
+    if(bootstrapped_2nd_stage)
+    {
+        spinlock_unlock(&lock);
+        return MK_FAILURE;
+    }
+
+    /* kernel pmap must exist */
+    if(kernel_pmap == NULL)
+    {
+        spinlock_unlock(&lock);
+        return MK_FAILURE;
+    }
+
+    /* FIXME: has to race */
+    spinlock_unlock(&lock);
+
+    /* add pfmr to kernel pmap */
+    vm_address_t end_address = CPU_PAGE_ROUND_UP(pfmr_region.address + pfmr_region.size);
+    for(vm_address_t address = CPU_PAGE_ROUND_DOWN(pfmr_region.address); address < end_address; address += CPU_PAGE_SIZE)
+    {
+        mk_return_t mkr = pmap_enter(kernel_pmap, address, address, VM_PROT_READ | VM_PROT_WRITE, PMAP_FLAGS_WIRED);
+        if(mkr != MK_SUCCESS)
+        {
+            return MK_FAILURE;
+        }
+    }
+
+    for(natural_t idx = 0; idx < (natural_t)total_alloc_pages; idx++)
+    {
+        pm_state_t state = pm_get_state(idx);
+        switch(state)
+        {
+            case kPMStateAllocated:
+            case kPMStateReserved:
+                vm_address_t address = (vm_address_t)(pm_region.address + (idx * CPU_PAGE_SIZE));
+                mk_return_t mkr = pmap_enter(kernel_pmap, address, address, VM_PROT_READ | VM_PROT_WRITE, PMAP_FLAGS_WIRED);
+                if(mkr != MK_SUCCESS)
+                {
+                    return MK_FAILURE;
+                }
+                [[fallthrough]];
+            case kPMStateFree:
+            default:
+                break;
+        }
+    }
+
+    spinlock_lock(&lock);
+    bootstrapped_2nd_stage = TRUE;
     spinlock_unlock(&lock);
     return MK_SUCCESS;
 }

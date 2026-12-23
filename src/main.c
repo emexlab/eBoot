@@ -153,23 +153,29 @@ void eboot_main(struct e64_boot_info *info,
 
 #if EBOOT_MK_EXPERIMENTAL
     mk_return_t mkr = mk_bootstrap();
-    verbosef("[%T] mk_bootstrap: %d\n", mkr);
+    verbosef("[%T] mk_bootstrap: %s\n", mk_error_string(mkr));
 
-    vm_address_t address = 0x5000000;
-    mkr = pm_allocate(&address, vm_page_size(), PM_FLAGS_FIXED);
-    verbosef("[%T] pm_allocate: %s (0x%llx)\n", mk_error_string(mkr), address);
-    mkr = pm_allocate(&address, vm_page_size(), PM_FLAGS_FIXED);
-    verbosef("[%T] pm_allocate: %s (0x%llx) (must fail)\n", mk_error_string(mkr), address);
-    mkr = pm_allocate(&address, vm_page_size(), PM_FLAGS_FIXED | PM_FLAGS_OVERWRITE);
-    verbosef("[%T] pm_allocate: %s (0x%llx)\n", mk_error_string(mkr), address);
-    address += vm_page_size();
-    mkr = pm_allocate(&address, vm_page_size(), PM_FLAGS_FIXED | PM_FLAGS_PERMANENT);
-    verbosef("[%T] pm_allocate: %s (0x%llx)\n", mk_error_string(mkr), address);
-    address -= vm_page_size();
-    mkr = pm_allocate(&address, vm_page_size() * 2, PM_FLAGS_FIXED);
-    verbosef("[%T] pm_allocate: %s (0x%llx) (must fail)\n", mk_error_string(mkr), address);
-    mkr = pm_allocate(&address, vm_page_size() * 2, PM_FLAGS_FIXED | PM_FLAGS_OVERWRITE);
-    verbosef("[%T] pm_allocate: %s (0x%llx)\n", mk_error_string(mkr), address);
+    /*
+     * FIXME: for some reason this freezes
+     *
+     * vm_address_t address = 0x5000000;
+     * mkr = pm_allocate(&address, vm_page_size(), PM_FLAGS_FIXED);
+     * verbosef("[%T] pm_allocate: %s (0x%llx)\n", mk_error_string(mkr), address);
+     * mkr = pm_allocate(&address, vm_page_size(), PM_FLAGS_FIXED);
+     * verbosef("[%T] pm_allocate: %s (0x%llx) (must fail)\n", mk_error_string(mkr), address);
+     * mkr = pm_allocate(&address, vm_page_size(), PM_FLAGS_FIXED | PM_FLAGS_OVERWRITE);
+     * verbosef("[%T] pm_allocate: %s (0x%llx)\n", mk_error_string(mkr), address);
+     * address += vm_page_size();
+     * mkr = pm_allocate(&address, vm_page_size(), PM_FLAGS_FIXED | PM_FLAGS_PERMANENT);
+     * verbosef("[%T] pm_allocate: %s (0x%llx)\n", mk_error_string(mkr), address);
+     * address -= vm_page_size();
+     * mkr = pm_allocate(&address, vm_page_size() * 2, PM_FLAGS_FIXED);
+     * verbosef("[%T] pm_allocate: %s (0x%llx) (must fail)\n", mk_error_string(mkr), address);
+     * mkr = pm_allocate(&address, vm_page_size() * 2, PM_FLAGS_FIXED | PM_FLAGS_OVERWRITE);
+     * verbosef("[%T] pm_allocate: %s (0x%llx)\n", mk_error_string(mkr), address);
+     *
+     * *((char*)address) = 'm';
+     */
 
     return;
 #endif /* EBOOT_MK_EXPERIMENTAL */

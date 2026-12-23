@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include <string.h>
+#include <fw.h>
 #include <mk/spinlock.h>
 #include <mk/mm/pmap.h>
 #include <mk/mm/pm.h>
@@ -39,6 +40,20 @@
 
 static boolean_t bootstrapped = FALSE;
 static spinlock_t lock = SPINLOCK_INIT;
+static uint64_t cr_ptb_old = 0;
+
+static void pmaplock_lock(void)
+{
+    spinlock_lock(&lock);
+    cr_ptb_old = cr_read(EMEX64_CR_CRPTB);
+    cr_write(EMEX64_CR_CRPTB, 0);
+}
+
+static void pmaplock_unlock(void)
+{
+    spinlock_unlock(&lock);
+    cr_write(EMEX64_CR_CRPTB, cr_ptb_old);
+}
 
 pmap_t kernel_pmap = NULL;
 
@@ -60,7 +75,7 @@ static struct pv_entry *pv_allocate(void)
     if(pv_free_list == NULL)
     {
         vm_address_t address;
-        mk_return_t mkr = pm_allocate(&address, EMEX64_PAGE_SIZE, 0);
+        mk_return_t mkr = pm_allocate(&address, EMEX64_PAGE_SIZE, PM_FLAGS_PHYSICAL_ONLY);
         if(mkr != MK_SUCCESS)
         {
             return NULL;
@@ -175,7 +190,7 @@ static vm_address_t pmap_allocate_table(void)
 {
     /* let's hope it is ready */
     vm_address_t table_address;
-    mk_return_t mkr = pm_allocate(&table_address, (vm_size_t)EMEX64_PAGE_SIZE, 0);
+    mk_return_t mkr = pm_allocate(&table_address, (vm_size_t)EMEX64_PAGE_SIZE, PM_FLAGS_PHYSICAL_ONLY);
     if(mkr != MK_SUCCESS)
     {
         return VM_ADDRESS_MIN;
@@ -460,7 +475,7 @@ static mk_return_t pmap_enter_locked(pmap_t pmap,
     {
         if(!pv_remember(pmap, address, new_pte))
         {
-            return -1;
+            return MK_FAILURE;
         }
         if(present)
         {
@@ -486,15 +501,15 @@ static mk_return_t pmap_activate_locked(pmap_t pmap)
 mk_return_t pmap_allocate(pmap_t *pmap,
                           uint16_t asid)
 {
-    spinlock_lock(&lock);
+    pmaplock_lock();
     if(!bootstrapped)
     {
-        spinlock_unlock(&lock);
+        pmaplock_unlock();
         return MK_FAILURE;
     }
 
     mk_return_t mkr = pmap_allocate_locked(pmap, asid);
-    spinlock_unlock(&lock);
+    pmaplock_unlock();
     return mkr;
 }
 
@@ -504,15 +519,15 @@ mk_return_t pmap_enter(pmap_t pmap,
                        vm_prot_t protection,
                        pmap_flags_t flags)
 {
-    spinlock_lock(&lock);
+    pmaplock_lock();
     if(!bootstrapped)
     {
-        spinlock_unlock(&lock);
+        pmaplock_unlock();
         return MK_FAILURE;
     }
 
     mk_return_t mkr = pmap_enter_locked(pmap, address, physical_address, protection, flags);
-    spinlock_unlock(&lock);
+    pmaplock_unlock();
     return mkr;
 }
 
@@ -520,10 +535,10 @@ mk_return_t pmap_remove(pmap_t pmap,
                         vm_address_t address,
                         vm_size_t size)
 {
-    spinlock_lock(&lock);
+    pmaplock_lock();
     if(!bootstrapped)
     {
-        spinlock_unlock(&lock);
+        pmaplock_unlock();
         return MK_FAILURE;
     }
 
@@ -531,7 +546,7 @@ mk_return_t pmap_remove(pmap_t pmap,
     vm_address_t end_address = address + size;
     if(pmap == NULL || pmap->root_table == VM_ADDRESS_MIN || end_address <= address)
     {
-        spinlock_unlock(&lock);
+        pmaplock_unlock();
         return MK_INVALID_ARGUMENT;
     }
 
@@ -554,7 +569,7 @@ mk_return_t pmap_remove(pmap_t pmap,
         }
     }
 
-    spinlock_unlock(&lock);
+    pmaplock_unlock();
     return MK_SUCCESS;
 }
 
@@ -563,10 +578,10 @@ mk_return_t pmap_protect(pmap_t pmap,
                          vm_size_t size,
                          vm_prot_t new_protection)
 {
-    spinlock_lock(&lock);
+    pmaplock_lock();
     if(!bootstrapped)
     {
-        spinlock_unlock(&lock);
+        pmaplock_unlock();
         return MK_FAILURE;
     }
 
@@ -574,7 +589,7 @@ mk_return_t pmap_protect(pmap_t pmap,
     vm_address_t end_address = address + size;
     if(pmap == NULL || pmap->root_table == VM_ADDRESS_MIN || end_address <= address)
     {
-        spinlock_unlock(&lock);
+        pmaplock_unlock();
         return MK_INVALID_ARGUMENT;
     }
 
@@ -617,24 +632,24 @@ mk_return_t pmap_protect(pmap_t pmap,
         }
     }
 
-    spinlock_unlock(&lock);
+    pmaplock_unlock();
     return MK_SUCCESS;
 }
 
 mk_return_t pmap_physical_protect(vm_address_t physical_address,
                                   vm_prot_t new_protection)
 {
-    spinlock_lock(&lock);
+    pmaplock_lock();
     if(!bootstrapped)
     {
-        spinlock_unlock(&lock);
+        pmaplock_unlock();
         return MK_FAILURE;
     }
 
     int64_t idx = pv_page(physical_address);
     if(idx < 0 || (new_protection & VM_PROT_WRITE) != 0)
     {
-        spinlock_unlock(&lock);
+        pmaplock_unlock();
         return MK_INVALID_ARGUMENT;
     }
 
@@ -653,7 +668,7 @@ mk_return_t pmap_physical_protect(vm_address_t physical_address,
             pv_heads[idx] = pv->next;
             pv_release(pv);
         }
-        spinlock_unlock(&lock);
+        pmaplock_unlock();
         return MK_SUCCESS;
     }
 
@@ -672,7 +687,7 @@ mk_return_t pmap_physical_protect(vm_address_t physical_address,
         }
     }
 
-    spinlock_unlock(&lock);
+    pmaplock_unlock();
     return MK_SUCCESS;
 }
 
@@ -680,23 +695,23 @@ mk_return_t pmap_extract(pmap_t pmap,
                          vm_address_t address,
                          vm_address_t *physical_address)
 {
-    spinlock_lock(&lock);
+    pmaplock_lock();
     if(!bootstrapped)
     {
-        spinlock_unlock(&lock);
+        pmaplock_unlock();
         return MK_FAILURE;
     }
 
     if(pmap == NULL || pmap->root_table == VM_ADDRESS_MIN || physical_address == NULL || address >= EMEX64_VA_MAX)
     {
-        spinlock_unlock(&lock);
+        pmaplock_unlock();
         return MK_INVALID_ARGUMENT;
     }
 
     vm_address_t pte_address = pmap_walk(pmap, address, FALSE);
     if(pte_address == VM_ADDRESS_MIN || (*((uint64_t*)pte_address) & EMEX64_MMU_PT_PRESENT) == 0)
     {
-        spinlock_unlock(&lock);
+        pmaplock_unlock();
         return MK_FAILURE;
     }
 
@@ -707,21 +722,21 @@ mk_return_t pmap_extract(pmap_t pmap,
     }
 
     *physical_address = phys_base + (address & EMEX64_PAGE_MASK);
-    spinlock_unlock(&lock);
+    pmaplock_unlock();
     return MK_SUCCESS;
 }
 
 mk_return_t pmap_activate(pmap_t pmap)
 {
-    spinlock_lock(&lock);
+    pmaplock_lock();
     if(!bootstrapped)
     {
-        spinlock_unlock(&lock);
+        pmaplock_unlock();
         return MK_FAILURE;
     }
 
     mk_return_t mkr = pmap_activate_locked(pmap);
-    spinlock_unlock(&lock);
+    pmaplock_unlock();
     return mkr;
 }
 
@@ -788,12 +803,17 @@ void pmap_clear_reference(vm_address_t physical_address)
     pv_clear(physical_address, EMEX64_MMU_PT_ACCESSED);
 }
 
+typedef struct pmap_region_mapping {
+    vm_region_t region;
+    vm_prot_t protection;
+} pmap_region_mapping_t;
+
 mk_return_t pmap_bootstrap(void)
 {
-    spinlock_lock(&lock);
+    pmaplock_lock();
     if(bootstrapped)
     {
-        spinlock_unlock(&lock);
+        pmaplock_unlock();
         return MK_FAILURE;
     }
 
@@ -806,19 +826,19 @@ mk_return_t pmap_bootstrap(void)
      * may the gods of computer science not kill me
      * for those horrible pointer casts.
      */
-    mk_return_t mkr = pm_allocate((vm_address_t*)&pv_heads, (vm_size_t)(pv_pages * sizeof(*pv_heads)), 0);
+    mk_return_t mkr = pm_allocate((vm_address_t*)&pv_heads, (vm_size_t)(pv_pages * sizeof(*pv_heads)), PM_FLAGS_PHYSICAL_ONLY);
     if(mkr != MK_SUCCESS)
     {
         printf("[%T:PMAP:Bootstrap] failed to allocate phys to virt heads: %s\n", mk_error_string(mkr));
-        spinlock_unlock(&lock);
+        pmaplock_unlock();
         return MK_FAILURE;
     }
 
-    mkr = pm_allocate((vm_address_t*)&pv_usage, (vm_size_t)pv_pages, 0);
+    mkr = pm_allocate((vm_address_t*)&pv_usage, (vm_size_t)pv_pages, PM_FLAGS_PHYSICAL_ONLY);
     if(mkr != MK_SUCCESS)
     {
         printf("[%T:PMAP:Bootstrap] failed to allocate phys to virt usage: %s\n", mk_error_string(mkr));
-        spinlock_unlock(&lock);
+        pmaplock_unlock();
         return MK_FAILURE;
     }
 
@@ -832,35 +852,96 @@ mk_return_t pmap_bootstrap(void)
     {
         /* whoops, no memory? */
         printf("[%T:PMAP:Bootstrap] failed to allocate pmap for kernel: %s\n", mk_error_string(mkr));
-        spinlock_unlock(&lock);
+        pmaplock_unlock();
         return MK_FAILURE;
     }
     verbosef("[%T:PMAP:Bootstrap] kernel_page_table: 0x%llx\n", kernel_pmap->root_table);
 
-    /* first the usual address space */
-    for(vm_address_t address = 0; address < phys_end; address += EMEX64_PAGE_SIZE)
-    {
-        mkr = pmap_enter_locked(kernel_pmap, address, address, VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE, PMAP_FLAGS_WIRED);
-        if(mkr != MK_SUCCESS)
+    /* this binary */
+    pmap_region_mapping_t pmap_mk_binary_mappings[] = {
+        /* text region */
         {
-            printf("[%T:PMAP:Bootstrap] failed to add physical address space page entry to kernel pmap: %s\n", mk_error_string(mkr));
-            spinlock_unlock(&lock);
-            return MK_FAILURE;
+            {
+                .address = (vm_address_t)__text_start,
+                .size = (vm_size_t)((vm_address_t)__text_end - (vm_address_t)__text_start),
+            },
+            .protection = VM_PROT_READ | VM_PROT_EXECUTE,
+        },
+
+        /* data region */
+        {
+            {
+                .address = (vm_address_t)__data_start,
+                .size = (vm_size_t)((vm_address_t)__data_end - (vm_address_t)__data_start),
+            },
+            .protection = VM_PROT_READ | VM_PROT_WRITE,
+        },
+
+        /* bss region */
+        {
+            {
+                .address = (vm_address_t)__bss_start,
+                .size = (vm_size_t)((vm_address_t)__bss_end - (vm_address_t)__bss_start),
+            },
+            .protection = VM_PROT_READ | VM_PROT_WRITE,
+        },
+
+        /* stack guard region */
+        {
+            {
+                .address = (vm_address_t)__stack_guard_start,
+                .size = (vm_size_t)((vm_address_t)__stack_guard_end - (vm_address_t)__stack_guard_start),
+            },
+            .protection = VM_PROT_NONE,
+        },
+
+        /* stack region */
+        {
+            {
+                .address = (vm_address_t)__stack_bottom,
+                .size = (vm_size_t)((vm_address_t)__stack_end - (vm_address_t)__stack_bottom),
+            },
+            .protection = VM_PROT_READ | VM_PROT_WRITE,
+        },
+    };
+
+    /* bootstrap binary to pmap */
+    for(natural_t idx = 0; idx < (sizeof(pmap_mk_binary_mappings) / sizeof(pmap_region_mapping_t)); idx++)
+    {
+        vm_address_t address = CPU_PAGE_ROUND_DOWN(pmap_mk_binary_mappings[idx].region.address);
+        vm_address_t end_address = CPU_PAGE_ROUND_UP(pmap_mk_binary_mappings[idx].region.address + pmap_mk_binary_mappings[idx].region.size);
+        vm_prot_t protection = pmap_mk_binary_mappings[idx].protection;
+        for(; address < end_address; address += CPU_PAGE_SIZE)
+        {
+            mkr = pmap_enter_locked(kernel_pmap, address, address, protection, PMAP_FLAGS_WIRED);
+            if(mkr != MK_SUCCESS)
+            {
+                printf("[%T:PMAP:Bootstrap] failed to add physical address space page entry to kernel pmap: %s\n", mk_error_string(mkr));
+                pmaplock_unlock();
+                return MK_FAILURE;
+            }
         }
     }
     verbosef("[%T:PMAP:Bootstrap] mapped physical pages into virtual address space\n");
 
-    mkr = pmap_activate_locked(kernel_pmap);
+    bootstrapped = TRUE;
+    pmaplock_unlock();
+
+    mkr = pm_bootstrap_stage2();
+    if(mkr != MK_SUCCESS)
+    {
+        printf("[%T:PMAP:Bootstrap] failed to bootstrap 2nd stage page manager: %s\n", mk_error_string(mkr));
+        return MK_FAILURE;
+    }
+    verbosef("[%T:PMAP:Bootstrap] bootstrapped 2nd stage page manager\n");
+
+    mkr = pmap_activate(kernel_pmap);
     if(mkr != MK_SUCCESS)
     {
         printf("[%T:PMAP:Bootstrap] failed to activate kernel pmap: %s\n", mk_error_string(mkr));
-        spinlock_unlock(&lock);
         return MK_FAILURE;
     }
     verbosef("[%T:PMAP:Bootstrap] activated kernel page table\n");
 
-    bootstrapped = TRUE;
-
-    spinlock_unlock(&lock);
     return MK_SUCCESS;
 }

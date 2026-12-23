@@ -55,6 +55,7 @@ set(ARCH_BOOT_ASM     "${CMAKE_CURRENT_LIST_DIR}/src/boot.S")
 set(ARCH_SECUREROM_SOURCES
     "${ARCH_BOOT_ASM}"
     "${CMAKE_CURRENT_LIST_DIR}/src/libc/rand.c"
+    "${CMAKE_CURRENT_LIST_DIR}/src/libc/reboot.c"
 )
 
 set(ARCH_BOOT_SOURCES

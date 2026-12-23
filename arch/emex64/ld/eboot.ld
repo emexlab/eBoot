@@ -65,14 +65,25 @@ SECTIONS
         *(.bss .bss.*)
         *(COMMON)
     }
+    HIDDEN(__bss_end = .);
     HIDDEN(__bss_size = SIZEOF(.bss));
+
+    /* stack complex */
+    .stack_guard (NOLOAD) : ALIGN(0x2000) {
+        HIDDEN(__stack_guard_start = .);
+        /*
+         * so guard page is one page size long
+         * by leaverging the page alignment.
+         */
+        . += 0x1;
+        HIDDEN(__stack_guard_end = .);
+    }
     .stack (NOLOAD) : ALIGN(0x2000) {
         HIDDEN(__stack_bottom = .);
         . += 0x10000;
         HIDDEN(__stack_top = . - 8);
         HIDDEN(__stack_end = .);
     }
-    HIDDEN(__bss_end = .);
 
     HIDDEN(__eboot_end = .);
 
