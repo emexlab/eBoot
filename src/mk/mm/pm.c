@@ -215,6 +215,12 @@ mk_return_t pm_allocate(vm_address_t *address,
      * the caller through the address pointer
      */
     spinlock_lock(&lock);
+    if(bootstrapped)
+    {
+        spinlock_unlock(&lock);
+        return MK_FAILURE;
+    }
+
     if((flags & PM_FLAGS_FIXED) != 0)
     {
         /* has to be aligned */
@@ -290,12 +296,20 @@ mk_return_t pm_deallocate(vm_address_t address,
         return MK_INVALID_ARGUMENT;
     }
 
+    spinlock_lock(&lock);
+    if(bootstrapped)
+    {
+        spinlock_unlock(&lock);
+        return MK_FAILURE;
+    }
+
     /*
      * checking weither the address is valid
      * in the slightest.
      */
     if(address < pm_region.address || address >= (pm_region.address + pm_region.size) || ((address - pm_region.address) % CPU_PAGE_SIZE) != 0)
     {
+        spinlock_unlock(&lock);
         return MK_INVALID_ADDRESS;
     }
 
@@ -306,11 +320,11 @@ mk_return_t pm_deallocate(vm_address_t address,
     if(page_idx > end_idx)
     {
         /* wrap around */
+        spinlock_unlock(&lock);
         return MK_INVALID_ARGUMENT;
     }
 
     /* checking all pages */
-    spinlock_lock(&lock);
     for(natural_t idx = page_idx; idx < end_idx; idx++)
     {
         switch(pm_get_state(idx))
