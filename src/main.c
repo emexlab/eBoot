@@ -173,8 +173,6 @@ void eboot_main(struct e64_boot_info *info,
 
     *((char*)address) = 'm';
 
-    verbosef("[%T] 0x%llx\n", cr_read(EMEX64_CR_CRPTB));
-
     return;
 #endif /* EBOOT_MK_EXPERIMENTAL */
 
