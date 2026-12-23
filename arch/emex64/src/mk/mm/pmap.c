@@ -492,12 +492,6 @@ static mk_return_t pmap_enter_locked(pmap_t pmap,
     return MK_SUCCESS;
 }
 
-static mk_return_t pmap_activate_locked(pmap_t pmap)
-{
-    cr_write(EMEX64_CR_CRPTB, (((uint64_t)pmap->asid) << EMEX64_MMU_ASID_SHIFT) | pmap_encode_pfn((uint64_t)pmap->root_table) | EMEX64_MMU_PT_PRESENT);
-    return MK_SUCCESS;
-}
-
 mk_return_t pmap_allocate(pmap_t *pmap,
                           uint16_t asid)
 {
@@ -728,16 +722,8 @@ mk_return_t pmap_extract(pmap_t pmap,
 
 mk_return_t pmap_activate(pmap_t pmap)
 {
-    pmaplock_lock();
-    if(!bootstrapped)
-    {
-        pmaplock_unlock();
-        return MK_FAILURE;
-    }
-
-    mk_return_t mkr = pmap_activate_locked(pmap);
-    pmaplock_unlock();
-    return mkr;
+    cr_write(EMEX64_CR_CRPTB, (((uint64_t)pmap->asid) << EMEX64_MMU_ASID_SHIFT) | pmap_encode_pfn((uint64_t)pmap->root_table) | EMEX64_MMU_PT_PRESENT);
+    return MK_SUCCESS;
 }
 
 static boolean_t pv_test(vm_address_t physical_address,
