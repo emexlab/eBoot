@@ -215,7 +215,7 @@ mk_return_t pm_allocate(vm_address_t *address,
      * the caller through the address pointer
      */
     spinlock_lock(&lock);
-    if(bootstrapped)
+    if(!bootstrapped)
     {
         spinlock_unlock(&lock);
         return MK_FAILURE;
