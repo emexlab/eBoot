@@ -824,11 +824,11 @@ mk_return_t pmap_bootstrap(void)
     memset(pv_usage, 0, pv_pages);
 
     /* new physical map for the kernel */
-    pmaplock_unlock();
     critical_pause = TRUE;
+    pmaplock_unlock();
     mkr = pmap_allocate(&kernel_pmap, 0);
-    critical_pause = FALSE;
     pmaplock_lock();
+    critical_pause = FALSE;
     if(mkr != MK_SUCCESS)
     {
         /* whoops, no memory? */
