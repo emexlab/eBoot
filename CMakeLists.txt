@@ -457,6 +457,7 @@ set(COMMON_BOOT_SOURCES
 if(EBOOT_MK_EXPERIMENTAL)
     list(APPEND COMMON_BOOT_SOURCES
         # main microkernel stuff
+        src/mk/init.c
         src/mk/mk_return.c
         src/mk/kpanic.c
         src/mk/kobject.c

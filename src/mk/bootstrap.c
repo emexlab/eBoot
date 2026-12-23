@@ -26,6 +26,7 @@
 #include <mk/mm/pmap.h>
 #include <mk/mm/slab.h>
 #include <mk/vm/vm.h>
+#include <mk/init.h>
 
 typedef mk_return_t (*mk_bootstrap_fn_t)(void);
 
@@ -35,8 +36,14 @@ static mk_bootstrap_fn_t strap[] = {
     slab_bootstrap,
     pmap_bootstrap,
 
+    /* drivers before virtual memory */
+    do_early_initcalls,
+
     /* virtual memory primitives */
     vm_bootstrap,
+
+    /* drivers */
+    do_initcalls,
 };
 
 mk_return_t mk_bootstrap(void)
@@ -56,3 +63,10 @@ mk_return_t mk_bootstrap(void)
     }
     return MK_SUCCESS;
 }
+
+static mk_return_t test(void)
+{
+    verbosef("mrawww!\n");
+    return MK_SUCCESS;
+}
+early_initcall(test);

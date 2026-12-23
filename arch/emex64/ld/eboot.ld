@@ -35,6 +35,30 @@ SECTIONS
         KEEP(*(.text.entry))
         *(.text .text.*)
     }
+    .init.text : ALIGN(0x2000) {
+        __init_begin = .;
+        *(.init.text .init.text.*)
+    }
+    .init.rodata : ALIGN(0x2000) {
+        . = ALIGN(8);
+        __initcall_start = .;
+        KEEP(*(.initcall.early.init))
+        . = ALIGN(8);
+        __initcall1_start = .;
+        KEEP(*(.initcall.1.init))
+        . = ALIGN(8);
+        __initcall3_start = .;
+        KEEP(*(.initcall.3.init))
+        . = ALIGN(8);
+        __initcall6_start = .;
+        KEEP(*(.initcall.6.init))
+        . = ALIGN(8);
+        __initcall_end = .;
+    }
+    .init.data : ALIGN(0x2000) {
+        *(.init.data .init.data.*)
+        __init_end = .;
+    }
     HIDDEN(__text_end = .);
 
     /* data region */
