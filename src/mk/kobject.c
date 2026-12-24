@@ -463,3 +463,13 @@ mk_return_t kobject_event_trigger(kobject_t object,
     spinlock_unlock(&(object->event_lock));
     return MK_SUCCESS;
 }
+
+void kobject_lock(kobject_t object)
+{
+    spinlock_lock(&object->lock);
+}
+
+void kobject_unlock(kobject_t object)
+{
+    spinlock_unlock(&object->lock);
+}

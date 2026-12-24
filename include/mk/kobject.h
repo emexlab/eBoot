@@ -137,3 +137,6 @@ extern void kobject_release(kobject_t object);
 
 extern mk_return_t kobject_event_register(kobject_t object, ObjEvent mask, kobject_event_handler_t handler, void *context, kevent_t *event);
 extern mk_return_t kobject_event_trigger(kobject_t object, ObjEvent event_type, uint64_t value);
+
+extern void kobject_lock(kobject_t object);
+extern void kobject_unlock(kobject_t object);
