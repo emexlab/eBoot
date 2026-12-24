@@ -469,6 +469,7 @@ if(EBOOT_MK_EXPERIMENTAL)
 
         # virtual memory
         src/mk/vm/vm.c
+        src/mk/vm/vm_asid.c
     )
 endif()
 

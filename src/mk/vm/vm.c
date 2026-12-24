@@ -24,16 +24,10 @@
 #include <sys/rand.h>
 #include <arch/cpu.h>
 #include <mk/vm/vm.h>
-#include <mk/atomic.h>
+#include <mk/vm/vm_asid.h>
 #include <mk/spinlock.h>
 
 vm_map_t kernel_vm_map = NULL;
-
-static uint32_t vm_asid_counter = 0;
-static inline uint16_t vm_asid_counter_gib(void)
-{
-    return (uint16_t)cpu_atomic_fetch_add_rlx_u32(&vm_asid_counter, 1);
-}
 
 static mk_return_t mk_vm_map_main_handler(kobject_t *karr,
                                           ObjEvent event,
@@ -55,12 +49,18 @@ static mk_return_t mk_vm_map_main_handler(kobject_t *karr,
         case kObjEventInit:
         {
             verbosef("[%T:MKVMMap:Init] initializing vm_map @ %p\n", map);
-            uint16_t asid = vm_asid_counter_gib();
-            verbosef("[%T:MKVMMap:Init] using ASID %d\n", asid);
+            vm_asid_t asid = VM_ASID_MIN;
+            mk_return_t mkr = vm_asid_generate(&asid);
+            if(mkr != MK_SUCCESS)
+            {
+                verbosef("[%T:MKVMMap:Init] failed to generate vm_map @ %p: %s\n", map, mk_error_string(mkr));
+                return MK_FAILURE;
+            }
+            verbosef("[%T:MKVMMap:Init] using address space identifier %d for vm_map @ %p\n", asid, map);
             if(asid == 0)
             {
                 /* kernel pmap is needed */
-                mk_return_t mkr = kobject_retain((kobject_t)kernel_pmap);
+                mkr = kobject_retain((kobject_t)kernel_pmap);
                 if(mkr != MK_SUCCESS)
                 {
                     verbosef("[%T:MKVMMap:Init] failed to set kernel pmap for vm_map @ %p: %s\n", map->pmap, mk_error_string(mkr));
@@ -71,7 +71,7 @@ static mk_return_t mk_vm_map_main_handler(kobject_t *karr,
             }
             else
             {
-                mk_return_t mkr = pmap_allocate(&map->pmap, asid);
+                mkr = pmap_allocate(&map->pmap, asid);
                 if(mkr != MK_SUCCESS)
                 {
                     verbosef("[%T:MKVMMap:Init] failed to allocate pmap for vm_map @ %p: %s\n", map, mk_error_string(mkr));
