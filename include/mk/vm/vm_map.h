@@ -28,6 +28,9 @@
 #include <mk/mm/pmap.h>
 #include <mk/spinlock.h>
 #include <mk/kobject.h>
+#include <mk/types.h>
+
+#define VM_MAP_ENTRY_MAX    ((natural_t)4096)
 
 typedef struct vm_map_entry {
     /* actual memory mapping */
@@ -64,6 +67,7 @@ typedef struct vm_map {
     vm_address_t maximum_address;
 
     /* sorted list of entries */
+    natural_t entry_cnt;
     struct vm_map_entry *entries;
 } *vm_map_t;
 

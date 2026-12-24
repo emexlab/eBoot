@@ -21,10 +21,80 @@
  */
 
 #include <stdio.h>
+#include <mk/mm/pm.h>
 #include <mk/mm/slab.h>
 #include <mk/vm/vm.h>
 #include <mk/vm/vm_asid.h>
 #include <mk/spinlock.h>
+#include <mk/kpanic.h>
+
+typedef struct {
+    vm_map_entry_t entries[VM_MAP_ENTRY_MAX];
+    natural_t cnt;
+} *vm_map_entry_array_t;
+
+static vm_map_entry_t __vm_create_map_entry_with_pmap(pmap_t pmap,
+                                                      vm_address_t virtual_address,
+                                                      vm_size_t size)
+{
+    /* allocating page for physical mapping coord */
+    vm_address_t physical_address;
+    if(pm_allocate(&physical_address, size, PM_FLAGS_ANYWHERE) != MK_SUCCESS)
+    {
+        return NULL;
+    }
+
+    /* now we can create the mapping */
+    vm_mapping_t mapping;
+    if(!vm_mapping_make_with_ptr(physical_address, virtual_address, size, &mapping))
+    {
+        pm_deallocate(physical_address, size);
+        return NULL;
+    }
+
+    vm_address_t entry_address;
+    if(pm_allocate(&entry_address, (vm_size_t)sizeof(struct vm_map_entry), PM_FLAGS_ANYWHERE) != MK_SUCCESS)
+    {
+        pm_deallocate(physical_address, size);
+        return NULL;
+    }
+    vm_map_entry_t entry = (vm_map_entry_t)entry_address;
+
+    /* populate entry */
+    entry->mapping = mapping;
+    entry->current_protection = VM_PROT_DEFAULT;
+    entry->max_protection = VM_PROT_DEFAULT;
+    entry->next = NULL;
+
+    /* now we create a entry within the pmap */
+    if(pmap_enter(pmap, virtual_address, physical_address, VM_PROT_DEFAULT, PMAP_FLAGS_WIRED) != MK_SUCCESS)
+    {
+        pm_deallocate(entry_address, (vm_size_t)sizeof(struct vm_map_entry));
+        pm_deallocate(physical_address, size);
+        return NULL;
+    }
+
+    return entry;
+}
+
+static void __vm_destroy_map_entry_with_pmap(pmap_t pmap,
+                                             vm_map_entry_t entry)
+{
+    if(pmap_remove(pmap, entry->mapping.virtual_coord.start_address, entry->mapping.size) != MK_SUCCESS)
+    {
+        kpanic("failed to remove pmap entry referenced by virtual memory entry");
+    }
+
+    if(pm_deallocate(entry->mapping.physical_coord.start_address, entry->mapping.size) != MK_SUCCESS)
+    {
+        kpanic("failed to deallocate physical allocation of virtual memory entry");
+    }
+
+    if(pm_deallocate((vm_address_t)entry, (vm_size_t)sizeof(struct vm_map_entry)) != MK_SUCCESS)
+    {
+        kpanic("failed to deallocate virtual memory entry");
+    }
+}
 
 mk_return_t vm_allocate(vm_map_t map,
                         vm_address_t *address,
@@ -52,6 +122,9 @@ mk_return_t vm_allocate(vm_map_t map,
     {
         return MK_INVALID_ARGUMENT;
     }
+
+    /* may need a list of entries */
+    vm_map_entry_array_t entries = NULL;
 
     /*
      * if the flags say fixed then we need
@@ -81,11 +154,26 @@ mk_return_t vm_allocate(vm_map_t map,
         }
 
         /*
+         * fixed needs this array on override
+         * being set.
+         */
+        boolean_t overwrite_set = ((flags & VM_FLAGS_OVERWRITE) != 0);
+        if(overwrite_set)
+        {
+            vm_address_t entries_address;
+            mk_return_t mkr = pm_allocate(&entries_address, (vm_size_t)sizeof(vm_map_entry_array_t), PM_FLAGS_ANYWHERE);
+            if(mkr != MK_SUCCESS)
+            {
+                return MK_RESOURCE_SHORTAGE;
+            }
+            entries = (vm_map_entry_array_t)entries_address;
+        }
+
+        /*
          * fixed can never cross certain virtual
          * memory protections, so we have to scan
          * prior registered memory entries.
          */
-        boolean_t overwrite_set = ((flags & VM_FLAGS_OVERWRITE) != 0);
         vm_map_entry_t entry = map->entries;
         while(entry != NULL)
         {
@@ -117,6 +205,12 @@ mk_return_t vm_allocate(vm_map_t map,
              */
             if((entry->current_protection & VM_PROT_NOCHANGE) == 0)
             {
+                /*
+                 * it overlapped and it overrides, which
+                 * means we need to put it on a list of
+                 * mappings to later destroy.
+                 */
+                entries->entries[entries->cnt++] = entry;
                 entry = entry->next;
                 continue;
             }
@@ -126,6 +220,8 @@ mk_return_t vm_allocate(vm_map_t map,
             return MK_MEMORY_PROTECTION_FAILURE;
         }
     }
+
+
 
     /* WIP */
     kobject_unlock((kobject_t)map);
@@ -187,6 +283,9 @@ mk_return_t vm_protect(vm_map_t map,
 
 mk_return_t vm_bootstrap(void)
 {
+    (void)__vm_create_map_entry_with_pmap;
+    (void)__vm_destroy_map_entry_with_pmap;
+
     /*
      * we need the kernel pmap first
      * to bootstrap kernel_vm_map.
