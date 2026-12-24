@@ -125,6 +125,8 @@ mk_return_t vm_allocate(vm_map_t map,
 
     /* may need a list of entries */
     vm_map_entry_array_t entries = NULL;
+    vm_map_entry_t *entry_slot = &map->entries;
+    mk_return_t mkr = MK_SUCCESS;
 
     /*
      * if the flags say fixed then we need
@@ -138,8 +140,8 @@ mk_return_t vm_allocate(vm_map_t map,
         vm_address_t end_address = start_address + size;
         if(end_address < start_address)
         {
-            kobject_unlock((kobject_t)map);
-            return MK_INVALID_ARGUMENT;
+            mkr = MK_INVALID_ARGUMENT;
+            goto failure;
         }
 
         /*
@@ -149,8 +151,8 @@ mk_return_t vm_allocate(vm_map_t map,
         if(start_address < map->minimum_address ||
            end_address > map->maximum_address)
         {
-            kobject_unlock((kobject_t)map);
-            return MK_DENIED;
+            mkr = MK_DENIED;
+            goto failure;
         }
 
         /*
@@ -161,10 +163,11 @@ mk_return_t vm_allocate(vm_map_t map,
         if(overwrite_set)
         {
             vm_address_t entries_address;
-            mk_return_t mkr = pm_allocate(&entries_address, (vm_size_t)sizeof(vm_map_entry_array_t), PM_FLAGS_ANYWHERE);
+            mkr = pm_allocate(&entries_address, (vm_size_t)sizeof(vm_map_entry_array_t), PM_FLAGS_ANYWHERE);
             if(mkr != MK_SUCCESS)
             {
-                return MK_RESOURCE_SHORTAGE;
+                mkr = MK_RESOURCE_SHORTAGE;
+                goto failure;
             }
             entries = (vm_map_entry_array_t)entries_address;
         }
@@ -188,6 +191,7 @@ mk_return_t vm_allocate(vm_map_t map,
                  * allocation does not affect the mapping
                  * in the slightest.
                  */
+                entry_slot = &entry->next;
                 entry = entry->next;
                 continue;
             }
@@ -195,8 +199,8 @@ mk_return_t vm_allocate(vm_map_t map,
             if(!overwrite_set)
             {
                 /* not overwriting */
-                kobject_unlock((kobject_t)map);
-                return MK_NO_SPACE;
+                mkr = MK_NO_SPACE;
+                goto failure;
             }
 
             /*
@@ -216,16 +220,39 @@ mk_return_t vm_allocate(vm_map_t map,
             }
 
             /* protection was violated */
-            kobject_unlock((kobject_t)map);
-            return MK_MEMORY_PROTECTION_FAILURE;
+            mkr = MK_MEMORY_PROTECTION_FAILURE;
+            goto failure;
         }
     }
+    else
+    {
+        /* need address randomization */
+        mkr = MK_NOT_SUPPORTED;
+        goto failure;
+    }
 
+    /* populate entry slot */
+    *entry_slot = __vm_create_map_entry_with_pmap(map->pmap, CPU_PAGE_ROUND_DOWN(*address), CPU_PAGE_ROUND_UP(size));
+    if(*entry_slot == NULL)
+    {
+        mkr = MK_FAILURE;
+        goto failure;
+    }
 
-
-    /* WIP */
+    if(entries != NULL)
+    {
+        pm_deallocate((vm_address_t)entries, (vm_size_t)sizeof(vm_map_entry_array_t));
+    }
     kobject_unlock((kobject_t)map);
-    return MK_NOT_SUPPORTED;
+    return MK_SUCCESS;
+
+failure:
+    if(entries != NULL)
+    {
+        pm_deallocate((vm_address_t)entries, (vm_size_t)sizeof(vm_map_entry_array_t));
+    }
+    kobject_unlock((kobject_t)map);
+    return mkr;
 }
 
 mk_return_t vm_deallocate(vm_map_t map,
