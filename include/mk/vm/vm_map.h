@@ -23,26 +23,48 @@
 #pragma once
 
 #include <mk/vm/vm_address.h>
-#include <mk/vm/vm_offset.h>
+#include <mk/vm/vm_mapping.h>
 #include <mk/vm/vm_size.h>
 #include <mk/mm/pmap.h>
 #include <mk/spinlock.h>
 #include <mk/kobject.h>
 
 typedef struct vm_map_entry {
-    vm_offset_t start_offset;       /* start of entry */
-    vm_offset_t end_offset;         /* end of entry */
-    vm_prot_t current_protection;   /* protection of entry */
-    vm_prot_t max_protection;       /* maximum protection of entry */
-    struct vm_map_entry *next;      /* next entry in list */
+    /* actual memory mapping */
+    vm_mapping_t mapping;
+
+    /*
+     * protection of the entry, while
+     * maximum entry cannot be bypassed
+     * it is there to protect further
+     * than just paging.
+     */
+    vm_prot_t current_protection;
+    vm_prot_t max_protection;
+
+    /* next entry in list */
+    struct vm_map_entry *next;
 } *vm_map_entry_t;
 
 typedef struct vm_map {
-    kobject_t header;               /* the header of the kobject */
-    pmap_t pmap;                    /* hardware page tables */
-    vm_address_t minimum_address;   /* lowest valid virtual address */
-    vm_address_t maximum_address;   /* highest valid virtual address */
-    struct vm_map_entry *entries;   /* sorted list of entries */
+    kobject_t header;
+
+    /*
+     * machine dependent hardware page
+     * tables collection object.
+     */
+    pmap_t pmap;
+
+    /*
+     * lowest and highest valid virtual
+     * address, their purpose is enforcing
+     * a boundary.
+     */
+    vm_address_t minimum_address;
+    vm_address_t maximum_address;
+
+    /* sorted list of entries */
+    struct vm_map_entry *entries;
 } *vm_map_t;
 
 /*

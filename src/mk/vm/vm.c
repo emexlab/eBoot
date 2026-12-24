@@ -21,6 +21,7 @@
  */
 
 #include <stdio.h>
+#include <mk/mm/slab.h>
 #include <mk/vm/vm.h>
 #include <mk/vm/vm_asid.h>
 #include <mk/spinlock.h>
@@ -56,6 +57,7 @@ mk_return_t vm_allocate(vm_map_t map,
      * if the flags say fixed then we need
      * to perform additional sanity checks.
      */
+    kobject_lock((kobject_t)map);
     if((flags & VM_FLAGS_FIXED) != 0)
     {
         /* simple wrap around check */
@@ -63,6 +65,7 @@ mk_return_t vm_allocate(vm_map_t map,
         vm_address_t end_address = start_address + size;
         if(end_address < start_address)
         {
+            kobject_unlock((kobject_t)map);
             return MK_INVALID_ARGUMENT;
         }
 
@@ -73,11 +76,59 @@ mk_return_t vm_allocate(vm_map_t map,
         if(start_address < map->minimum_address ||
            end_address > map->maximum_address)
         {
+            kobject_unlock((kobject_t)map);
             return MK_DENIED;
+        }
+
+        /*
+         * fixed can never cross certain virtual
+         * memory protections, so we have to scan
+         * prior registered memory entries.
+         */
+        boolean_t overwrite_set = ((flags & VM_FLAGS_OVERWRITE) != 0);
+        vm_map_entry_t entry = map->entries;
+        while(entry != NULL)
+        {
+            /*
+             * checking with OR since the virtual memory allocation
+             * just has to affect the mapping.. not just cover it.
+             */
+            if(entry->mapping.virtual_coord.start_address > start_address ||
+               entry->mapping.virtual_coord.end_address < end_address)
+            {
+                /*
+                 * allocation does not affect the mapping
+                 * in the slightest.
+                 */
+                entry = entry->next;
+                continue;
+            }
+
+            if(!overwrite_set)
+            {
+                /* not overwriting */
+                kobject_unlock((kobject_t)map);
+                return MK_NO_SPACE;
+            }
+
+            /*
+             * now we check the permissions of the virtual
+             * map entry.
+             */
+            if((entry->current_protection & VM_PROT_NOCHANGE) == 0)
+            {
+                entry = entry->next;
+                continue;
+            }
+
+            /* protection was violated */
+            kobject_unlock((kobject_t)map);
+            return MK_MEMORY_PROTECTION_FAILURE;
         }
     }
 
     /* WIP */
+    kobject_unlock((kobject_t)map);
     return MK_NOT_SUPPORTED;
 }
 
