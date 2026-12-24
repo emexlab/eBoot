@@ -30,3 +30,6 @@ typedef uintptr_t vm_size_t;
 /* constants */
 #define VM_SIZE_MIN ((vm_size_t)(0x0))
 #define VM_SIZE_MAX ((vm_size_t)(UINTPTR_MAX))
+
+/* returns the size of a page */
+extern vm_size_t vm_page_size(void);

@@ -44,3 +44,18 @@ typedef struct vm_map {
     vm_address_t maximum_address;   /* highest valid virtual address */
     struct vm_map_entry *entries;   /* sorted list of entries */
 } *vm_map_t;
+
+/*
+ * the kernel's virtual memory map
+ * this is created on vm_bootstrap()
+ * it is the primary way of managing
+ * kernel memory. Everything prior
+ * uses the pm_* API, but everything
+ * after it is supposed to use vm_*
+ * as the lowest level memory
+ * management API.
+ */
+extern vm_map_t kernel_vm_map;
+
+/* creates new vm_map */
+extern mk_return_t vm_map_allocate(vm_map_t *map, vm_address_t minimum_address, vm_address_t maximum_address);
